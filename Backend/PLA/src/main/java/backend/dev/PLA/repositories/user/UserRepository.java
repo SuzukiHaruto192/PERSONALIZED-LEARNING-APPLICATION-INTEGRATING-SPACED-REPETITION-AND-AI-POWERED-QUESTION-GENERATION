@@ -9,4 +9,15 @@ public interface UserRepository extends JpaRepository<User, Long> {
     User findByUsername(String username);
 
     Long findIdByUsername(String username);
+
+    boolean existsByUsername(String username);
+
+    boolean existsByEmail(String email);
+
+    boolean existsByPhoneNumber(String phoneNumber);
+
+    // Dùng khi cập nhật: trùng với tài khoản khác, bỏ qua chính user đang sửa
+    boolean existsByEmailAndIdNot(String email, Long id);
+
+    boolean existsByPhoneNumberAndIdNot(String phoneNumber, Long id);
 }

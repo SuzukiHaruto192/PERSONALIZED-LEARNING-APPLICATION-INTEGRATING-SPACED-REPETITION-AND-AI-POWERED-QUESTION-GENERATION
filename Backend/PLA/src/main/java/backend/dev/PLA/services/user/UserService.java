@@ -11,6 +11,7 @@ import backend.dev.PLA.repositories.user.UserRepository;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,10 +24,16 @@ public class UserService {
     PasswordEncoder passwordEncoder;
     UserMapper userMapper;
 
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public UserResponse createNewUser(SignupRequest signupRequest) {
-        if (userRepository.findByUsername(signupRequest.getUsername()) != null) {
+        if (userRepository.existsByUsername(signupRequest.getUsername())) {
             throw new AppException(ErrorCode.USER_EXISTED);
+        }
+        if (userRepository.existsByEmail(signupRequest.getEmail())) {
+            throw new AppException(ErrorCode.EMAIL_EXISTED);
+        }
+        if (userRepository.existsByPhoneNumber(signupRequest.getPhoneNumber())) {
+            throw new AppException(ErrorCode.PHONE_EXISTED);
         }
 
         User user = User.builder()
@@ -35,9 +42,7 @@ public class UserService {
                 .email(signupRequest.getEmail())
                 .phoneNumber(signupRequest.getPhoneNumber())
                 .build();
-        User saveUser = userRepository.save(user);
-
-        return userMapper.toResponse(saveUser);
+        return userMapper.toResponse(saveUser(user));
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -59,13 +64,19 @@ public class UserService {
             }
             currentUser.setPassword(passwordEncoder.encode(newPassword));
         }
-        if (informationUserRequest.getEmail() != null
-                && !informationUserRequest.getEmail().isBlank()) {
-            currentUser.setEmail(informationUserRequest.getEmail());
+        String newEmail = informationUserRequest.getEmail();
+        if (newEmail != null && !newEmail.isBlank()) {
+            if (userRepository.existsByEmailAndIdNot(newEmail, userId)) {
+                throw new AppException(ErrorCode.EMAIL_EXISTED);
+            }
+            currentUser.setEmail(newEmail);
         }
-        if (informationUserRequest.getPhoneNumber() != null
-                && !informationUserRequest.getPhoneNumber().isBlank()) {
-            currentUser.setPhoneNumber(informationUserRequest.getPhoneNumber());
+        String newPhone = informationUserRequest.getPhoneNumber();
+        if (newPhone != null && !newPhone.isBlank()) {
+            if (userRepository.existsByPhoneNumberAndIdNot(newPhone, userId)) {
+                throw new AppException(ErrorCode.PHONE_EXISTED);
+            }
+            currentUser.setPhoneNumber(newPhone);
         }
         if (informationUserRequest.getImageUrl() != null
                 && !informationUserRequest.getImageUrl().isBlank()) {
@@ -78,7 +89,37 @@ public class UserService {
             currentUser.setTargetScore(informationUserRequest.getTargetScore());
         }
 
-        userRepository.save(currentUser);
+        saveUser(currentUser);
+    }
+
+    /**
+     * Lưu và flush ngay để lỗi UNIQUE (2 request trùng username / email / SĐT cùng lúc lọt qua bước kiểm tra) ném ra
+     * tại đây thay vì lúc commit, rồi đổi thành ErrorCode trùng tương ứng thay vì trả 500.
+     */
+    private User saveUser(User user) {
+        try {
+            return userRepository.saveAndFlush(user);
+        } catch (DataIntegrityViolationException e) {
+            throw new AppException(duplicateErrorOf(e));
+        }
+    }
+
+    /**
+     * Xác định cột bị trùng từ thông báo của Postgres, vd: Key (email)=(a@b.com) already exists. Lỗi ràng buộc khác
+     * (không phải trùng username / email / SĐT) thì ném lại nguyên bản.
+     */
+    private static ErrorCode duplicateErrorOf(DataIntegrityViolationException e) {
+        String message = String.valueOf(e.getMostSpecificCause().getMessage());
+        if (message.contains("(username)")) {
+            return ErrorCode.USER_EXISTED;
+        }
+        if (message.contains("(email)")) {
+            return ErrorCode.EMAIL_EXISTED;
+        }
+        if (message.contains("(phone_number)")) {
+            return ErrorCode.PHONE_EXISTED;
+        }
+        throw e;
     }
 
     @Transactional(readOnly = true)

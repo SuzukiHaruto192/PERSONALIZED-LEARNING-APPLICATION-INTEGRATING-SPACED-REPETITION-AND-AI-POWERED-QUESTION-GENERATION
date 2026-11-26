@@ -31,7 +31,7 @@ public class User {
     @Column(name = "email", length = 255, unique = true)
     private String email;
 
-    @Column(name = "phone_number", length = 15)
+    @Column(name = "phone_number", length = 15, unique = true)
     private String phoneNumber;
 
     @Column(name = "current_score", precision = 4, scale = 2)

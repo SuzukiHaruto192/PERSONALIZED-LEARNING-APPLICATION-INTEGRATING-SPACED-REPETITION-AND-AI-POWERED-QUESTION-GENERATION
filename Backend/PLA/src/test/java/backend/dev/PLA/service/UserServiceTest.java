@@ -19,12 +19,15 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mapstruct.factory.Mappers;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
@@ -81,8 +84,7 @@ class UserServiceTest {
     @Test
     void createNewUser_success() {
         // GIVEN
-        when(userRepository.findByUsername("Quang123")).thenReturn(null);
-        when(userRepository.save(any(User.class))).thenReturn(user);
+        when(userRepository.saveAndFlush(any(User.class))).thenReturn(user);
 
         // WHEN
         UserResponse response = userService.createNewUser(signupRequest);
@@ -92,7 +94,7 @@ class UserServiceTest {
         assertEquals("Quang123", response.getUsername());
 
         ArgumentCaptor<User> captor = ArgumentCaptor.forClass(User.class);
-        verify(userRepository).save(captor.capture());
+        verify(userRepository).saveAndFlush(captor.capture());
         User saved = captor.getValue();
         assertNotEquals("Quang2006@", saved.getPassword());
         assertTrue(passwordEncoder.matches("Quang2006@", saved.getPassword()));
@@ -101,13 +103,57 @@ class UserServiceTest {
     @Test
     void createNewUser_usernameExisted_throws() {
         // GIVEN: username đã tồn tại
-        when(userRepository.findByUsername("Quang123")).thenReturn(user);
+        when(userRepository.existsByUsername("Quang123")).thenReturn(true);
 
         // WHEN + THEN
         AppException ex = assertThrows(AppException.class, () -> userService.createNewUser(signupRequest));
         assertEquals(ErrorCode.USER_EXISTED, ex.getErrorCode());
 
-        verify(userRepository, never()).save(any());
+        verify(userRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void createNewUser_emailExisted_throws() {
+        when(userRepository.existsByEmail("Quang123@gmail.com")).thenReturn(true);
+
+        AppException ex = assertThrows(AppException.class, () -> userService.createNewUser(signupRequest));
+        assertEquals(ErrorCode.EMAIL_EXISTED, ex.getErrorCode());
+        verify(userRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void createNewUser_phoneExisted_throws() {
+        when(userRepository.existsByPhoneNumber("0706101617")).thenReturn(true);
+
+        AppException ex = assertThrows(AppException.class, () -> userService.createNewUser(signupRequest));
+        assertEquals(ErrorCode.PHONE_EXISTED, ex.getErrorCode());
+        verify(userRepository, never()).saveAndFlush(any());
+    }
+
+    // 2 request cùng lúc: cả hai qua được bước kiểm tra, request sau bị UNIQUE của DB chặn khi flush
+    @ParameterizedTest
+    @CsvSource({
+        "'Key (username)=(Quang123) already exists.', USER_EXISTED",
+        "'Key (email)=(Quang123@gmail.com) already exists.', EMAIL_EXISTED",
+        "'Key (phone_number)=(0706101617) already exists.', PHONE_EXISTED"
+    })
+    void createNewUser_concurrentDuplicate_mapsDbErrorToErrorCode(String dbMessage, ErrorCode expected) {
+        when(userRepository.saveAndFlush(any(User.class)))
+                .thenThrow(new DataIntegrityViolationException("duplicate", new RuntimeException(dbMessage)));
+
+        AppException ex = assertThrows(AppException.class, () -> userService.createNewUser(signupRequest));
+        assertEquals(expected, ex.getErrorCode());
+    }
+
+    @Test
+    void createNewUser_otherIntegrityError_isRethrown() {
+        DataIntegrityViolationException error = new DataIntegrityViolationException(
+                "check", new RuntimeException("new row violates check constraint \"chk_users_role\""));
+        when(userRepository.saveAndFlush(any(User.class))).thenThrow(error);
+
+        assertSame(
+                error,
+                assertThrows(DataIntegrityViolationException.class, () -> userService.createNewUser(signupRequest)));
     }
 
     @Test
@@ -120,7 +166,7 @@ class UserServiceTest {
 
         // THEN
         ArgumentCaptor<User> captor = ArgumentCaptor.forClass(User.class);
-        verify(userRepository).save(captor.capture());
+        verify(userRepository).saveAndFlush(captor.capture());
         User saved = captor.getValue();
 
         assertTrue(passwordEncoder.matches("Quang123@", saved.getPassword()));
@@ -140,7 +186,42 @@ class UserServiceTest {
         AppException ex = assertThrows(AppException.class, () -> userService.updateUser(1L, informationUserRequest));
         assertEquals(ErrorCode.USER_NOT_FOUND, ex.getErrorCode());
 
-        verify(userRepository, never()).save(any());
+        verify(userRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void updateUser_emailOfAnotherUser_throwsEmailExisted() {
+        informationUserRequest.setEmail("other@gmail.com");
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(userRepository.existsByEmailAndIdNot("other@gmail.com", 1L)).thenReturn(true);
+
+        AppException ex = assertThrows(AppException.class, () -> userService.updateUser(1L, informationUserRequest));
+        assertEquals(ErrorCode.EMAIL_EXISTED, ex.getErrorCode());
+        verify(userRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void updateUser_phoneOfAnotherUser_throwsPhoneExisted() {
+        informationUserRequest.setPhoneNumber("0999999999");
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(userRepository.existsByPhoneNumberAndIdNot("0999999999", 1L)).thenReturn(true);
+
+        AppException ex = assertThrows(AppException.class, () -> userService.updateUser(1L, informationUserRequest));
+        assertEquals(ErrorCode.PHONE_EXISTED, ex.getErrorCode());
+        verify(userRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void updateUser_keepOwnEmailAndPhone_success() {
+        // Gửi lại đúng email / SĐT của chính mình: chỉ so với tài khoản khác nên không bị coi là trùng
+        informationUserRequest.setEmail("Quang123@gmail.com");
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+
+        userService.updateUser(1L, informationUserRequest);
+
+        verify(userRepository).existsByEmailAndIdNot("Quang123@gmail.com", 1L);
+        verify(userRepository).existsByPhoneNumberAndIdNot("0706101617", 1L);
+        verify(userRepository).saveAndFlush(user);
     }
 
     @Test

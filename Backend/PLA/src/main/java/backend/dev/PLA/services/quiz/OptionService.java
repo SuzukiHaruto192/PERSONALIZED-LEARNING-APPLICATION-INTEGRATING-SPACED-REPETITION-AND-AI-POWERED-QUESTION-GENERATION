@@ -86,7 +86,7 @@ public class OptionService {
         Question question = questionRepository
                 .findById(questionId)
                 .orElseThrow(() -> new AppException(ErrorCode.QUESTION_NOT_FOUND));
-        quizAccessService.checkOwner(question.getQuiz(), userId);
+        quizAccessService.checkViewable(question.getQuiz(), userId);
         return optionRepository.findByQuestionIdOrderByPositionAsc(questionId).stream()
                 .map(option -> OptionMapper.toOptionResponse(option, false))
                 .toList();
@@ -95,7 +95,7 @@ public class OptionService {
     @Transactional(readOnly = true)
     public OptionResponse getOption(Long userId, Long optionId) {
         Option option = findOption(optionId);
-        quizAccessService.checkOwner(option.getQuestion().getQuiz(), userId);
+        quizAccessService.checkViewable(option.getQuestion().getQuiz(), userId);
         return OptionMapper.toOptionResponse(option, false);
     }
 

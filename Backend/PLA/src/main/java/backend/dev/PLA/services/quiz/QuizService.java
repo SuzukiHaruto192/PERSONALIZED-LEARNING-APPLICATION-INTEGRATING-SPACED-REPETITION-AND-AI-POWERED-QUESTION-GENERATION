@@ -66,8 +66,19 @@ public class QuizService {
 
     @Transactional(readOnly = true)
     public PageResponse<QuizResponse> getMyQuizzes(Long userId, QuizSearchRequest filter) {
+        return searchQuizzes((root, query, cb) -> cb.equal(root.get("createdBy").get("id"), userId), filter);
+    }
+
+    /** Quiz hệ thống (created_by = null): quiz dùng chung, user nào cũng xem và làm bài được. */
+    @Transactional(readOnly = true)
+    public PageResponse<QuizResponse> getSystemQuizzes(QuizSearchRequest filter) {
+        return searchQuizzes((root, query, cb) -> cb.isNull(root.get("createdBy")), filter);
+    }
+
+    // Phân trang + lọc theo filter trên tập quiz do ownerSpec chọn (của tôi / hệ thống), kèm số câu hỏi mỗi quiz
+    private PageResponse<QuizResponse> searchQuizzes(Specification<Quiz> ownerSpec, QuizSearchRequest filter) {
         PageRequest pageable = PageRequest.of(filter.getPage(), filter.getSize(), parseSort(filter.getSort()));
-        Page<Quiz> quizzes = quizRepository.findAll(buildSpecification(userId, filter), pageable);
+        Page<Quiz> quizzes = quizRepository.findAll(buildSpecification(ownerSpec, filter), pageable);
 
         Map<Long, Long> questionCounts = new HashMap<>();
         if (quizzes.hasContent()) {
@@ -84,7 +95,7 @@ public class QuizService {
     @Transactional(readOnly = true)
     public QuizResponse getQuiz(Long userId, Long quizId) {
         Quiz quiz = findQuizWithRefs(quizId);
-        quizAccessService.checkOwner(quiz, userId);
+        quizAccessService.checkViewable(quiz, userId);
         return toDetailResponse(quiz, false);
     }
 
@@ -135,9 +146,8 @@ public class QuizService {
         QuizMapper.fillQuiz(quiz, request, skill, topic, format, difficulty);
     }
 
-    private Specification<Quiz> buildSpecification(Long userId, QuizSearchRequest filter) {
-        Specification<Quiz> spec =
-                (root, query, cb) -> cb.equal(root.get("createdBy").get("id"), userId);
+    private Specification<Quiz> buildSpecification(Specification<Quiz> ownerSpec, QuizSearchRequest filter) {
+        Specification<Quiz> spec = ownerSpec;
         if (filter.getSkillId() != null) {
             spec = spec.and((root, query, cb) -> cb.equal(root.get("skill").get("id"), filter.getSkillId()));
         }

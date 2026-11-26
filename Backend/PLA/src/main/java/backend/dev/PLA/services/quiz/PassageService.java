@@ -77,7 +77,7 @@ public class PassageService {
     public PassageResponse getPassage(Long userId, Long passageId) {
         Passage passage =
                 passageRepository.findById(passageId).orElseThrow(() -> new AppException(ErrorCode.PASSAGE_NOT_FOUND));
-        quizAccessService.checkOwner(passage.getQuiz(), userId);
+        quizAccessService.checkViewable(passage.getQuiz(), userId);
         return PassageMapper.toPassageResponse(passage, questionRepository.countByPassageId(passageId));
     }
 

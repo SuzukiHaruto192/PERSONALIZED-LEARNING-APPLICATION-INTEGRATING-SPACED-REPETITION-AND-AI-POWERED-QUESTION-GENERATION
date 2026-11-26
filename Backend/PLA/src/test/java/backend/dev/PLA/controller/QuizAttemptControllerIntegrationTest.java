@@ -365,8 +365,8 @@ class QuizAttemptControllerIntegrationTest {
         }
 
         @Test
-        void systemQuiz_returns403() throws Exception {
-            // Quiz hệ thống (created_by = null) cũng không làm được, giống quy tắc xem quiz
+        void systemQuiz_anyUserCanSubmit() throws Exception {
+            // Quiz hệ thống (created_by = null) là quiz dùng chung: user nào cũng làm bài được
             long system = jdbc.queryForObject(
                     "INSERT INTO quizzes (skill_id, custom_topic, difficulty, title, status) "
                             + "VALUES (?, 'custom', 2, 'System', 'READY') RETURNING id",
@@ -375,9 +375,12 @@ class QuizAttemptControllerIntegrationTest {
             long q = insertQuestion(system, 1, "FILL_BLANK");
 
             mockMvc.perform(json(put("/api/v1/quizzes/{id}/attempts", system), body(answer(q, null, "goes")))
-                            .with(as(userA)))
-                    .andExpect(status().isForbidden())
-                    .andExpect(jsonPath("$.code").value(ErrorCode.ACCESS_DENIED.getCode()));
+                            .with(as(userB)))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.data.correctCount").value(1));
+            assertEquals(
+                    userB,
+                    jdbc.queryForObject("SELECT user_id FROM quiz_attempts WHERE quiz_id = ?", Long.class, system));
         }
 
         @Test

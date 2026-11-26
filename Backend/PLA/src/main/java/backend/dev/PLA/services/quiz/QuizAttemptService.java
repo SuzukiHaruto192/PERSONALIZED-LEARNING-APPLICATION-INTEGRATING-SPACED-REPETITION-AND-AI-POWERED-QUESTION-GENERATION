@@ -98,7 +98,7 @@ public class QuizAttemptService {
     public AttemptResponse submitAttempt(Long userId, Long quizId, AttemptRequest request) {
         Quiz quiz =
                 quizRepository.findByIdForShare(quizId).orElseThrow(() -> new AppException(ErrorCode.QUIZ_NOT_FOUND));
-        quizAccessService.checkOwner(quiz, userId);
+        quizAccessService.checkViewable(quiz, userId);
         if (quiz.getStatus() != QuizStatus.READY) {
             throw new AppException(ErrorCode.QUIZ_NOT_READY);
         }

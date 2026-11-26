@@ -232,20 +232,44 @@ public class QuizController {
         return ResponseEntity.ok(ApiResponse.success(quizService.getMyQuizzes(userDetail.getId(), request)));
     }
 
+    @GetMapping("/system")
+    @Operation(
+            summary = "Danh sách quiz hệ thống",
+            description = "Quiz dùng chung (không thuộc user nào), user nào cũng xem và làm bài được. "
+                    + "Phân trang + lọc giống GET /api/v1/quizzes.",
+            responses = {
+                @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200"),
+                @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                        responseCode = "400",
+                        description = SEARCH_BAD_REQUEST_DESCRIPTION,
+                        content =
+                                @Content(
+                                        examples = {
+                                            @ExampleObject(
+                                                    name = "Sai query param",
+                                                    value = SEARCH_VALIDATION_ERROR_EXAMPLE),
+                                            @ExampleObject(name = "Sai sort", value = SORT_ERROR_EXAMPLE)
+                                        }))
+            })
+    public ResponseEntity<ApiResponse<PageResponse<QuizResponse>>> getSystemQuizzes(
+            @ParameterObject @Validated @ModelAttribute QuizSearchRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(quizService.getSystemQuizzes(request)));
+    }
+
     @GetMapping("/{id}")
     @Operation(
             summary = "Chi tiết quiz",
             description = "Kèm mảng passages và questions (mỗi câu kèm options) sắp theo position. "
                     + "Luôn ẩn đáp án: không có correctText, explanation, isComplete, grammarTopic của câu hỏi và "
                     + "isCorrect của option. Đáp án chỉ xem được trong response nộp bài và lịch sử lượt làm. "
-                    + "Quiz không phải của user hiện tại trả 403, không tồn tại trả 404.",
+                    + "Xem được quiz của mình và quiz hệ thống; quiz của user khác trả 403, không tồn tại trả 404.",
             responses = {
                 @io.swagger.v3.oas.annotations.responses.ApiResponse(
                         responseCode = "200",
                         content = @Content(examples = @ExampleObject(value = DETAIL_RESPONSE_EXAMPLE))),
                 @io.swagger.v3.oas.annotations.responses.ApiResponse(
                         responseCode = "403",
-                        description = "Không phải người tạo"),
+                        description = "Quiz của user khác"),
                 @io.swagger.v3.oas.annotations.responses.ApiResponse(
                         responseCode = "404",
                         description = "QUIZ_NOT_FOUND")
@@ -259,7 +283,7 @@ public class QuizController {
     @Operation(
             summary = "Xoá quiz",
             description = "Xoá quiz kèm câu hỏi, đáp án, passage (flashcard tham chiếu passage được giữ lại). "
-                    + "Chỉ người tạo được xoá.",
+                    + "Chỉ người tạo được xoá; quiz hệ thống chỉ ADMIN được xoá.",
             responses = {
                 @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "204"),
                 @io.swagger.v3.oas.annotations.responses.ApiResponse(

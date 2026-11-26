@@ -170,7 +170,7 @@ class QuizAttemptServiceTest {
             ArgumentCaptor<QuizAttempt> captor = ArgumentCaptor.forClass(QuizAttempt.class);
             verify(quizAttemptRepository).save(captor.capture());
             verify(quizAttemptRepository).flush();
-            verify(quizAccessService).checkOwner(quiz, USER_ID);
+            verify(quizAccessService).checkViewable(quiz, USER_ID);
 
             QuizAttempt saved = captor.getValue();
             assertSame(quiz, saved.getQuiz());
@@ -293,7 +293,7 @@ class QuizAttemptServiceTest {
             when(quizRepository.findByIdForShare(QUIZ_ID)).thenReturn(Optional.of(quiz));
             doThrow(new AppException(ErrorCode.ACCESS_DENIED))
                     .when(quizAccessService)
-                    .checkOwner(quiz, USER_ID);
+                    .checkViewable(quiz, USER_ID);
 
             expectError(ErrorCode.ACCESS_DENIED, request(answer(q1.getId(), o12.getId(), null)));
         }

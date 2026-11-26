@@ -107,7 +107,7 @@ public class QuestionService {
         Question question = questionRepository
                 .findDetailsById(questionId)
                 .orElseThrow(() -> new AppException(ErrorCode.QUESTION_NOT_FOUND));
-        quizAccessService.checkOwner(question.getQuiz(), userId);
+        quizAccessService.checkViewable(question.getQuiz(), userId);
         return QuestionMapper.toQuestionResponse(question, false);
     }
 

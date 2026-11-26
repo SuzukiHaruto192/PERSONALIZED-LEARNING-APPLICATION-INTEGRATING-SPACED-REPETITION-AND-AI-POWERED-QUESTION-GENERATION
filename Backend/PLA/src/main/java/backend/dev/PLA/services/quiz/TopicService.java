@@ -47,26 +47,32 @@ public class TopicService {
         }
     }
 
+    /** includeInactive = true (admin) lấy cả topic đang tắt để còn bật lại; user thường chỉ thấy topic đang bật. */
     @Transactional(readOnly = true)
-    public List<TopicResponse> getTopics() {
-        return topicRepository.findAllByOrderBySortOrderAsc().stream()
-                .map(TopicMapper::topicToTopicResponse)
-                .toList();
+    public List<TopicResponse> getTopics(boolean includeInactive) {
+        List<Topic> topics =
+                includeInactive ? topicRepository.findAllByOrderBySortOrderAsc() : topicRepository.findAllActive();
+        return topics.stream().map(TopicMapper::topicToTopicResponse).toList();
     }
 
     @Transactional(readOnly = true)
-    public List<TopicResponse> getTopicsByGroup(Long groupId) {
+    public List<TopicResponse> getTopicsByGroup(Long groupId, boolean includeInactive) {
         if (!topicGroupRepository.existsById(groupId)) {
             throw new AppException(ErrorCode.TOPIC_GROUP_NOT_FOUND);
         }
-        return topicRepository.findByGroupIdOrderBySortOrderAsc(groupId).stream()
-                .map(TopicMapper::topicToTopicResponse)
-                .toList();
+        List<Topic> topics = includeInactive
+                ? topicRepository.findByGroupIdOrderBySortOrderAsc(groupId)
+                : topicRepository.findActiveByGroupId(groupId);
+        return topics.stream().map(TopicMapper::topicToTopicResponse).toList();
     }
 
+    /** Topic đang tắt coi như không tồn tại với user thường (TOPIC_NOT_FOUND). */
     @Transactional(readOnly = true)
-    public TopicResponse getTopicById(Long id) {
-        return TopicMapper.topicToTopicResponse(findTopicById(id));
+    public TopicResponse getTopicById(Long id, boolean includeInactive) {
+        Topic topic = includeInactive
+                ? findTopicById(id)
+                : topicRepository.findActiveById(id).orElseThrow(() -> new AppException(ErrorCode.TOPIC_NOT_FOUND));
+        return TopicMapper.topicToTopicResponse(topic);
     }
 
     @Transactional(rollbackFor = Exception.class)

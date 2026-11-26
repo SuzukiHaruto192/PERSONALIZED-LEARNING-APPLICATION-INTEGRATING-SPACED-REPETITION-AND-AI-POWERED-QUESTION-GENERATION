@@ -176,6 +176,16 @@ class QuizControllerIntegrationTest {
         }
 
         @Test
+        void inactiveTopic_returns400TopicInactive_andSavesNothing() throws Exception {
+            jdbc.update("UPDATE topics SET is_active = false WHERE id = ?", readingTopicId);
+
+            mockMvc.perform(json(post("/api/v1/quizzes"), validBody()).with(as(userA)))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value(ErrorCode.TOPIC_INACTIVE.getCode()));
+            assertQuizCount(0);
+        }
+
+        @Test
         void skillTopicPairNotInSkillTopics_returns400() throws Exception {
             Map<String, Object> body = validBody();
             body.put("topicId", listeningOnlyTopicId); // topic không gắn với READING

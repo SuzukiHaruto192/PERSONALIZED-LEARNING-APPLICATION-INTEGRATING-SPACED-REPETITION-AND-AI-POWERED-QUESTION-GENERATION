@@ -42,7 +42,7 @@ public class SkillService {
     public SkillResponse getSkillById(Short id) {
         Skill skill = getSkill(id);
 
-        Map<TopicGroup, List<Topic>> topicsByGroup = topicRepository.findBySkillIdWithGroup(id).stream()
+        Map<TopicGroup, List<Topic>> topicsByGroup = topicRepository.findActiveBySkillIdWithGroup(id).stream()
                 .collect(Collectors.groupingBy(Topic::getGroup, LinkedHashMap::new, Collectors.toList()));
 
         List<TopicGroupResponse> topicGroups = topicsByGroup.entrySet().stream()

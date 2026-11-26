@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyShort;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
@@ -213,6 +214,17 @@ class AIGenerativeServiceTest {
         assertThat(prompt).doesNotContainPattern("(?i)\\bid\\b|_id\\b");
         // Người dùng không thể tự đóng thẻ user_input
         assertThat(prompt.split("</user_input>", -1)).hasSize(2);
+    }
+
+    @Test
+    void inactiveTopic_throwsTopicInactive_withoutCallingLlm() {
+        topic.setActive(false);
+
+        assertThatThrownBy(() -> service.generateQuizByAI(request("t"), USER_ID))
+                .extracting(e -> ((AppException) e).getErrorCode())
+                .isEqualTo(ErrorCode.TOPIC_INACTIVE);
+        verify(chatClient, never()).prompt();
+        verify(saveService, never()).save(any(), any(), anyLong(), anyShort());
     }
 
     @Test

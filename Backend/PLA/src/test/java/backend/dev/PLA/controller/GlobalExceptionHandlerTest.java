@@ -1,6 +1,7 @@
 package backend.dev.PLA.controller;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -61,7 +62,7 @@ public class GlobalExceptionHandlerTest {
                 .andExpect(jsonPath("$.errors.id").exists())
                 .andExpect(jsonPath("$.path").value("/api/v1/topics/abc"));
 
-        Mockito.verify(topicService, Mockito.never()).getTopicById(anyLong());
+        Mockito.verify(topicService, Mockito.never()).getTopicById(anyLong(), anyBoolean());
     }
 
     // ===== 400 - body không đọc được =====
@@ -131,7 +132,7 @@ public class GlobalExceptionHandlerTest {
 
     @Test
     void unexpectedException_internalServerError() throws Exception {
-        Mockito.when(topicService.getTopics()).thenThrow(new IllegalStateException("boom"));
+        Mockito.when(topicService.getTopics(anyBoolean())).thenThrow(new IllegalStateException("boom"));
 
         mockMvc.perform(get("/api/v1/topics").with(user(customUserDetail)))
                 .andExpect(status().isInternalServerError())

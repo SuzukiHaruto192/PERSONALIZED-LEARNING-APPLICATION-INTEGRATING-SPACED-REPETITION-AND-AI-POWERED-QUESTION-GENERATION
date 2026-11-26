@@ -162,9 +162,14 @@ public class AIGenerativeService {
 
     private Topic findTopic(Long topicId, Short skillId) {
         if (topicId == null) return null;
-        return topicRepository
+        Topic topic = topicRepository
                 .findByIdAndSkillId(topicId, skillId)
                 .orElseThrow(() -> new AppException(ErrorCode.QUIZ_SKILL_TOPIC_MISMATCH));
+        // Topic admin đã tắt thì không sinh quiz mới (kiểm tra trước khi gọi AI cho đỡ tốn lượt)
+        if (!topic.isActive()) {
+            throw new AppException(ErrorCode.TOPIC_INACTIVE);
+        }
+        return topic;
     }
 
     private QuizFormat findFormat(Short formatId, Short skillId) {

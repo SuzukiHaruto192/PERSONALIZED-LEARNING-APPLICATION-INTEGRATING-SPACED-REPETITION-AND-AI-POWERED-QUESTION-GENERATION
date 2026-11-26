@@ -99,6 +99,7 @@ public enum ErrorCode {
     TOPIC_SLUG_EXISTED(1057, "slug của topic đã tồn tại", HttpStatus.BAD_REQUEST),
     TOPIC_IN_USE(1058, "Topic đang được sử dụng bởi quiz, không thể xóa", HttpStatus.BAD_REQUEST),
     TOPIC_GROUP_IN_USE(1059, "Topic group vẫn còn topic, không thể xóa", HttpStatus.BAD_REQUEST),
+    TOPIC_INACTIVE(1132, "Topic này đang tạm ngưng, không thể tạo quiz", HttpStatus.BAD_REQUEST),
 
     // Request errors (lỗi chuẩn Spring MVC)
     MALFORMED_REQUEST_BODY(

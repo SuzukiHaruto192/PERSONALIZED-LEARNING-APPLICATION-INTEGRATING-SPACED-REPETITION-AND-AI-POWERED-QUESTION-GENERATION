@@ -117,7 +117,7 @@ public class TopicServiceTest {
     void getTopics_returnsAll() {
         when(topicRepository.findAllByOrderBySortOrderAsc()).thenReturn(List.of(topic1, topic2));
 
-        List<TopicResponse> response = topicService.getTopics();
+        List<TopicResponse> response = topicService.getTopics(true);
 
         assertEquals(2, response.size());
         assertEquals("airport", response.get(0).getSlug());
@@ -128,7 +128,17 @@ public class TopicServiceTest {
     void getTopics_empty() {
         when(topicRepository.findAllByOrderBySortOrderAsc()).thenReturn(List.of());
 
-        assertTrue(topicService.getTopics().isEmpty());
+        assertTrue(topicService.getTopics(true).isEmpty());
+    }
+
+    @Test
+    void getTopics_normalUser_onlyActive() {
+        when(topicRepository.findAllActive()).thenReturn(List.of(topic1));
+
+        List<TopicResponse> response = topicService.getTopics(false);
+
+        assertEquals(1, response.size());
+        verify(topicRepository, never()).findAllByOrderBySortOrderAsc();
     }
 
     // ===== getTopicsByGroup =====
@@ -138,7 +148,7 @@ public class TopicServiceTest {
         when(topicGroupRepository.existsById(5L)).thenReturn(true);
         when(topicRepository.findByGroupIdOrderBySortOrderAsc(5L)).thenReturn(List.of(topic1, topic2));
 
-        List<TopicResponse> response = topicService.getTopicsByGroup(5L);
+        List<TopicResponse> response = topicService.getTopicsByGroup(5L, true);
 
         assertEquals(2, response.size());
         assertEquals(1L, response.get(0).getId());
@@ -151,14 +161,26 @@ public class TopicServiceTest {
         when(topicGroupRepository.existsById(5L)).thenReturn(true);
         when(topicRepository.findByGroupIdOrderBySortOrderAsc(5L)).thenReturn(List.of());
 
-        assertTrue(topicService.getTopicsByGroup(5L).isEmpty());
+        assertTrue(topicService.getTopicsByGroup(5L, true).isEmpty());
+    }
+
+    @Test
+    void getTopicsByGroup_normalUser_onlyActive() {
+        when(topicGroupRepository.existsById(5L)).thenReturn(true);
+        when(topicRepository.findActiveByGroupId(5L)).thenReturn(List.of(topic2));
+
+        List<TopicResponse> response = topicService.getTopicsByGroup(5L, false);
+
+        assertEquals(
+                List.of("hotel"), response.stream().map(TopicResponse::getSlug).toList());
+        verify(topicRepository, never()).findByGroupIdOrderBySortOrderAsc(anyLong());
     }
 
     @Test
     void getTopicsByGroup_groupNotFound() {
         when(topicGroupRepository.existsById(99L)).thenReturn(false);
 
-        AppException ex = assertThrows(AppException.class, () -> topicService.getTopicsByGroup(99L));
+        AppException ex = assertThrows(AppException.class, () -> topicService.getTopicsByGroup(99L, true));
 
         assertEquals(ErrorCode.TOPIC_GROUP_NOT_FOUND, ex.getErrorCode());
         verify(topicRepository, never()).findByGroupIdOrderBySortOrderAsc(anyLong());
@@ -170,7 +192,7 @@ public class TopicServiceTest {
     void getTopicById_success() {
         when(topicRepository.findById(1L)).thenReturn(Optional.of(topic1));
 
-        TopicResponse response = topicService.getTopicById(1L);
+        TopicResponse response = topicService.getTopicById(1L, true);
 
         assertEquals(1L, response.getId());
         assertEquals("airport", response.getSlug());
@@ -182,9 +204,27 @@ public class TopicServiceTest {
     void getTopicById_notFound() {
         when(topicRepository.findById(99L)).thenReturn(Optional.empty());
 
-        AppException ex = assertThrows(AppException.class, () -> topicService.getTopicById(99L));
+        AppException ex = assertThrows(AppException.class, () -> topicService.getTopicById(99L, true));
 
         assertEquals(ErrorCode.TOPIC_NOT_FOUND, ex.getErrorCode());
+    }
+
+    @Test
+    void getTopicById_normalUser_inactiveTopic_notFound() {
+        // findActiveById không trả topic đang tắt → user thường nhận TOPIC_NOT_FOUND
+        when(topicRepository.findActiveById(1L)).thenReturn(Optional.empty());
+
+        AppException ex = assertThrows(AppException.class, () -> topicService.getTopicById(1L, false));
+
+        assertEquals(ErrorCode.TOPIC_NOT_FOUND, ex.getErrorCode());
+        verify(topicRepository, never()).findById(anyLong());
+    }
+
+    @Test
+    void getTopicById_normalUser_activeTopic_success() {
+        when(topicRepository.findActiveById(1L)).thenReturn(Optional.of(topic1));
+
+        assertEquals(1L, topicService.getTopicById(1L, false).getId());
     }
 
     // ===== createTopic =====

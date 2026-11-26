@@ -2,6 +2,7 @@ package backend.dev.PLA.controller;
 
 import static org.hamcrest.Matchers.hasSize;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
@@ -78,7 +79,7 @@ public class TopicGroupControllerTest {
                 .slug("airport")
                 .nameVi("Sân bay")
                 .build();
-        Mockito.when(topicService.getTopicsByGroup(5L)).thenReturn(List.of(topic));
+        Mockito.when(topicService.getTopicsByGroup(5L, true)).thenReturn(List.of(topic));
 
         mockMvc.perform(get("/api/v1/topic-groups/5/topics").with(user(customUserDetail)))
                 .andExpect(status().isOk())
@@ -90,7 +91,8 @@ public class TopicGroupControllerTest {
 
     @Test
     void getTopicsByGroup_groupNotFound() throws Exception {
-        Mockito.when(topicService.getTopicsByGroup(99L)).thenThrow(new AppException(ErrorCode.TOPIC_GROUP_NOT_FOUND));
+        Mockito.when(topicService.getTopicsByGroup(99L, true))
+                .thenThrow(new AppException(ErrorCode.TOPIC_GROUP_NOT_FOUND));
 
         mockMvc.perform(get("/api/v1/topic-groups/99/topics").with(user(customUserDetail)))
                 .andExpect(status().isNotFound())
@@ -101,7 +103,18 @@ public class TopicGroupControllerTest {
     void getTopicsByGroup_unauthenticated() throws Exception {
         mockMvc.perform(get("/api/v1/topic-groups/5/topics")).andExpect(status().isUnauthorized());
 
-        Mockito.verify(topicService, Mockito.never()).getTopicsByGroup(anyLong());
+        Mockito.verify(topicService, Mockito.never()).getTopicsByGroup(anyLong(), anyBoolean());
+    }
+
+    @Test
+    void getTopicsByGroup_normalUser_onlyActive() throws Exception {
+        Mockito.when(topicService.getTopicsByGroup(5L, false)).thenReturn(List.of());
+
+        mockMvc.perform(get("/api/v1/topic-groups/5/topics").with(user(normalUser)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data", hasSize(0)));
+
+        Mockito.verify(topicService).getTopicsByGroup(5L, false);
     }
 
     // ===== PATCH /api/v1/topic-groups/{id} =====

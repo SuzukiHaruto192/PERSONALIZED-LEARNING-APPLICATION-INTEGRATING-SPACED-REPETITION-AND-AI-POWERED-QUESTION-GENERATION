@@ -2,12 +2,18 @@ package backend.dev.PLA.services.repetition;
 
 import backend.dev.PLA.dto.fsrs.FSRSResult;
 import backend.dev.PLA.enums.FsrsState;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import lombok.AccessLevel;
+import lombok.RequiredArgsConstructor;
+import lombok.experimental.FieldDefaults;
 import org.springframework.stereotype.Service;
 
 @Service
+@RequiredArgsConstructor
+@FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class SpacedRepetitionService {
     // 17 trọng số mặc định chuẩn của thuật toán FSRS v4.5
     private static final double[] W = {
@@ -37,6 +43,9 @@ public class SpacedRepetitionService {
     private static final double MIN_DIFFICULTY = 1.0;
     private static final double MAX_DIFFICULTY = 10.0;
     private static final double MIN_STABILITY = 0.1;
+
+    // Đồng hồ theo múi giờ nghiệp vụ (TimeConfig), ngày ôn không phụ thuộc múi giờ máy chủ
+    Clock clock;
 
     /**
      * Tính toán Stability ban đầu dựa trên rating đầu tiên (1: Again, 2: Hard, 3: Normal/Good, 4:
@@ -129,7 +138,7 @@ public class SpacedRepetitionService {
      */
     public FSRSResult calculateNextReview(
             Double currentStability, Double currentDifficulty, LocalDateTime lastReviewAt, int rating) {
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now(clock);
 
         // Nếu thẻ mới học lần đầu (chưa có review trước đó hoặc stability/difficulty <= 0)
         if (lastReviewAt == null

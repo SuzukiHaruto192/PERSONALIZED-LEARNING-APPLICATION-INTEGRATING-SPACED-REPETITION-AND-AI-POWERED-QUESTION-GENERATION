@@ -37,6 +37,9 @@ services:
       GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.6-flash}
       GEMINI_TEMPERATURE: ${GEMINI_TEMPERATURE:-0.7}
+      # Múi giờ nghiệp vụ cho lịch ôn FSRS; TZ để log cũng hiện giờ Việt Nam
+      APP_TIMEZONE: ${APP_TIMEZONE:-Asia/Ho_Chi_Minh}
+      TZ: Asia/Ho_Chi_Minh
       # Schema is created/migrated by Flyway (src/main/resources/db/migration) on startup
     ports:
       - "8080:8080"

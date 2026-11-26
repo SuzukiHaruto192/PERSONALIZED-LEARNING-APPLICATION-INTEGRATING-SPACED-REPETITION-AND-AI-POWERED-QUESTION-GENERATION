@@ -11,6 +11,7 @@ import backend.dev.PLA.entities.user.User;
 import backend.dev.PLA.exceptions.ErrorCode;
 import backend.dev.PLA.security.CustomUserDetail;
 import java.sql.Date;
+import java.time.Clock;
 import java.time.LocalDate;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -42,7 +43,11 @@ class TopicProgressControllerIntegrationTest {
     @Autowired
     JdbcTemplate jdbc;
 
-    final LocalDate today = LocalDate.now();
+    @Autowired
+    Clock clock;
+
+    // "Hôm nay" theo Clock nghiệp vụ của ứng dụng, không theo múi giờ máy chạy test
+    LocalDate today;
 
     long userA;
     long userB;
@@ -52,6 +57,7 @@ class TopicProgressControllerIntegrationTest {
 
     @BeforeEach
     void resetData() {
+        today = LocalDate.now(clock);
         jdbc.execute("TRUNCATE users, topic_groups, flashcard RESTART IDENTITY CASCADE");
         userA = insertUser("userA");
         userB = insertUser("userB");

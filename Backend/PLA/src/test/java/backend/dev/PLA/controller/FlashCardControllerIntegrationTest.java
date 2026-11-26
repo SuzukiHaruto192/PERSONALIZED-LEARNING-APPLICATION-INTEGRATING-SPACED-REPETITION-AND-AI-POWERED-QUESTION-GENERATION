@@ -18,6 +18,7 @@ import backend.dev.PLA.exceptions.ErrorCode;
 import backend.dev.PLA.security.CustomUserDetail;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.sql.Date;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -55,13 +56,18 @@ class FlashCardControllerIntegrationTest {
 
     final ObjectMapper objectMapper = new ObjectMapper();
 
-    final LocalDate today = LocalDate.now();
+    @Autowired
+    Clock clock;
+
+    // "Hôm nay" theo Clock nghiệp vụ của ứng dụng, không theo múi giờ máy chạy test
+    LocalDate today;
 
     long userA;
     long userB;
 
     @BeforeEach
     void resetData() {
+        today = LocalDate.now(clock);
         jdbc.execute("TRUNCATE users, topic_groups, flashcard RESTART IDENTITY CASCADE");
         userA = insertUser("userA");
         userB = insertUser("userB");

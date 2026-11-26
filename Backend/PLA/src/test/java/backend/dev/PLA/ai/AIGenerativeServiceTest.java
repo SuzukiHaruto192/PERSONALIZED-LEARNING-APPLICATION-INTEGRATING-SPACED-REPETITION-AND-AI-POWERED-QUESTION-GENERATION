@@ -30,6 +30,7 @@ import backend.dev.PLA.services.ai.GeneratedQuizSaveService;
 import backend.dev.PLA.services.ai.QuizOutputValidator;
 import backend.dev.PLA.services.ai.QuizPromptService;
 import backend.dev.PLA.services.quiz.QuizService;
+import backend.dev.PLA.support.TestClocks;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
@@ -80,7 +81,7 @@ class AIGenerativeServiceTest {
         BeanOutputConverter<GeneratedQuiz> converter = new BeanOutputConverter<>(GeneratedQuiz.class);
         service = new AIGenerativeService(
                 chatClient,
-                new QuizPromptService(converter),
+                new QuizPromptService(converter, TestClocks.VN_MORNING),
                 new QuizOutputValidator(converter),
                 saveService,
                 quizService,

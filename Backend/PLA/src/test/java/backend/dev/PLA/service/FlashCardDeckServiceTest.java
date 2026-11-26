@@ -36,6 +36,7 @@ import backend.dev.PLA.repositories.flashcard.FlashCardRepository;
 import backend.dev.PLA.repositories.user.UserRepository;
 import backend.dev.PLA.security.CustomUserDetail;
 import backend.dev.PLA.services.flashcard.FlashCardDeckService;
+import backend.dev.PLA.support.TestClocks;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -43,7 +44,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -71,7 +71,6 @@ public class FlashCardDeckServiceTest {
     @Spy
     FlashCardMapper flashCardMapper = new FlashCardMapperImpl();
 
-    @InjectMocks
     FlashCardDeckService flashCardDeckService;
 
     private User user;
@@ -80,6 +79,14 @@ public class FlashCardDeckServiceTest {
 
     @BeforeEach
     void initData() {
+        flashCardDeckService = new FlashCardDeckService(
+                flashCardDeckRepository,
+                flashCardRepository,
+                flashCardDetailRepository,
+                userRepository,
+                flashCardDeckMapper,
+                flashCardMapper,
+                TestClocks.VN_MORNING);
         user = User.builder().id(1L).username("test").password("123456").build();
         customUserDetail = new CustomUserDetail(user);
         deck = FlashCardDeck.builder()
@@ -144,7 +151,7 @@ public class FlashCardDeckServiceTest {
                         .backContent("tao")
                         .build())
                 .fsrsState(FsrsState.REVIEW)
-                .nextReviewDate(LocalDate.now().minusDays(2))
+                .nextReviewDate(TestClocks.VN_TODAY.minusDays(2))
                 .build();
         when(flashCardDetailRepository.findPageByDeckId(5L, PageRequest.of(0, 20)))
                 .thenReturn(new PageImpl<>(List.of(detail), PageRequest.of(0, 20), 1));

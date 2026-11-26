@@ -6,6 +6,7 @@ import backend.dev.PLA.dto.response.quiz.DueTopicProgressResponse;
 import backend.dev.PLA.mapper.TopicProgressMapper;
 import backend.dev.PLA.repositories.quiz.UserTopicProgressRepository;
 import backend.dev.PLA.security.CustomUserDetail;
+import java.time.Clock;
 import java.time.LocalDate;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -23,12 +24,13 @@ import org.springframework.transaction.annotation.Transactional;
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class TopicProgressQueryService {
     UserTopicProgressRepository userTopicProgressRepository;
+    Clock clock;
 
     /** Cặp (skill, topic) đến hạn ôn (next_review <= hôm nay), phân trang, quá hạn lâu nhất trước. */
     @Transactional(readOnly = true)
     public PageResponse<DueTopicProgressResponse> getDueProgress(
             CustomUserDetail userDetail, DueProgressSearchRequest request) {
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(clock);
         return PageResponse.of(
                 userTopicProgressRepository.findDue(
                         userDetail.getId(), today, PageRequest.of(request.getPage(), request.getSize())),

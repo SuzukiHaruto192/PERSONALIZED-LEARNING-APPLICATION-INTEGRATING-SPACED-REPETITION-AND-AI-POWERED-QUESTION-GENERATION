@@ -26,6 +26,7 @@ import backend.dev.PLA.repositories.user.UserRepository;
 import backend.dev.PLA.security.CustomUserDetail;
 import backend.dev.PLA.services.quiz.QuizAccessService;
 import backend.dev.PLA.services.repetition.SpacedRepetitionService;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -50,6 +51,7 @@ public class FlashCardService {
     FlashCardDeckService flashCardDeckService;
     PassageRepository passageRepository;
     QuizAccessService quizAccessService;
+    Clock clock;
 
     public List<FlashCardResponse> getMyFlashCard(CustomUserDetail userDetail) {
         List<FlashCard> flashCards = flashCardRepository.findAllByUsername(userDetail.getUsername());
@@ -70,7 +72,7 @@ public class FlashCardService {
         quizAccessService.findViewableQuiz(userDetail.getId(), passage.getQuiz().getId());
 
         FlashCardDetail detail = addNewCardToDeck(userDetail.getId(), request, passage);
-        return flashCardMapper.detailToResponse(detail, LocalDate.now());
+        return flashCardMapper.detailToResponse(detail, LocalDate.now(clock));
     }
 
     /** Thẻ đến hạn (next_review <= hôm nay) có phân trang, quá hạn lâu nhất đứng trước. Không gồm thẻ mới. */
@@ -82,7 +84,7 @@ public class FlashCardService {
         if (deckId != null) {
             flashCardDeckService.getOwnedDeck(userId, deckId);
         }
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(clock);
 
         return PageResponse.of(
                 flashCardDetailRepository.findDue(
@@ -110,7 +112,7 @@ public class FlashCardService {
         detail.setFsrsState(spacedRepetitionService.nextState(detail.getFsrsState(), request.getRating()));
 
         detail = flashCardDetailRepository.save(detail);
-        return flashCardMapper.detailToResponse(detail, LocalDate.now());
+        return flashCardMapper.detailToResponse(detail, LocalDate.now(clock));
     }
 
     /**
@@ -221,7 +223,7 @@ public class FlashCardService {
         detail.setLapses(0);
 
         detail = flashCardDetailRepository.save(detail);
-        return flashCardMapper.detailToResponse(detail, LocalDate.now());
+        return flashCardMapper.detailToResponse(detail, LocalDate.now(clock));
     }
 
     /**

@@ -47,6 +47,7 @@ import backend.dev.PLA.services.flashcard.FlashCardDeckService;
 import backend.dev.PLA.services.flashcard.FlashCardService;
 import backend.dev.PLA.services.quiz.QuizAccessService;
 import backend.dev.PLA.services.repetition.SpacedRepetitionService;
+import backend.dev.PLA.support.TestClocks;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -56,7 +57,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -69,7 +69,6 @@ public class FlashCardServiceTest {
     @Mock
     private FlashCardRepository flashCardRepository;
 
-    @InjectMocks
     private FlashCardService flashCardService;
 
     @Spy
@@ -82,7 +81,7 @@ public class FlashCardServiceTest {
     FlashCardDetailRepository flashCardDetailRepository;
 
     @Spy
-    SpacedRepetitionService spacedRepetitionService;
+    SpacedRepetitionService spacedRepetitionService = new SpacedRepetitionService(TestClocks.VN_MORNING);
 
     @Mock
     FlashCardDeckService flashCardDeckService;
@@ -109,6 +108,16 @@ public class FlashCardServiceTest {
 
     @BeforeEach
     void initData() {
+        flashCardService = new FlashCardService(
+                flashCardRepository,
+                flashCardMapper,
+                userRepository,
+                flashCardDetailRepository,
+                spacedRepetitionService,
+                flashCardDeckService,
+                passageRepository,
+                quizAccessService,
+                TestClocks.VN_MORNING);
         newFlashCardRequest = NewFlashCardRequest.builder()
                 .deckId(1L)
                 .frontContent("apple")
@@ -273,7 +282,7 @@ public class FlashCardServiceTest {
         FlashCardDetail saved = captureSavedDetail();
         assertEquals(3.7145, saved.getStability());
         assertEquals(5.1618, saved.getDifficulty());
-        assertEquals(LocalDate.now().plusDays(4), saved.getNextReviewDate());
+        assertEquals(TestClocks.VN_TODAY.plusDays(4), saved.getNextReviewDate());
         assertEquals(FsrsState.REVIEW, response.getFsrsState());
         assertEquals(saved.getNextReviewDate(), response.getNextReviewDate());
         assertEquals(1L, response.getDeckId());
@@ -327,8 +336,7 @@ public class FlashCardServiceTest {
 
     @Test
     public void getDueFlashCards_pagedDueCards() {
-        FlashCardDetail due =
-                detailWithCard(2L, FsrsState.REVIEW, LocalDate.now().minusDays(3));
+        FlashCardDetail due = detailWithCard(2L, FsrsState.REVIEW, TestClocks.VN_TODAY.minusDays(3));
         when(flashCardDetailRepository.findDue(eq(1L), isNull(), any(LocalDate.class), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(due), PageRequest.of(1, 5), 6));
 
@@ -355,7 +363,7 @@ public class FlashCardServiceTest {
     @Test
     public void getDueFlashCards_filterByOwnedDeck() {
         when(flashCardDetailRepository.findDue(eq(1L), eq(1L), any(LocalDate.class), any(Pageable.class)))
-                .thenReturn(new PageImpl<>(List.of(detailWithCard(2L, FsrsState.REVIEW, LocalDate.now()))));
+                .thenReturn(new PageImpl<>(List.of(detailWithCard(2L, FsrsState.REVIEW, TestClocks.VN_TODAY))));
 
         PageResponse<DeckFlashCardResponse> response = flashCardService.getDueFlashCards(
                 customUserDetail, DueFlashCardSearchRequest.builder().deckId(1L).build());

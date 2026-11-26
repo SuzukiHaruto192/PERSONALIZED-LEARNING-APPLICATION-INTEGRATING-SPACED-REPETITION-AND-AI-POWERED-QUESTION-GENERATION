@@ -6,8 +6,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import backend.dev.PLA.dto.fsrs.FSRSResult;
 import backend.dev.PLA.enums.FsrsState;
 import backend.dev.PLA.services.repetition.SpacedRepetitionService;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
@@ -19,7 +22,13 @@ import org.junit.jupiter.params.provider.MethodSource;
 public class SpacedRepetitionServiceTest {
     private static final double DELTA = 1e-6;
 
-    private final SpacedRepetitionService service = new SpacedRepetitionService();
+    // 06:30 sáng 27/11 giờ Việt Nam, trong khi UTC vẫn là 23:30 ngày 26/11
+    private static final Clock VN_MORNING =
+            Clock.fixed(Instant.parse("2026-11-26T23:30:00Z"), ZoneId.of("Asia/Ho_Chi_Minh"));
+    private static final LocalDateTime NOW = LocalDateTime.now(VN_MORNING);
+    private static final LocalDate TODAY = NOW.toLocalDate();
+
+    private final SpacedRepetitionService service = new SpacedRepetitionService(VN_MORNING);
 
     @ParameterizedTest
     @CsvSource({
@@ -124,21 +133,17 @@ public class SpacedRepetitionServiceTest {
     @ParameterizedTest
     @CsvSource({"1, 0.4872, 7.6214, 1", "2, 1.4003, 6.3916, 1", "3, 3.7145, 5.1618, 4", "4, 13.8206, 3.9320, 14"})
     public void calculateNextReviewTest_firstReview(int rating, double stability, double difficulty, int interval) {
-        LocalDateTime before = LocalDateTime.now();
-
         FSRSResult result = service.calculateNextReview(0.0, 0.0, (LocalDateTime) null, rating);
 
-        LocalDateTime after = LocalDateTime.now();
         assertEquals(stability, result.getStability(), DELTA);
         assertEquals(difficulty, result.getDifficulty(), DELTA);
         assertEquals(interval, result.getIntervalDays());
-        assertTrue(!result.getLastReviewAt().isBefore(before)
-                && !result.getLastReviewAt().isAfter(after));
+        assertEquals(NOW, result.getLastReviewAt());
         assertEquals(result.getLastReviewAt().plusDays(interval), result.getNextReviewAt());
     }
 
     static Stream<Arguments> incompleteState() {
-        LocalDateTime lastReview = LocalDateTime.now().minusDays(3);
+        LocalDateTime lastReview = NOW.minusDays(3);
         return Stream.of(
                 Arguments.of(null, 5.0, lastReview),
                 Arguments.of(0.0, 5.0, lastReview),
@@ -163,13 +168,11 @@ public class SpacedRepetitionServiceTest {
     @ParameterizedTest
     @CsvSource({"1", "2", "3", "4"})
     public void calculateNextReviewTest_repeatReview(int rating) {
-        LocalDateTime lastReview = LocalDateTime.now().minusDays(10);
+        LocalDateTime lastReview = NOW.minusDays(10);
 
         FSRSResult result = service.calculateNextReview(10.0, 5.0, lastReview, rating);
 
-        // Tính số ngày theo mốc mà service đã dùng, để test không lệch khi chạy qua nửa đêm
-        long elapsedDays = ChronoUnit.DAYS.between(
-                lastReview.toLocalDate(), result.getLastReviewAt().toLocalDate());
+        long elapsedDays = ChronoUnit.DAYS.between(lastReview.toLocalDate(), TODAY);
         double expectedStability = service.nextStability(5.0, 10.0, service.retrievability(elapsedDays, 10.0), rating);
         double expectedDifficulty = service.nextDifficulty(5.0, rating);
         int expectedInterval = service.calculateInterval(expectedStability);
@@ -182,7 +185,7 @@ public class SpacedRepetitionServiceTest {
 
     @Test
     public void calculateNextReviewTest_betterRatingGivesLongerInterval() {
-        LocalDateTime lastReview = LocalDateTime.now().minusDays(10);
+        LocalDateTime lastReview = NOW.minusDays(10);
 
         int again = service.calculateNextReview(10.0, 5.0, lastReview, 1).getIntervalDays();
         int hard = service.calculateNextReview(10.0, 5.0, lastReview, 2).getIntervalDays();
@@ -194,7 +197,7 @@ public class SpacedRepetitionServiceTest {
 
     @Test
     public void calculateNextReviewTest_lastReviewInFutureIsTreatedAsNoElapsedTime() {
-        LocalDateTime lastReview = LocalDateTime.now().plusDays(5);
+        LocalDateTime lastReview = NOW.plusDays(5);
 
         FSRSResult result = service.calculateNextReview(10.0, 5.0, lastReview, 3);
 
@@ -204,8 +207,7 @@ public class SpacedRepetitionServiceTest {
 
     @Test
     public void calculateNextReviewTest_resultIsRoundedToFourDecimals() {
-        FSRSResult result =
-                service.calculateNextReview(10.0, 5.0, LocalDateTime.now().minusDays(10), 3);
+        FSRSResult result = service.calculateNextReview(10.0, 5.0, NOW.minusDays(10), 3);
 
         assertEquals(roundTo4Digits(result.getStability()), result.getStability());
         assertEquals(roundTo4Digits(result.getDifficulty()), result.getDifficulty());
@@ -213,7 +215,7 @@ public class SpacedRepetitionServiceTest {
 
     @Test
     public void calculateNextReviewTest_localDateOverloadUsesStartOfDay() {
-        LocalDate lastReviewDate = LocalDate.now().minusDays(10);
+        LocalDate lastReviewDate = TODAY.minusDays(10);
 
         FSRSResult fromDate = service.calculateNextReview(10.0, 5.0, lastReviewDate, 3);
         FSRSResult fromDateTime = service.calculateNextReview(10.0, 5.0, lastReviewDate.atStartOfDay(), 3);
@@ -230,6 +232,32 @@ public class SpacedRepetitionServiceTest {
         assertEquals(3.7145, result.getStability(), DELTA);
         assertEquals(5.1618, result.getDifficulty(), DELTA);
         assertEquals(4, result.getIntervalDays());
+    }
+
+    // ===================== Múi giờ Việt Nam =====================
+
+    @Test
+    public void calculateNextReviewTest_firstReviewUsesVietnamDateNotUtc() {
+        FSRSResult result = service.calculateNextReview(null, null, (LocalDateTime) null, 3);
+
+        // UTC đang là 26/11 nhưng giờ Việt Nam đã sang 27/11
+        assertEquals(LocalDate.of(2026, 11, 27), result.getLastReviewAt().toLocalDate());
+        assertEquals(
+                LocalDate.of(2026, 11, 27).plusDays(result.getIntervalDays()),
+                result.getNextReviewAt().toLocalDate());
+    }
+
+    @Test
+    public void calculateNextReviewTest_elapsedDaysCountedByVietnamDate() {
+        // Ôn hôm qua (26/11 giờ VN) → elapsedDays = 1; ôn hôm nay (27/11) → elapsedDays = 0
+        FSRSResult fromYesterday = service.calculateNextReview(10.0, 5.0, LocalDate.of(2026, 11, 26), 3);
+        FSRSResult fromToday = service.calculateNextReview(10.0, 5.0, LocalDate.of(2026, 11, 27), 3);
+
+        double expectedOneDay = service.nextStability(5.0, 10.0, service.retrievability(1, 10.0), 3);
+        assertEquals(roundTo4Digits(expectedOneDay), fromYesterday.getStability(), DELTA);
+        // elapsedDays = 0 → retrievability = 1 → stability giữ nguyên
+        assertEquals(10.0, fromToday.getStability(), DELTA);
+        assertTrue(fromYesterday.getStability() != fromToday.getStability());
     }
 
     private double roundTo4Digits(double value) {

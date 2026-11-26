@@ -31,3 +31,6 @@ spring:
 ldq:
   jwt:
     token-validity-in-seconds: ${JWT_VALIDITY_SECONDS:86400}
+app:
+  # Múi giờ nghiệp vụ (TimeConfig): xác định "hôm nay" cho lịch ôn FSRS, thẻ / topic đến hạn
+  timezone: ${APP_TIMEZONE:Asia/Ho_Chi_Minh}

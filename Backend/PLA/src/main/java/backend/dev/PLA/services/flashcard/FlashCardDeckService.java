@@ -19,6 +19,7 @@ import backend.dev.PLA.repositories.flashcard.FlashCardDetailRepository;
 import backend.dev.PLA.repositories.flashcard.FlashCardRepository;
 import backend.dev.PLA.repositories.user.UserRepository;
 import backend.dev.PLA.security.CustomUserDetail;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 import lombok.AccessLevel;
@@ -39,6 +40,7 @@ public class FlashCardDeckService {
     UserRepository userRepository;
     FlashCardDeckMapper flashCardDeckMapper;
     FlashCardMapper flashCardMapper;
+    Clock clock;
 
     public List<FlashCardDeckResponse> getMyDecks(CustomUserDetail userDetail) {
         return flashCardDeckMapper.modelsToResponses(
@@ -68,7 +70,7 @@ public class FlashCardDeckService {
     @Transactional(readOnly = true)
     public FlashCardDeckDetailResponse getDeckDetail(CustomUserDetail userDetail, Long deckId) {
         FlashCardDeck deck = getOwnedDeck(userDetail.getId(), deckId);
-        DeckStatsView stats = flashCardDetailRepository.countStatsByDeck(deck.getId(), LocalDate.now());
+        DeckStatsView stats = flashCardDetailRepository.countStatsByDeck(deck.getId(), LocalDate.now(clock));
         return FlashCardDeckDetailResponse.builder()
                 .id(deck.getId())
                 .name(deck.getName())
@@ -123,7 +125,7 @@ public class FlashCardDeckService {
     public PageResponse<DeckFlashCardResponse> getDeckFlashCards(
             CustomUserDetail userDetail, Long deckId, DeckFlashCardSearchRequest request) {
         FlashCardDeck deck = getOwnedDeck(userDetail.getId(), deckId);
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(clock);
         return PageResponse.of(
                 flashCardDetailRepository.findPageByDeckId(
                         deck.getId(), PageRequest.of(request.getPage(), request.getSize())),

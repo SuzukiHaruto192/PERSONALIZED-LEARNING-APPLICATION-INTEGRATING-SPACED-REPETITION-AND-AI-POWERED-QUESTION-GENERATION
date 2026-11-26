@@ -22,6 +22,7 @@ import backend.dev.PLA.repositories.quiz.TopicRepository;
 import backend.dev.PLA.repositories.quiz.UserTopicProgressRepository;
 import backend.dev.PLA.services.quiz.TopicProgressService;
 import backend.dev.PLA.services.repetition.SpacedRepetitionService;
+import backend.dev.PLA.support.TestClocks;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -49,7 +50,7 @@ class TopicProgressServiceTest {
     TopicRepository topicRepository;
 
     // Dùng thuật toán thật để kiểm tra đúng cột được ghi từ FSRSResult
-    final SpacedRepetitionService fsrs = new SpacedRepetitionService();
+    final SpacedRepetitionService fsrs = new SpacedRepetitionService(TestClocks.VN_MORNING);
 
     TopicProgressService service;
     Quiz quiz;
@@ -120,7 +121,7 @@ class TopicProgressServiceTest {
         order.verify(repository).findByIdForUpdate(KEY);
         order.verify(repository).saveAndFlush(progress);
 
-        LocalDate today = LocalDate.now();
+        LocalDate today = TestClocks.VN_TODAY;
         // 8/10 = 8.0 → rating 4 → S0 = w[3], D0 = w[4] - w[5], interval 14 ngày; NEW → REVIEW
         assertEquals(13.8206, progress.getStability());
         assertEquals(3.932, progress.getDifficulty());
@@ -155,8 +156,8 @@ class TopicProgressServiceTest {
         progress.setFsrsState(FsrsState.REVIEW);
         progress.setStability(13.8206);
         progress.setDifficulty(3.932);
-        progress.setLastReviewDate(LocalDate.now().minusDays(3));
-        progress.setNextReviewDate(LocalDate.now().plusDays(11));
+        progress.setLastReviewDate(TestClocks.VN_TODAY.minusDays(3));
+        progress.setNextReviewDate(TestClocks.VN_TODAY.plusDays(11));
         progress.setAttemptsCount(1);
         progress.setQuestionsAnswered(10);
         progress.setQuestionsCorrect(8);
@@ -176,7 +177,7 @@ class TopicProgressServiceTest {
         assertEquals(new BigDecimal("53.33"), progress.getMastery());
         // Quên thì stability không tăng so với trước
         assertEquals(true, progress.getStability() <= 13.8206);
-        assertEquals(LocalDate.now(), progress.getLastReviewDate());
+        assertEquals(TestClocks.VN_TODAY, progress.getLastReviewDate());
     }
 
     @Test

@@ -262,17 +262,14 @@ public class QuizController {
             description = "Kèm mảng passages và questions (mỗi câu kèm options) sắp theo position. "
                     + "Luôn ẩn đáp án: không có correctText, explanation, isComplete, grammarTopic của câu hỏi và "
                     + "isCorrect của option. Đáp án chỉ xem được trong response nộp bài và lịch sử lượt làm. "
-                    + "Xem được quiz của mình và quiz hệ thống; quiz của user khác trả 403, không tồn tại trả 404.",
+                    + "Xem được quiz của mình và quiz hệ thống; quiz không tồn tại hoặc của user khác đều trả 404.",
             responses = {
                 @io.swagger.v3.oas.annotations.responses.ApiResponse(
                         responseCode = "200",
                         content = @Content(examples = @ExampleObject(value = DETAIL_RESPONSE_EXAMPLE))),
                 @io.swagger.v3.oas.annotations.responses.ApiResponse(
-                        responseCode = "403",
-                        description = "Quiz của user khác"),
-                @io.swagger.v3.oas.annotations.responses.ApiResponse(
                         responseCode = "404",
-                        description = "QUIZ_NOT_FOUND")
+                        description = "QUIZ_NOT_FOUND (cả quiz của user khác)")
             })
     public ResponseEntity<ApiResponse<QuizResponse>> getQuiz(
             @AuthenticationPrincipal CustomUserDetail userDetail, @PathVariable Long id) {
@@ -288,10 +285,10 @@ public class QuizController {
                 @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "204"),
                 @io.swagger.v3.oas.annotations.responses.ApiResponse(
                         responseCode = "403",
-                        description = "Không phải người tạo"),
+                        description = "Quiz hệ thống, user không phải ADMIN"),
                 @io.swagger.v3.oas.annotations.responses.ApiResponse(
                         responseCode = "404",
-                        description = "QUIZ_NOT_FOUND"),
+                        description = "QUIZ_NOT_FOUND (cả quiz của user khác)"),
                 @io.swagger.v3.oas.annotations.responses.ApiResponse(
                         responseCode = "409",
                         description = "QUIZ_HAS_ATTEMPTS / QUIZ_GENERATING")

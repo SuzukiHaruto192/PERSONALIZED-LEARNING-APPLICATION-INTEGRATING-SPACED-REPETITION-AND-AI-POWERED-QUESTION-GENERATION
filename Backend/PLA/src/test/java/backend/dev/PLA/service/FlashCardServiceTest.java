@@ -575,13 +575,13 @@ public class FlashCardServiceTest {
     @Test
     public void createFlashCardFromPassage_quizOfAnotherUser() {
         when(passageRepository.findById(12L)).thenReturn(Optional.of(passageOfQuiz(12L, 7L)));
-        when(quizAccessService.findViewableQuiz(1L, 7L)).thenThrow(new AppException(ErrorCode.ACCESS_DENIED));
+        when(quizAccessService.findViewableQuiz(1L, 7L)).thenThrow(new AppException(ErrorCode.QUIZ_NOT_FOUND));
 
         AppException exception = assertThrows(
                 AppException.class,
                 () -> flashCardService.createFlashCardFromPassage(customUserDetail, 12L, newFlashCardRequest));
 
-        assertEquals(ErrorCode.ACCESS_DENIED, exception.getErrorCode());
+        assertEquals(ErrorCode.QUIZ_NOT_FOUND, exception.getErrorCode());
         verify(flashCardRepository, never()).save(any());
         verify(flashCardDetailRepository, never()).save(any());
     }

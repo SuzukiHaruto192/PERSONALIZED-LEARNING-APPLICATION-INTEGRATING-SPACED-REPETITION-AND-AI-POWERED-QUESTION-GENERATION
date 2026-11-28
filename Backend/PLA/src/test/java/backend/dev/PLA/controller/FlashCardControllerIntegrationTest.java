@@ -371,7 +371,7 @@ class FlashCardControllerIntegrationTest {
         }
 
         @Test
-        void createFromPassage_savesSourcePassage_andForeignQuizReturns1002() throws Exception {
+        void createFromPassage_savesSourcePassage_andForeignQuizReturns404() throws Exception {
             long readingId = jdbc.queryForObject("SELECT id FROM skills WHERE code = 'READING'", Long.class);
             long quizA = insertQuiz(userA, readingId);
             long quizB = insertQuiz(userB, readingId);
@@ -397,8 +397,8 @@ class FlashCardControllerIntegrationTest {
 
             mockMvc.perform(json(post("/api/v1/passages/{id}/flashcards", passageB), body)
                             .with(as(userA)))
-                    .andExpect(status().isForbidden())
-                    .andExpect(jsonPath("$.code").value(ErrorCode.ACCESS_DENIED.getCode()));
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value(ErrorCode.QUIZ_NOT_FOUND.getCode()));
 
             mockMvc.perform(json(post("/api/v1/passages/{id}/flashcards", 999_999), body)
                             .with(as(userA)))

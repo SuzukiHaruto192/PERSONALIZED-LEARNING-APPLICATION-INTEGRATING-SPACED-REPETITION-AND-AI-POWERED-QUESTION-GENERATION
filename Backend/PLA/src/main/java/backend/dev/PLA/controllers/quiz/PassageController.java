@@ -69,17 +69,14 @@ public class PassageController {
     @GetMapping("/quizzes/{quizId}/passages")
     @Operation(
             summary = "Danh sách passage của quiz",
-            description = "Sắp theo position. Quiz không phải của user hiện tại trả 403, không tồn tại trả 404.",
+            description = "Sắp theo position. Quiz không tồn tại hoặc của user khác đều trả 404.",
             responses = {
                 @io.swagger.v3.oas.annotations.responses.ApiResponse(
                         responseCode = "200",
                         content = @Content(examples = @ExampleObject(value = LIST_RESPONSE_EXAMPLE))),
                 @io.swagger.v3.oas.annotations.responses.ApiResponse(
-                        responseCode = "403",
-                        description = "Không phải người tạo quiz"),
-                @io.swagger.v3.oas.annotations.responses.ApiResponse(
                         responseCode = "404",
-                        description = "QUIZ_NOT_FOUND")
+                        description = "QUIZ_NOT_FOUND (cả quiz của user khác)")
             })
     public ResponseEntity<ApiResponse<List<PassageResponse>>> getPassages(
             @AuthenticationPrincipal CustomUserDetail userDetail, @PathVariable Long quizId) {
@@ -89,17 +86,14 @@ public class PassageController {
     @GetMapping("/passages/{id}")
     @Operation(
             summary = "Chi tiết passage",
-            description = "Passage thuộc quiz của người khác trả 403, không tồn tại trả 404.",
+            description = "Passage không tồn tại hoặc thuộc quiz của người khác đều trả 404.",
             responses = {
                 @io.swagger.v3.oas.annotations.responses.ApiResponse(
                         responseCode = "200",
                         content = @Content(examples = @ExampleObject(value = RESPONSE_EXAMPLE))),
                 @io.swagger.v3.oas.annotations.responses.ApiResponse(
-                        responseCode = "403",
-                        description = "Không phải người tạo quiz"),
-                @io.swagger.v3.oas.annotations.responses.ApiResponse(
                         responseCode = "404",
-                        description = "PASSAGE_NOT_FOUND")
+                        description = "PASSAGE_NOT_FOUND / QUIZ_NOT_FOUND (passage thuộc quiz của user khác)")
             })
     public ResponseEntity<ApiResponse<PassageResponse>> getPassage(
             @AuthenticationPrincipal CustomUserDetail userDetail, @PathVariable Long id) {
@@ -115,10 +109,10 @@ public class PassageController {
                 @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "204"),
                 @io.swagger.v3.oas.annotations.responses.ApiResponse(
                         responseCode = "403",
-                        description = "Không phải người tạo quiz"),
+                        description = "Quiz hệ thống, user không phải ADMIN"),
                 @io.swagger.v3.oas.annotations.responses.ApiResponse(
                         responseCode = "404",
-                        description = "PASSAGE_NOT_FOUND"),
+                        description = "PASSAGE_NOT_FOUND / QUIZ_NOT_FOUND (passage thuộc quiz của user khác)"),
                 @io.swagger.v3.oas.annotations.responses.ApiResponse(
                         responseCode = "409",
                         description = "PASSAGE_HAS_QUESTIONS / QUIZ_HAS_ATTEMPTS / QUIZ_GENERATING")

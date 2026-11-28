@@ -82,13 +82,13 @@ class PassageControllerIntegrationTest {
         }
 
         @Test
-        void otherUsersQuiz_returns403() throws Exception {
+        void otherUsersQuiz_returns404() throws Exception {
             long quizId = insertQuiz(userA, "READY");
             insertPassage(quizId, 1);
 
             mockMvc.perform(get("/api/v1/quizzes/{quizId}/passages", quizId).with(as(userB)))
-                    .andExpect(status().isForbidden())
-                    .andExpect(jsonPath("$.code").value(ErrorCode.ACCESS_DENIED.getCode()));
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value(ErrorCode.QUIZ_NOT_FOUND.getCode()));
         }
 
         @Test
@@ -118,12 +118,12 @@ class PassageControllerIntegrationTest {
         }
 
         @Test
-        void passageOfAnotherUsersQuiz_returns403() throws Exception {
+        void passageOfAnotherUsersQuiz_returns404() throws Exception {
             long passageId = insertPassage(insertQuiz(userA, "READY"), 1);
 
             mockMvc.perform(get("/api/v1/passages/{id}", passageId).with(as(userB)))
-                    .andExpect(status().isForbidden())
-                    .andExpect(jsonPath("$.code").value(ErrorCode.ACCESS_DENIED.getCode()));
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value(ErrorCode.QUIZ_NOT_FOUND.getCode()));
         }
 
         @Test
@@ -199,11 +199,11 @@ class PassageControllerIntegrationTest {
         }
 
         @Test
-        void otherUser_returns403() throws Exception {
+        void otherUser_returns404() throws Exception {
             long passageId = insertPassage(insertQuiz(userA, "READY"), 1);
 
             mockMvc.perform(delete("/api/v1/passages/{id}", passageId).with(as(userB)))
-                    .andExpect(status().isForbidden());
+                    .andExpect(status().isNotFound());
             assertEquals(1, count("passages"));
         }
 

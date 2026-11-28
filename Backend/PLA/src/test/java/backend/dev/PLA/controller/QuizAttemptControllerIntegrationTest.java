@@ -368,10 +368,10 @@ class QuizAttemptControllerIntegrationTest {
         }
 
         @Test
-        void notOwner_returns403() throws Exception {
+        void notOwner_returns404() throws Exception {
             mockMvc.perform(post("/api/v1/quizzes/{id}/attempts", quizId).with(as(userB)))
-                    .andExpect(status().isForbidden())
-                    .andExpect(jsonPath("$.code").value(ErrorCode.ACCESS_DENIED.getCode()));
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value(ErrorCode.QUIZ_NOT_FOUND.getCode()));
             assertEquals(0, count("quiz_attempts"));
         }
 
@@ -921,10 +921,10 @@ class QuizAttemptControllerIntegrationTest {
         }
 
         @Test
-        void notOwner_returns403() throws Exception {
+        void notOwner_returns404() throws Exception {
             mockMvc.perform(get("/api/v1/quizzes/{id}/attempts", quizId).with(as(userB)))
-                    .andExpect(status().isForbidden())
-                    .andExpect(jsonPath("$.code").value(ErrorCode.ACCESS_DENIED.getCode()));
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value(ErrorCode.QUIZ_NOT_FOUND.getCode()));
         }
     }
 

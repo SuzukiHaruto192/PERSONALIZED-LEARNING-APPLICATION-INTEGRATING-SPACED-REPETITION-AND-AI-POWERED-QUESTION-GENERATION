@@ -128,10 +128,10 @@ class SystemQuizIntegrationTest {
         }
 
         @Test
-        void quizOfAnotherUser_stillForbidden() throws Exception {
+        void quizOfAnotherUser_stillNotFound() throws Exception {
             mockMvc.perform(get("/api/v1/quizzes/{id}", quizOfA).with(as(userB, Role.USER)))
-                    .andExpect(status().isForbidden())
-                    .andExpect(jsonPath("$.code").value(ErrorCode.ACCESS_DENIED.getCode()));
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value(ErrorCode.QUIZ_NOT_FOUND.getCode()));
         }
     }
 
@@ -153,10 +153,10 @@ class SystemQuizIntegrationTest {
         }
 
         @Test
-        void deleteQuizOfAnotherUser_admin_forbidden() throws Exception {
+        void deleteQuizOfAnotherUser_admin_notFound() throws Exception {
             // Admin chỉ được ghi vào quiz hệ thống, không đụng quiz riêng của user
             mockMvc.perform(delete("/api/v1/quizzes/{id}", quizOfA).with(as(admin, Role.ADMIN)))
-                    .andExpect(status().isForbidden());
+                    .andExpect(status().isNotFound());
             assertEquals(1, countQuiz(quizOfA));
         }
     }

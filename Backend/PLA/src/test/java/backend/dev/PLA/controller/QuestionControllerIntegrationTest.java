@@ -99,12 +99,12 @@ class QuestionControllerIntegrationTest {
         }
 
         @Test
-        void otherUsersQuiz_returns403() throws Exception {
+        void otherUsersQuiz_returns404() throws Exception {
             long quizId = insertQuiz(userA, "READY");
 
             mockMvc.perform(get("/api/v1/quizzes/{quizId}/questions", quizId).with(as(userB)))
-                    .andExpect(status().isForbidden())
-                    .andExpect(jsonPath("$.code").value(ErrorCode.ACCESS_DENIED.getCode()));
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value(ErrorCode.QUIZ_NOT_FOUND.getCode()));
         }
 
         @Test
@@ -140,12 +140,12 @@ class QuestionControllerIntegrationTest {
         }
 
         @Test
-        void questionOfAnotherUsersQuiz_returns403() throws Exception {
+        void questionOfAnotherUsersQuiz_returns404() throws Exception {
             long questionId = insertQuestion(insertQuiz(userA, "READY"), 1, null);
 
             mockMvc.perform(get("/api/v1/questions/{id}", questionId).with(as(userB)))
-                    .andExpect(status().isForbidden())
-                    .andExpect(jsonPath("$.code").value(ErrorCode.ACCESS_DENIED.getCode()));
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value(ErrorCode.QUIZ_NOT_FOUND.getCode()));
         }
 
         @Test
@@ -192,11 +192,11 @@ class QuestionControllerIntegrationTest {
         }
 
         @Test
-        void otherUser_returns403() throws Exception {
+        void otherUser_returns404() throws Exception {
             long questionId = insertQuestion(insertQuiz(userA, "READY"), 1, null);
 
             mockMvc.perform(delete("/api/v1/questions/{id}", questionId).with(as(userB)))
-                    .andExpect(status().isForbidden());
+                    .andExpect(status().isNotFound());
             assertEquals(1, count("questions"));
         }
 

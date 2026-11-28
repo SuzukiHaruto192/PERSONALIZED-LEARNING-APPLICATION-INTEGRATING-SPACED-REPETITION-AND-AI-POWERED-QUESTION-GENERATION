@@ -208,13 +208,13 @@ class QuizAttemptServiceTest {
         }
 
         @Test
-        void accessDenied_doesNotReturnInProgressAttempt() {
+        void quizOfOtherUser_doesNotReturnInProgressAttempt() {
             when(quizRepository.findByIdForShare(QUIZ_ID)).thenReturn(Optional.of(quiz));
-            doThrow(new AppException(ErrorCode.ACCESS_DENIED))
+            doThrow(new AppException(ErrorCode.QUIZ_NOT_FOUND))
                     .when(quizAccessService)
                     .checkViewable(quiz, USER_ID);
 
-            expectStartError(ErrorCode.ACCESS_DENIED);
+            expectStartError(ErrorCode.QUIZ_NOT_FOUND);
             verify(quizAttemptRepository, never())
                     .findFirstByQuizIdAndUserIdAndSubmittedAtIsNullOrderByIdDesc(any(), any());
         }
@@ -243,10 +243,10 @@ class QuizAttemptServiceTest {
         @Test
         void notOwner() {
             when(quizRepository.findByIdForShare(QUIZ_ID)).thenReturn(Optional.of(quiz));
-            doThrow(new AppException(ErrorCode.ACCESS_DENIED))
+            doThrow(new AppException(ErrorCode.QUIZ_NOT_FOUND))
                     .when(quizAccessService)
                     .checkViewable(quiz, USER_ID);
-            expectStartError(ErrorCode.ACCESS_DENIED);
+            expectStartError(ErrorCode.QUIZ_NOT_FOUND);
         }
 
         @ParameterizedTest
@@ -495,11 +495,11 @@ class QuizAttemptServiceTest {
         @Test
         void notOwner() {
             givenStartedAttempt();
-            doThrow(new AppException(ErrorCode.ACCESS_DENIED))
+            doThrow(new AppException(ErrorCode.QUIZ_NOT_FOUND))
                     .when(quizAccessService)
                     .checkViewable(quiz, USER_ID);
 
-            expectError(ErrorCode.ACCESS_DENIED, request(answer(q1.getId(), o12.getId(), null)));
+            expectError(ErrorCode.QUIZ_NOT_FOUND, request(answer(q1.getId(), o12.getId(), null)));
         }
 
         @ParameterizedTest
@@ -680,13 +680,13 @@ class QuizAttemptServiceTest {
 
         @Test
         void quizErrorsArePropagated() {
-            // 404 / 403 do QuizAccessService ném: không lấy đề kèm đáp án, không đọc lượt làm
+            // 404 do QuizAccessService ném (quiz không tồn tại hoặc của user khác): không lấy đề kèm đáp án, không đọc lượt làm
             when(quizAccessService.findViewableQuiz(USER_ID, QUIZ_ID))
-                    .thenThrow(new AppException(ErrorCode.ACCESS_DENIED));
+                    .thenThrow(new AppException(ErrorCode.QUIZ_NOT_FOUND));
 
             AppException ex =
                     assertThrows(AppException.class, () -> quizAttemptService.getQuizAttempts(USER_ID, QUIZ_ID));
-            assertEquals(ErrorCode.ACCESS_DENIED, ex.getErrorCode());
+            assertEquals(ErrorCode.QUIZ_NOT_FOUND, ex.getErrorCode());
             verify(quizAttemptRepository, never()).findByQuizIdAndUserIdAndSubmittedAtIsNotNullOrderBySubmittedAtDescIdDesc(any(), any());
         }
     }

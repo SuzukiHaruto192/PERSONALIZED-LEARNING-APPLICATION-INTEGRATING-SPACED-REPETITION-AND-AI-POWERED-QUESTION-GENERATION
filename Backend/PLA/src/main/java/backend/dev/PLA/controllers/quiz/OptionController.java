@@ -55,17 +55,14 @@ public class OptionController {
             summary = "Danh sách đáp án của câu hỏi",
             description =
                     "Sắp theo position. Không có isCorrect. Đáp án chỉ xem được trong response nộp bài và lịch sử lượt làm. "
-                            + "Câu thuộc quiz của người khác trả 403, không tồn tại trả 404.",
+                            + "Câu không tồn tại hoặc thuộc quiz của người khác đều trả 404.",
             responses = {
                 @io.swagger.v3.oas.annotations.responses.ApiResponse(
                         responseCode = "200",
                         content = @Content(examples = @ExampleObject(value = LIST_RESPONSE_EXAMPLE))),
                 @io.swagger.v3.oas.annotations.responses.ApiResponse(
-                        responseCode = "403",
-                        description = "Không phải người tạo quiz"),
-                @io.swagger.v3.oas.annotations.responses.ApiResponse(
                         responseCode = "404",
-                        description = "QUESTION_NOT_FOUND")
+                        description = "QUESTION_NOT_FOUND / QUIZ_NOT_FOUND (câu thuộc quiz của user khác)")
             })
     public ResponseEntity<ApiResponse<List<OptionResponse>>> getOptions(
             @AuthenticationPrincipal CustomUserDetail userDetail, @PathVariable Long questionId) {
@@ -76,17 +73,14 @@ public class OptionController {
     @Operation(
             summary = "Chi tiết đáp án",
             description = "Không có isCorrect. Đáp án chỉ xem được trong response nộp bài và lịch sử lượt làm. "
-                    + "Đáp án thuộc quiz của người khác trả 403, không tồn tại trả 404.",
+                    + "Đáp án không tồn tại hoặc thuộc quiz của người khác đều trả 404.",
             responses = {
                 @io.swagger.v3.oas.annotations.responses.ApiResponse(
                         responseCode = "200",
                         content = @Content(examples = @ExampleObject(value = RESPONSE_EXAMPLE))),
                 @io.swagger.v3.oas.annotations.responses.ApiResponse(
-                        responseCode = "403",
-                        description = "Không phải người tạo quiz"),
-                @io.swagger.v3.oas.annotations.responses.ApiResponse(
                         responseCode = "404",
-                        description = "OPTION_NOT_FOUND")
+                        description = "OPTION_NOT_FOUND / QUIZ_NOT_FOUND (đáp án thuộc quiz của user khác)")
             })
     public ResponseEntity<ApiResponse<OptionResponse>> getOption(
             @AuthenticationPrincipal CustomUserDetail userDetail, @PathVariable Long id) {
@@ -101,10 +95,10 @@ public class OptionController {
                 @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "204"),
                 @io.swagger.v3.oas.annotations.responses.ApiResponse(
                         responseCode = "403",
-                        description = "Không phải người tạo quiz"),
+                        description = "Quiz hệ thống, user không phải ADMIN"),
                 @io.swagger.v3.oas.annotations.responses.ApiResponse(
                         responseCode = "404",
-                        description = "OPTION_NOT_FOUND"),
+                        description = "OPTION_NOT_FOUND / QUIZ_NOT_FOUND (đáp án thuộc quiz của user khác)"),
                 @io.swagger.v3.oas.annotations.responses.ApiResponse(
                         responseCode = "409",
                         description = "QUIZ_HAS_ATTEMPTS / QUIZ_GENERATING")

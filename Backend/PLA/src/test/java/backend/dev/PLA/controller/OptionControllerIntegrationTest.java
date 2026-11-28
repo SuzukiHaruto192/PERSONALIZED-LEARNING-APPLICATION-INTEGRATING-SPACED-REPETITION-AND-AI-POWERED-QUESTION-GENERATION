@@ -80,12 +80,12 @@ class OptionControllerIntegrationTest {
         }
 
         @Test
-        void list_otherUser_returns403() throws Exception {
+        void list_otherUser_returns404() throws Exception {
             long questionId = insertQuestion(insertQuiz(userA, "READY"), 1, "SINGLE_CHOICE");
 
             mockMvc.perform(get("/api/v1/questions/{questionId}/options", questionId)
                             .with(as(userB)))
-                    .andExpect(status().isForbidden());
+                    .andExpect(status().isNotFound());
         }
 
         @Test
@@ -111,11 +111,11 @@ class OptionControllerIntegrationTest {
         }
 
         @Test
-        void detail_otherUser_returns403() throws Exception {
+        void detail_otherUser_returns404() throws Exception {
             long optionId = insertOption(insertQuestion(insertQuiz(userA, "READY"), 1, "SINGLE_CHOICE"), 1, "A", true);
 
             mockMvc.perform(get("/api/v1/options/{id}", optionId).with(as(userB)))
-                    .andExpect(status().isForbidden());
+                    .andExpect(status().isNotFound());
         }
 
         @Test
@@ -160,11 +160,11 @@ class OptionControllerIntegrationTest {
         }
 
         @Test
-        void otherUser_returns403() throws Exception {
+        void otherUser_returns404() throws Exception {
             long optionId = insertOption(insertQuestion(insertQuiz(userA, "READY"), 1, "SINGLE_CHOICE"), 1, "A", false);
 
             mockMvc.perform(delete("/api/v1/options/{id}", optionId).with(as(userB)))
-                    .andExpect(status().isForbidden());
+                    .andExpect(status().isNotFound());
             assertEquals(1, count("options"));
         }
 

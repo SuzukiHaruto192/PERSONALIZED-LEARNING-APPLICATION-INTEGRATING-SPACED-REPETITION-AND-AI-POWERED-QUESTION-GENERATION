@@ -149,11 +149,8 @@ public class QuizAttemptController {
             responses = {
                 @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200"),
                 @io.swagger.v3.oas.annotations.responses.ApiResponse(
-                        responseCode = "403",
-                        description = "Không phải người tạo quiz"),
-                @io.swagger.v3.oas.annotations.responses.ApiResponse(
                         responseCode = "404",
-                        description = "QUIZ_NOT_FOUND / QUIZ_NO_ATTEMPTS (code 1131): user hiện tại chưa nộp lượt"
+                        description = "QUIZ_NOT_FOUND (cả quiz của user khác) / QUIZ_NO_ATTEMPTS (code 1131): user hiện tại chưa nộp lượt"
                                 + " nào cho quiz này")
             })
     public ResponseEntity<ApiResponse<QuizAttemptHistoryResponse>> getQuizAttempts(
@@ -173,11 +170,8 @@ public class QuizAttemptController {
                         responseCode = "201",
                         content = @Content(examples = @ExampleObject(value = START_RESPONSE_EXAMPLE))),
                 @io.swagger.v3.oas.annotations.responses.ApiResponse(
-                        responseCode = "403",
-                        description = "Không phải người tạo quiz"),
-                @io.swagger.v3.oas.annotations.responses.ApiResponse(
                         responseCode = "404",
-                        description = "QUIZ_NOT_FOUND"),
+                        description = "QUIZ_NOT_FOUND (cả quiz của user khác)"),
                 @io.swagger.v3.oas.annotations.responses.ApiResponse(
                         responseCode = "409",
                         description = "QUIZ_NOT_READY (GENERATING / FAILED) / QUIZ_HAS_NO_QUESTIONS")
@@ -216,11 +210,8 @@ public class QuizAttemptController {
                         responseCode = "400",
                         description = SUBMIT_BAD_REQUEST_DESCRIPTION),
                 @io.swagger.v3.oas.annotations.responses.ApiResponse(
-                        responseCode = "403",
-                        description = "Không còn quyền xem quiz"),
-                @io.swagger.v3.oas.annotations.responses.ApiResponse(
                         responseCode = "404",
-                        description = "ATTEMPT_NOT_FOUND (code 1133): không có lượt này hoặc lượt của user khác"),
+                        description = "ATTEMPT_NOT_FOUND (code 1133): không có lượt này hoặc lượt của user khác; QUIZ_NOT_FOUND: không còn quyền xem quiz"),
                 @io.swagger.v3.oas.annotations.responses.ApiResponse(
                         responseCode = "409",
                         description = "ATTEMPT_ALREADY_SUBMITTED (code 1134) / QUIZ_NOT_READY / "

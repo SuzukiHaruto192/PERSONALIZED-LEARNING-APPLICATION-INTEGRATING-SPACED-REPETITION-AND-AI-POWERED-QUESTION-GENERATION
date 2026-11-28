@@ -26,7 +26,7 @@ public class QuizAccessService {
     QuizRepository quizRepository;
     UserRepository userRepository;
 
-    /** Quiz tồn tại (404) và user xem được (403): là người tạo, hoặc quiz hệ thống. */
+    /** Quiz tồn tại và user xem được (người tạo, hoặc quiz hệ thống); không thì 404. */
     public Quiz findViewableQuiz(Long userId, Long quizId) {
         Quiz quiz = quizRepository.findById(quizId).orElseThrow(() -> new AppException(ErrorCode.QUIZ_NOT_FOUND));
         checkViewable(quiz, userId);
@@ -34,8 +34,8 @@ public class QuizAccessService {
     }
 
     /**
-     * Quiz tồn tại (404), user được sửa (403: người tạo, hoặc ADMIN với quiz hệ thống) và không đang GENERATING
-     * (409). Khoá dòng tới hết transaction, nên phải gọi trong một transaction ghi.
+     * Quiz tồn tại và user xem được (404), user được sửa (403: người tạo, hoặc ADMIN với quiz hệ thống) và không đang
+     * GENERATING (409). Khoá dòng tới hết transaction, nên phải gọi trong một transaction ghi.
      */
     public Quiz findWritableQuiz(Long userId, Long quizId) {
         Quiz quiz =
@@ -47,22 +47,30 @@ public class QuizAccessService {
         return quiz;
     }
 
-    /** Xem / làm bài: người tạo hoặc quiz hệ thống, còn lại 403 ACCESS_DENIED. */
+    /**
+     * Xem / làm bài: người tạo hoặc quiz hệ thống. Quiz của user khác trả 404 QUIZ_NOT_FOUND như không tồn tại (giống
+     * deck, lượt làm bài), để không dò được id nào là quiz có thật.
+     */
     public void checkViewable(Quiz quiz, Long userId) {
         if (!isOwner(quiz, userId) && !isSystemQuiz(quiz)) {
-            throw new AppException(ErrorCode.ACCESS_DENIED);
+            throw new AppException(ErrorCode.QUIZ_NOT_FOUND);
         }
     }
 
-    /** Sửa / xoá: người tạo; quiz hệ thống chỉ ADMIN. Còn lại 403 ACCESS_DENIED. */
+    /**
+     * Sửa / xoá: người tạo; quiz hệ thống chỉ ADMIN. Quiz của user khác trả 404 (như checkViewable); quiz hệ thống mà
+     * không phải ADMIN trả 403 ACCESS_DENIED vì user vẫn xem được quiz đó.
+     */
     public void checkWritable(Quiz quiz, Long userId) {
         if (isOwner(quiz, userId)) {
             return;
         }
-        if (isSystemQuiz(quiz) && isAdmin(userId)) {
-            return;
+        if (!isSystemQuiz(quiz)) {
+            throw new AppException(ErrorCode.QUIZ_NOT_FOUND);
         }
-        throw new AppException(ErrorCode.ACCESS_DENIED);
+        if (!isAdmin(userId)) {
+            throw new AppException(ErrorCode.ACCESS_DENIED);
+        }
     }
 
     public boolean isOwner(Quiz quiz, Long userId) {

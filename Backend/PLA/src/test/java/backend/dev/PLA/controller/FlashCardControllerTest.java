@@ -376,17 +376,17 @@ public class FlashCardControllerTest {
     }
 
     @Test
-    void createFlashCardFromPassage_accessDenied() throws Exception {
+    void createFlashCardFromPassage_quizOfOtherUser_returns404() throws Exception {
         Mockito.when(flashCardService.createFlashCardFromPassage(
                         any(CustomUserDetail.class), eq(12L), any(NewFlashCardRequest.class)))
-                .thenThrow(new AppException(ErrorCode.ACCESS_DENIED));
+                .thenThrow(new AppException(ErrorCode.QUIZ_NOT_FOUND));
 
         mockMvc.perform(post("/api/v1/passages/12/flashcards")
                         .with(user(customUserDetail))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(newFlashCardRequest)))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value(ErrorCode.ACCESS_DENIED.getCode()));
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value(ErrorCode.QUIZ_NOT_FOUND.getCode()));
     }
 
     @Test

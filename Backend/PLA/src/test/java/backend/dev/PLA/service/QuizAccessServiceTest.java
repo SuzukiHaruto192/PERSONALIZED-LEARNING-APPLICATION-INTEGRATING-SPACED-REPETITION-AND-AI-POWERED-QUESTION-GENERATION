@@ -56,10 +56,11 @@ class QuizAccessServiceTest {
     // ===================== Xem / làm bài =====================
 
     @Test
-    void view_ownQuiz_ok_otherUsersQuiz_denied() {
+    void view_ownQuiz_ok_otherUsersQuiz_notFound() {
         assertDoesNotThrow(() -> service.checkViewable(ownQuiz, OWNER));
+        // Quiz của user khác trả 404 như không tồn tại
         assertEquals(
-                ErrorCode.ACCESS_DENIED,
+                ErrorCode.QUIZ_NOT_FOUND,
                 assertThrows(AppException.class, () -> service.checkViewable(ownQuiz, OTHER))
                         .getErrorCode());
     }
@@ -86,9 +87,16 @@ class QuizAccessServiceTest {
     }
 
     @Test
-    void write_otherUsersQuiz_deniedEvenForAdmin() {
-        // Quiz của user khác: admin cũng không sửa được (chỉ quiz hệ thống mới dành cho admin)
-        assertThrows(AppException.class, () -> service.checkWritable(ownQuiz, ADMIN));
+    void write_otherUsersQuiz_notFoundEvenForAdmin() {
+        // Quiz của user khác: admin cũng không sửa được (chỉ quiz hệ thống mới dành cho admin), trả 404 như không tồn tại
+        assertEquals(
+                ErrorCode.QUIZ_NOT_FOUND,
+                assertThrows(AppException.class, () -> service.checkWritable(ownQuiz, ADMIN))
+                        .getErrorCode());
+        assertEquals(
+                ErrorCode.QUIZ_NOT_FOUND,
+                assertThrows(AppException.class, () -> service.checkWritable(ownQuiz, OTHER))
+                        .getErrorCode());
         verify(userRepository, never()).findById(anyLong());
     }
 
@@ -111,7 +119,10 @@ class QuizAccessServiceTest {
     void write_systemQuiz_userNotFound_denied() {
         when(userRepository.findById(99L)).thenReturn(Optional.empty());
 
-        assertThrows(AppException.class, () -> service.checkWritable(systemQuiz, 99L));
+        assertEquals(
+                ErrorCode.ACCESS_DENIED,
+                assertThrows(AppException.class, () -> service.checkWritable(systemQuiz, 99L))
+                        .getErrorCode());
     }
 
     @Test

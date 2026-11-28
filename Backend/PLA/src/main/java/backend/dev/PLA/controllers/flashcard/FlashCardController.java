@@ -112,7 +112,7 @@ public class FlashCardController {
     @Operation(
             summary = "Tạo thẻ từ passage đang đọc",
             description = "Dùng khi bôi đen từ lạ trong bài đọc. Thẻ lưu source_passage_id. Lỗi: PASSAGE_NOT_FOUND "
-                    + "(1079), passage thuộc quiz của người khác → ACCESS_DENIED (1002), DECK_NOT_FOUND (1046), "
+                    + "(1079), passage thuộc quiz của người khác → QUIZ_NOT_FOUND (1067), DECK_NOT_FOUND (1046), "
                     + "FLASHCARD_DETAIL_EXISTED (1028).")
     public ResponseEntity<ApiResponse<DeckFlashCardResponse>> createFlashCardFromPassage(
             @AuthenticationPrincipal CustomUserDetail userDetail,

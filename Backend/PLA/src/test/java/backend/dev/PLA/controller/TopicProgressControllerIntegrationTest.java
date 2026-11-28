@@ -113,6 +113,39 @@ class TopicProgressControllerIntegrationTest {
         }
 
         @Test
+        void inactiveTopic_isHidden_andCountedOut() throws Exception {
+            long travel = insertTopic("travel");
+            long hidden = insertTopic("hidden");
+            insertProgress(userA, readingId, travel, today.minusDays(1), today.minusDays(5), "50.00");
+            // quá hạn lâu hơn nhưng topic đã tắt: không được trả
+            insertProgress(userA, readingId, hidden, today.minusDays(9), today.minusDays(20), "10.00");
+            jdbc.update("UPDATE topics SET is_active = false WHERE id = ?", hidden);
+
+            mockMvc.perform(get("/api/v1/progress/due").with(as(userA)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.totalElements").value(1))
+                    .andExpect(jsonPath("$.data.content[*].topic.id").value(contains((int) travel)));
+        }
+
+        @Test
+        void topicReactivated_showsAgainWithProgressKept() throws Exception {
+            long travel = insertTopic("travel");
+            insertProgress(userA, readingId, travel, today.minusDays(3), today.minusDays(8), "50.00");
+            jdbc.update("UPDATE topics SET is_active = false WHERE id = ?", travel);
+
+            mockMvc.perform(get("/api/v1/progress/due").with(as(userA)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.totalElements").value(0));
+
+            jdbc.update("UPDATE topics SET is_active = true WHERE id = ?", travel);
+
+            mockMvc.perform(get("/api/v1/progress/due").with(as(userA)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.content[*].topic.id").value(contains((int) travel)))
+                    .andExpect(jsonPath("$.data.content[0].overdueDays").value(3));
+        }
+
+        @Test
         void nothingDue_returnsEmptyPage() throws Exception {
             mockMvc.perform(get("/api/v1/progress/due").with(as(userA)))
                     .andExpect(status().isOk())

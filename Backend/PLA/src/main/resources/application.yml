@@ -34,3 +34,6 @@ ldq:
 app:
   # Múi giờ nghiệp vụ (TimeConfig): xác định "hôm nay" cho lịch ôn FSRS, thẻ / topic đến hạn
   timezone: ${APP_TIMEZONE:Asia/Ho_Chi_Minh}
+  attempt:
+    # Lượt làm bài chưa nộp quá số ngày này sẽ bị job dọn lúc 3h sáng xoá (AbandonedAttemptCleanupJob)
+    abandon-after-days: ${ATTEMPT_ABANDON_AFTER_DAYS:7}

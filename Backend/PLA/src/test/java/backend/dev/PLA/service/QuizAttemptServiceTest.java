@@ -63,6 +63,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -166,6 +167,71 @@ class QuizAttemptServiceTest {
             assertNull(response.getSubmittedAt());
             assertNull(response.getQuestions());
             verify(topicProgressService, never()).recordAttempt(any(), any(), anyInt(), anyInt(), any());
+        }
+
+        @Test
+        void inProgressAttemptExists_returnsItWithoutSaving() {
+            QuizAttempt inProgress = QuizAttempt.builder()
+                    .id(ATTEMPT_ID)
+                    .quiz(quiz)
+                    .user(user)
+                    .startedAt(NOW)
+                    .totalQuestions(3)
+                    .build();
+            when(quizRepository.findByIdForShare(QUIZ_ID)).thenReturn(Optional.of(quiz));
+            when(questionRepository.countByQuizId(QUIZ_ID)).thenReturn(3L);
+            when(quizAttemptRepository.findFirstByQuizIdAndUserIdAndSubmittedAtIsNullOrderByIdDesc(QUIZ_ID, USER_ID))
+                    .thenReturn(Optional.of(inProgress));
+
+            AttemptResponse response = quizAttemptService.startAttempt(USER_ID, QUIZ_ID);
+
+            assertEquals(ATTEMPT_ID, response.getId());
+            assertEquals(NOW, response.getStartedAt());
+            assertEquals(3, response.getTotalQuestions());
+            assertNull(response.getSubmittedAt());
+            verify(quizAttemptRepository, never()).saveAndFlush(any());
+            verify(quizAttemptRepository, never()).save(any());
+            verify(userRepository, never()).getReferenceById(any());
+        }
+
+        @Test
+        void noInProgressAttempt_createsNewOne() {
+            when(quizRepository.findByIdForShare(QUIZ_ID)).thenReturn(Optional.of(quiz));
+            when(questionRepository.countByQuizId(QUIZ_ID)).thenReturn(3L);
+            when(quizAttemptRepository.findFirstByQuizIdAndUserIdAndSubmittedAtIsNullOrderByIdDesc(QUIZ_ID, USER_ID))
+                    .thenReturn(Optional.empty());
+            when(userRepository.getReferenceById(USER_ID)).thenReturn(user);
+
+            quizAttemptService.startAttempt(USER_ID, QUIZ_ID);
+
+            verify(quizAttemptRepository).saveAndFlush(any(QuizAttempt.class));
+        }
+
+        @Test
+        void accessDenied_doesNotReturnInProgressAttempt() {
+            when(quizRepository.findByIdForShare(QUIZ_ID)).thenReturn(Optional.of(quiz));
+            doThrow(new AppException(ErrorCode.ACCESS_DENIED))
+                    .when(quizAccessService)
+                    .checkViewable(quiz, USER_ID);
+
+            expectStartError(ErrorCode.ACCESS_DENIED);
+            verify(quizAttemptRepository, never())
+                    .findFirstByQuizIdAndUserIdAndSubmittedAtIsNullOrderByIdDesc(any(), any());
+        }
+
+        @Test
+        void concurrentStart_uniqueIndexViolation_throwsAttemptInProgress() {
+            when(quizRepository.findByIdForShare(QUIZ_ID)).thenReturn(Optional.of(quiz));
+            when(questionRepository.countByQuizId(QUIZ_ID)).thenReturn(3L);
+            when(quizAttemptRepository.findFirstByQuizIdAndUserIdAndSubmittedAtIsNullOrderByIdDesc(QUIZ_ID, USER_ID))
+                    .thenReturn(Optional.empty());
+            when(userRepository.getReferenceById(USER_ID)).thenReturn(user);
+            when(quizAttemptRepository.saveAndFlush(any(QuizAttempt.class)))
+                    .thenThrow(new DataIntegrityViolationException("uq_attempts_in_progress"));
+
+            AppException ex =
+                    assertThrows(AppException.class, () -> quizAttemptService.startAttempt(USER_ID, QUIZ_ID));
+            assertEquals(ErrorCode.ATTEMPT_IN_PROGRESS, ex.getErrorCode());
         }
 
         @Test

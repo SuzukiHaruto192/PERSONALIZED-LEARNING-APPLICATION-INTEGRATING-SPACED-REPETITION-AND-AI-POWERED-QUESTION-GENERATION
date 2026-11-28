@@ -33,11 +33,13 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -112,12 +114,25 @@ public class QuizAttemptService {
             throw new AppException(ErrorCode.QUIZ_HAS_NO_QUESTIONS);
         }
 
+        // Đã có lượt đang làm (chưa nộp) thì trả lại lượt đó, không tạo lượt mới
+        Optional<QuizAttempt> inProgress =
+                quizAttemptRepository.findFirstByQuizIdAndUserIdAndSubmittedAtIsNullOrderByIdDesc(quizId, userId);
+        if (inProgress.isPresent()) {
+            return AttemptMapper.toAttemptResponse(inProgress.get());
+        }
+
         QuizAttempt attempt = QuizAttempt.builder()
                 .quiz(quiz)
                 .user(userRepository.getReferenceById(userId))
                 .totalQuestions((int) questionCount)
                 .build();
-        quizAttemptRepository.saveAndFlush(attempt);
+        try {
+            quizAttemptRepository.saveAndFlush(attempt);
+        } catch (DataIntegrityViolationException e) {
+            // 2 request bắt đầu cùng lúc: uq_attempts_in_progress chặn lượt thứ 2 ở DB.
+            // Postgres huỷ transaction khi lỗi unique nên không đọc lại được; client gọi lại sẽ nhận lượt kia.
+            throw new AppException(ErrorCode.ATTEMPT_IN_PROGRESS);
+        }
         return AttemptMapper.toAttemptResponse(attempt);
     }
 

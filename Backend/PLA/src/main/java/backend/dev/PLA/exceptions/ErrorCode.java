@@ -179,6 +179,8 @@ public enum ErrorCode {
     QUIZ_NO_ATTEMPTS(1131, "Bạn chưa có lượt làm bài nào cho quiz này", HttpStatus.NOT_FOUND),
     ATTEMPT_NOT_FOUND(1133, "Không tìm thấy lượt làm bài!", HttpStatus.NOT_FOUND),
     ATTEMPT_ALREADY_SUBMITTED(1134, "Lượt làm bài này đã được nộp", HttpStatus.CONFLICT),
+    ATTEMPT_IN_PROGRESS(
+            1135, "Bạn đang có một lượt làm bài dở dang cho quiz này, vui lòng thử lại", HttpStatus.CONFLICT),
 
     // AI exception
     AI_GENERATION_FAILED(

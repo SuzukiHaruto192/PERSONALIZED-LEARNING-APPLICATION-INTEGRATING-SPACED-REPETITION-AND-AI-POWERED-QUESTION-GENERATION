@@ -5,8 +5,10 @@ import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -19,6 +21,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import backend.dev.PLA.entities.user.User;
 import backend.dev.PLA.exceptions.ErrorCode;
 import backend.dev.PLA.security.CustomUserDetail;
+import backend.dev.PLA.services.quiz.AbandonedAttemptCleanupJob;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.temporal.ChronoUnit;
@@ -26,6 +29,11 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -33,6 +41,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
@@ -58,6 +67,9 @@ class QuizAttemptControllerIntegrationTest {
 
     @Autowired
     JdbcTemplate jdbc;
+
+    @Autowired
+    AbandonedAttemptCleanupJob cleanupJob;
 
     final JsonMapper objectMapper = new JsonMapper();
 
@@ -88,6 +100,50 @@ class QuizAttemptControllerIntegrationTest {
         o1 = insertOption(q1, 1, false);
         o2 = insertOption(q1, 2, true);
         o3Correct = insertOption(q3, 1, true);
+    }
+
+    // ===================== Job dọn lượt bỏ dở (app.attempt.abandon-after-days = 7) =====================
+
+    @Nested
+    class AbandonedCleanup {
+        @Test
+        void deletesOnlyOldUnsubmittedAttempts_withTheirAnswers() throws Exception {
+            long oldInProgress = insertAttempt(userA, "now() - interval '8 days'", null);
+            jdbc.update(
+                    "INSERT INTO attempt_answers (attempt_id, question_id, selected_option_id, is_correct)"
+                            + " VALUES (?, ?, ?, false)",
+                    oldInProgress,
+                    q1,
+                    o1);
+            long recentInProgress = insertAttempt(userB, "now() - interval '6 days'", null);
+            long oldSubmitted = insertAttempt(userA, "now() - interval '30 days'", "now() - interval '30 days'");
+
+            cleanupJob.deleteAbandonedAttempts();
+
+            List<Long> left = jdbc.queryForList("SELECT id FROM quiz_attempts ORDER BY id", Long.class);
+            assertEquals(List.of(recentInProgress, oldSubmitted), left);
+            assertEquals(0, count("attempt_answers"));
+        }
+
+        @Test
+        void afterCleanup_startCreatesNewAttempt() throws Exception {
+            long old = insertAttempt(userA, "now() - interval '8 days'", null);
+
+            cleanupJob.deleteAbandonedAttempts();
+            long fresh = start(quizId, userA);
+
+            assertNotEquals(old, fresh);
+            assertEquals(1, count("quiz_attempts"));
+        }
+
+        long insertAttempt(long userId, String startedAtSql, String submittedAtSql) {
+            return jdbc.queryForObject(
+                    "INSERT INTO quiz_attempts (quiz_id, user_id, started_at, submitted_at, total_questions)"
+                            + " VALUES (?, ?, " + startedAtSql + ", " + submittedAtSql + ", 3) RETURNING id",
+                    Long.class,
+                    quizId,
+                    userId);
+        }
     }
 
     // ===================== Nộp bài: cập nhật user_topic_progress =====================
@@ -356,6 +412,72 @@ class QuizAttemptControllerIntegrationTest {
                     .andExpect(status().isUnauthorized())
                     .andExpect(jsonPath("$.code").value(ErrorCode.UNAUTHENTICATED.getCode()));
             assertEquals(0, count("quiz_attempts"));
+        }
+
+        @Test
+        void startTwice_returnsSameInProgressAttempt() throws Exception {
+            long first = start(quizId, userA);
+            long second = start(quizId, userA);
+
+            assertEquals(first, second);
+            assertEquals(1, count("quiz_attempts"));
+        }
+
+        @Test
+        void afterSubmit_startCreatesNewAttempt() throws Exception {
+            long first = start(quizId, userA);
+            mockMvc.perform(submitReq(first, body(answer(q1, o2, null))).with(as(userA)))
+                    .andExpect(status().isOk());
+
+            long second = start(quizId, userA);
+
+            assertNotEquals(first, second);
+            assertEquals(2, count("quiz_attempts"));
+            assertNull(jdbc.queryForObject(
+                    "SELECT submitted_at FROM quiz_attempts WHERE id = ?", Timestamp.class, second));
+        }
+
+        @Test
+        void uniqueIndex_rejectsSecondInProgressRow() throws Exception {
+            start(quizId, userA);
+
+            assertThrows(
+                    DataIntegrityViolationException.class,
+                    () -> jdbc.update("INSERT INTO quiz_attempts (quiz_id, user_id) VALUES (?, ?)", quizId, userA));
+            assertEquals(1, count("quiz_attempts"));
+        }
+
+        @Test
+        void concurrentStarts_createOnlyOneInProgressAttempt() throws Exception {
+            int threads = 5;
+            ExecutorService pool = Executors.newFixedThreadPool(threads);
+            CountDownLatch ready = new CountDownLatch(threads);
+            CountDownLatch go = new CountDownLatch(1);
+            List<Future<Integer>> results = new ArrayList<>();
+            try {
+                for (int i = 0; i < threads; i++) {
+                    results.add(pool.submit(() -> {
+                        ready.countDown();
+                        go.await();
+                        return mockMvc.perform(post("/api/v1/quizzes/{id}/attempts", quizId)
+                                        .with(as(userA)))
+                                .andReturn()
+                                .getResponse()
+                                .getStatus();
+                    }));
+                }
+                ready.await(10, TimeUnit.SECONDS);
+                go.countDown();
+                for (Future<Integer> result : results) {
+                    int code = result.get(30, TimeUnit.SECONDS);
+                    // Request thua ở DB nhận 409 ATTEMPT_IN_PROGRESS, còn lại nhận lượt đang làm
+                    assertTrue(code == 201 || code == 409, "status không mong đợi: " + code);
+                }
+            } finally {
+                pool.shutdownNow();
+            }
+
+            assertEquals(1, count("quiz_attempts"));
         }
 
         @Test

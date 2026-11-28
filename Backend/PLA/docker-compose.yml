@@ -38,6 +38,8 @@ services:
       GEMINI_MODEL: ${GEMINI_MODEL:?GEMINI_MODEL is required}
       # Múi giờ nghiệp vụ cho lịch ôn FSRS; TZ để log cũng hiện giờ Việt Nam
       APP_TIMEZONE: ${APP_TIMEZONE:-Asia/Ho_Chi_Minh}
+      # Lượt làm bài chưa nộp quá số ngày này bị job 3h sáng xoá
+      ATTEMPT_ABANDON_AFTER_DAYS: ${ATTEMPT_ABANDON_AFTER_DAYS:-7}
       TZ: Asia/Ho_Chi_Minh
       # Schema is created/migrated by Flyway (src/main/resources/db/migration) on startup
     ports:

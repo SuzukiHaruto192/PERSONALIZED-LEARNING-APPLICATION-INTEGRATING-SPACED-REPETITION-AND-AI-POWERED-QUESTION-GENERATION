@@ -118,7 +118,7 @@ public class QuestionService {
 
         boolean typeChanged = request.getType() != question.getType();
         boolean correctTextChanged = !Objects.equals(trimToNull(request.getCorrectText()), question.getCorrectText());
-        if ((typeChanged || correctTextChanged) && quizAttemptRepository.existsByQuizId(quizId)) {
+        if ((typeChanged || correctTextChanged) && quizAttemptRepository.existsByQuizIdAndSubmittedAtIsNotNull(quizId)) {
             throw new AppException(ErrorCode.QUIZ_HAS_ATTEMPTS, HAS_ATTEMPTS_UPDATE_MESSAGE);
         }
         if (typeChanged
@@ -147,7 +147,7 @@ public class QuestionService {
     @Transactional(rollbackFor = Exception.class)
     public void deleteQuestion(Long userId, Long questionId) {
         Question question = findWritableQuestion(userId, questionId);
-        if (quizAttemptRepository.existsByQuizId(question.getQuiz().getId())) {
+        if (quizAttemptRepository.existsByQuizIdAndSubmittedAtIsNotNull(question.getQuiz().getId())) {
             throw new AppException(ErrorCode.QUIZ_HAS_ATTEMPTS);
         }
         // Không đánh lại position các câu còn lại

@@ -13,7 +13,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import backend.dev.PLA.entities.user.User;
 import backend.dev.PLA.exceptions.ErrorCode;
 import backend.dev.PLA.security.CustomUserDetail;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -27,6 +26,7 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
+import tools.jackson.databind.json.JsonMapper;
 
 /** Integration test cho 5 endpoint question trên Postgres thật (schema do Flyway tạo). */
 @SpringBootTest
@@ -44,7 +44,7 @@ class QuestionControllerIntegrationTest {
     @Autowired
     JdbcTemplate jdbc;
 
-    final ObjectMapper objectMapper = new ObjectMapper();
+    final JsonMapper objectMapper = new JsonMapper();
 
     long userA;
     long userB;
@@ -330,7 +330,7 @@ class QuestionControllerIntegrationTest {
     }
 
     void insertAttempt(long quizId) {
-        jdbc.update("INSERT INTO quiz_attempts (quiz_id, user_id) VALUES (?, ?)", quizId, userB);
+        jdbc.update("INSERT INTO quiz_attempts (quiz_id, user_id, submitted_at) VALUES (?, ?, now())", quizId, userB);
     }
 
     long count(String table) {

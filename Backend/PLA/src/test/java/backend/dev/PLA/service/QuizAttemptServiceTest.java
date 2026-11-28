@@ -2,6 +2,7 @@ package backend.dev.PLA.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -48,6 +49,7 @@ import backend.dev.PLA.services.quiz.QuizAttemptService;
 import backend.dev.PLA.services.quiz.QuizService;
 import backend.dev.PLA.services.quiz.TopicProgressService;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
@@ -71,6 +73,7 @@ import org.springframework.data.domain.Sort;
 class QuizAttemptServiceTest {
     static final long USER_ID = 7L;
     static final long QUIZ_ID = 1L;
+    static final long ATTEMPT_ID = 50L;
     static final Instant NOW = Instant.parse("2026-11-18T08:00:00Z");
 
     @Mock
@@ -130,61 +133,150 @@ class QuizAttemptServiceTest {
         q3 = question(103L, 3, QuestionType.SINGLE_CHOICE, null, o31);
     }
 
+    // ===================== startAttempt =====================
+
+    @Nested
+    class Start {
+        @Test
+        void createsAttemptWithoutSubmittedAt() {
+            when(quizRepository.findByIdForShare(QUIZ_ID)).thenReturn(Optional.of(quiz));
+            when(questionRepository.countByQuizId(QUIZ_ID)).thenReturn(3L);
+            when(userRepository.getReferenceById(USER_ID)).thenReturn(user);
+            when(quizAttemptRepository.saveAndFlush(any(QuizAttempt.class))).thenAnswer(inv -> {
+                QuizAttempt saved = inv.getArgument(0);
+                saved.setId(ATTEMPT_ID);
+                saved.setStartedAt(NOW);
+                return saved;
+            });
+
+            AttemptResponse response = quizAttemptService.startAttempt(USER_ID, QUIZ_ID);
+
+            ArgumentCaptor<QuizAttempt> captor = ArgumentCaptor.forClass(QuizAttempt.class);
+            verify(quizAttemptRepository).saveAndFlush(captor.capture());
+            verify(quizAccessService).checkViewable(quiz, USER_ID);
+            QuizAttempt saved = captor.getValue();
+            assertSame(quiz, saved.getQuiz());
+            assertSame(user, saved.getUser());
+            assertEquals(3, saved.getTotalQuestions());
+            assertNull(saved.getSubmittedAt());
+            assertNull(saved.getCorrectCount());
+
+            assertEquals(ATTEMPT_ID, response.getId());
+            assertEquals(NOW, response.getStartedAt());
+            assertNull(response.getSubmittedAt());
+            assertNull(response.getQuestions());
+            verify(topicProgressService, never()).recordAttempt(any(), any(), anyInt(), anyInt(), any());
+        }
+
+        @Test
+        void quizNotFound() {
+            when(quizRepository.findByIdForShare(QUIZ_ID)).thenReturn(Optional.empty());
+            expectStartError(ErrorCode.QUIZ_NOT_FOUND);
+        }
+
+        @Test
+        void notOwner() {
+            when(quizRepository.findByIdForShare(QUIZ_ID)).thenReturn(Optional.of(quiz));
+            doThrow(new AppException(ErrorCode.ACCESS_DENIED))
+                    .when(quizAccessService)
+                    .checkViewable(quiz, USER_ID);
+            expectStartError(ErrorCode.ACCESS_DENIED);
+        }
+
+        @ParameterizedTest
+        @EnumSource(value = QuizStatus.class, names = "READY", mode = EnumSource.Mode.EXCLUDE)
+        void quizNotReady(QuizStatus status) {
+            quiz.setStatus(status);
+            when(quizRepository.findByIdForShare(QUIZ_ID)).thenReturn(Optional.of(quiz));
+            expectStartError(ErrorCode.QUIZ_NOT_READY);
+        }
+
+        @Test
+        void quizWithoutQuestions() {
+            when(quizRepository.findByIdForShare(QUIZ_ID)).thenReturn(Optional.of(quiz));
+            when(questionRepository.countByQuizId(QUIZ_ID)).thenReturn(0L);
+            expectStartError(ErrorCode.QUIZ_HAS_NO_QUESTIONS);
+        }
+
+        void expectStartError(ErrorCode errorCode) {
+            AppException ex =
+                    assertThrows(AppException.class, () -> quizAttemptService.startAttempt(USER_ID, QUIZ_ID));
+            assertEquals(errorCode, ex.getErrorCode());
+            verify(quizAttemptRepository, never()).saveAndFlush(any());
+        }
+    }
+
     // ===================== submitAttempt =====================
 
     @Nested
     class Submit {
-        void givenReadyQuiz() {
+        QuizAttempt started;
+
+        @BeforeEach
+        void initStarted() {
+            started = QuizAttempt.builder()
+                    .id(ATTEMPT_ID)
+                    .quiz(quiz)
+                    .user(user)
+                    .startedAt(NOW)
+                    .totalQuestions(3)
+                    .build();
+        }
+
+        void givenStartedAttempt() {
+            when(quizAttemptRepository.findQuizIdByIdAndUserId(ATTEMPT_ID, USER_ID)).thenReturn(Optional.of(QUIZ_ID));
             when(quizRepository.findByIdForShare(QUIZ_ID)).thenReturn(Optional.of(quiz));
+            when(quizAttemptRepository.findByIdForUpdate(ATTEMPT_ID)).thenReturn(Optional.of(started));
+        }
+
+        void givenReadyQuiz() {
+            givenStartedAttempt();
             when(questionRepository.findDetailsByQuizId(QUIZ_ID)).thenReturn(List.of(q1, q2, q3));
         }
 
-        void givenSaveWorks() {
-            when(userRepository.getReferenceById(USER_ID)).thenReturn(user);
-            // Giả lập DB: sinh id, started_at (@CreationTimestamp) và khoá ghép của attempt_answers (@MapsId)
-            when(quizAttemptRepository.save(any(QuizAttempt.class))).thenAnswer(inv -> {
-                QuizAttempt saved = inv.getArgument(0);
-                saved.setId(50L);
-                saved.setStartedAt(NOW);
-                saved.getAttemptAnswers()
-                        .forEach(a ->
-                                a.setId(new AttemptAnswerId(50L, a.getQuestion().getId())));
-                return saved;
-            });
+        void givenFlushWorks() {
+            // Giả lập flush: Hibernate sinh khoá ghép của attempt_answers (@MapsId)
+            org.mockito.Mockito.doAnswer(inv -> {
+                        started.getAttemptAnswers()
+                                .forEach(a -> a.setId(new AttemptAnswerId(ATTEMPT_ID, a.getQuestion().getId())));
+                        return null;
+                    })
+                    .when(quizAttemptRepository)
+                    .flush();
         }
 
         @Test
         void gradesAllTypes_savesAndReturnsSortedAnswers() {
             givenReadyQuiz();
-            givenSaveWorks();
+            givenFlushWorks();
+            Instant before = Instant.now();
 
             // Gửi lộn thứ tự: response phải sắp theo position
             AttemptResponse response = quizAttemptService.submitAttempt(
                     USER_ID,
-                    QUIZ_ID,
+                    ATTEMPT_ID,
                     request(
                             answer(q3.getId(), null, null),
                             answer(q2.getId(), null, "  Goes   ON "),
                             answer(q1.getId(), o12.getId(), null)));
 
-            ArgumentCaptor<QuizAttempt> captor = ArgumentCaptor.forClass(QuizAttempt.class);
-            verify(quizAttemptRepository).save(captor.capture());
             verify(quizAttemptRepository).flush();
+            verify(quizAttemptRepository, never()).save(any());
             verify(quizAccessService).checkViewable(quiz, USER_ID);
 
-            QuizAttempt saved = captor.getValue();
-            assertSame(quiz, saved.getQuiz());
-            assertSame(user, saved.getUser());
-            assertEquals(3, saved.getTotalQuestions());
-            assertEquals(2, saved.getCorrectCount());
-            assertEquals(NOW, saved.getSubmittedAt());
-            saved.getAttemptAnswers().forEach(a -> assertSame(saved, a.getAttempt()));
+            assertEquals(3, started.getTotalQuestions());
+            assertEquals(2, started.getCorrectCount());
+            // started_at giữ nguyên lúc bắt đầu, submitted_at là giờ lúc nộp
+            assertEquals(NOW, started.getStartedAt());
+            assertNotNull(started.getSubmittedAt());
+            assertFalse(started.getSubmittedAt().isBefore(before.truncatedTo(ChronoUnit.MICROS)));
+            started.getAttemptAnswers().forEach(a -> assertSame(started, a.getAttempt()));
 
-            assertEquals(50L, response.getId());
+            assertEquals(ATTEMPT_ID, response.getId());
             assertEquals(2, response.getCorrectCount());
             assertEquals(3, response.getTotalQuestions());
             assertEquals(NOW, response.getStartedAt());
-            assertEquals(NOW, response.getSubmittedAt());
+            assertEquals(started.getSubmittedAt(), response.getSubmittedAt());
             assertEquals("Quiz A", response.getQuiz().getName());
 
             // questions[] gồm mọi câu theo position, mỗi câu kèm options và câu trả lời
@@ -202,7 +294,7 @@ class QuizAttemptServiceTest {
 
             List<AttemptAnswerResponse> answers =
                     questions.stream().map(AttemptQuestionResponse::getAnswer).toList();
-            answers.forEach(a -> assertEquals(50L, a.getAttemptId()));
+            answers.forEach(a -> assertEquals(ATTEMPT_ID, a.getAttemptId()));
             assertEquals(12L, answers.get(0).getSelectedOptionId());
             assertTrue(answers.get(0).getIsCorrect());
             // answerText lưu bản đã trim, còn so đáp án thì chuẩn hoá hoa thường + khoảng trắng
@@ -214,29 +306,55 @@ class QuizAttemptServiceTest {
         }
 
         @Test
+        void totalQuestionsTakenFromCurrentQuiz() {
+            // Lúc bắt đầu đề có 5 câu, lúc nộp còn 3
+            started.setTotalQuestions(5);
+            givenReadyQuiz();
+            givenFlushWorks();
+
+            AttemptResponse response =
+                    quizAttemptService.submitAttempt(USER_ID, ATTEMPT_ID, request(answer(q1.getId(), o12.getId(), null)));
+
+            assertEquals(3, response.getTotalQuestions());
+        }
+
+        @Test
         void updatesTopicProgress_afterSavingAttempt() {
             givenReadyQuiz();
-            givenSaveWorks();
+            givenFlushWorks();
 
             quizAttemptService.submitAttempt(
                     USER_ID,
-                    QUIZ_ID,
+                    ATTEMPT_ID,
                     request(answer(q1.getId(), o12.getId(), null), answer(q2.getId(), null, "goes on")));
 
-            // Gọi sau khi đã lưu attempt, với user nộp bài và số câu đúng / tổng số câu của quiz
+            // Gọi sau khi đã lưu attempt, với user nộp bài, số câu đúng / tổng số câu và giờ nộp
             var order = inOrder(quizAttemptRepository, topicProgressService);
             order.verify(quizAttemptRepository).flush();
-            order.verify(topicProgressService).recordAttempt(USER_ID, quiz, 2, 3, NOW);
+            order.verify(topicProgressService).recordAttempt(USER_ID, quiz, 2, 3, started.getSubmittedAt());
+        }
+
+        @Test
+        void locksQuizBeforeAttempt() {
+            givenReadyQuiz();
+            givenFlushWorks();
+
+            quizAttemptService.submitAttempt(USER_ID, ATTEMPT_ID, request(answer(q1.getId(), o12.getId(), null)));
+
+            // Cùng thứ tự khoá với luồng xoá quiz (quiz trước, lượt làm sau) để tránh deadlock
+            var order = inOrder(quizRepository, quizAttemptRepository);
+            order.verify(quizRepository).findByIdForShare(QUIZ_ID);
+            order.verify(quizAttemptRepository).findByIdForUpdate(ATTEMPT_ID);
         }
 
         @Test
         void wrongOptionAndWrongText_areIncorrect() {
             givenReadyQuiz();
-            givenSaveWorks();
+            givenFlushWorks();
 
             AttemptResponse response = quizAttemptService.submitAttempt(
                     USER_ID,
-                    QUIZ_ID,
+                    ATTEMPT_ID,
                     request(answer(q1.getId(), o11.getId(), null), answer(q2.getId(), null, "go on")));
 
             assertEquals(0, response.getCorrectCount());
@@ -251,11 +369,11 @@ class QuizAttemptServiceTest {
         @Test
         void blankAnswerText_isTreatedAsSkipped() {
             givenReadyQuiz();
-            givenSaveWorks();
+            givenFlushWorks();
 
             // "   " trên câu SINGLE_CHOICE không bị coi là gửi answerText (không lỗi mismatch)
             AttemptResponse response = quizAttemptService.submitAttempt(
-                    USER_ID, QUIZ_ID, request(answer(q1.getId(), null, "   "), answer(q2.getId(), null, "  ")));
+                    USER_ID, ATTEMPT_ID, request(answer(q1.getId(), null, "   "), answer(q2.getId(), null, "  ")));
 
             assertEquals(0, response.getCorrectCount());
             response.getQuestions().stream()
@@ -272,25 +390,45 @@ class QuizAttemptServiceTest {
         void fillBlankWithoutCorrectText_isIncorrect() {
             q2.setCorrectText(null);
             givenReadyQuiz();
-            givenSaveWorks();
+            givenFlushWorks();
 
-            AttemptResponse response =
-                    quizAttemptService.submitAttempt(USER_ID, QUIZ_ID, request(answer(q2.getId(), null, "goes on")));
+            AttemptResponse response = quizAttemptService.submitAttempt(
+                    USER_ID, ATTEMPT_ID, request(answer(q2.getId(), null, "goes on")));
 
             assertEquals(0, response.getCorrectCount());
         }
 
         @Test
-        void quizNotFound() {
+        void attemptNotFoundOrOfOtherUser() {
+            when(quizAttemptRepository.findQuizIdByIdAndUserId(ATTEMPT_ID, USER_ID)).thenReturn(Optional.empty());
+
+            expectError(ErrorCode.ATTEMPT_NOT_FOUND, request(answer(q1.getId(), o12.getId(), null)));
+            verify(quizRepository, never()).findByIdForShare(any());
+        }
+
+        @Test
+        void quizDeletedMeanwhile() {
+            when(quizAttemptRepository.findQuizIdByIdAndUserId(ATTEMPT_ID, USER_ID)).thenReturn(Optional.of(QUIZ_ID));
             when(quizRepository.findByIdForShare(QUIZ_ID)).thenReturn(Optional.empty());
 
-            expectError(ErrorCode.QUIZ_NOT_FOUND, request(answer(q1.getId(), o12.getId(), null)));
+            expectError(ErrorCode.ATTEMPT_NOT_FOUND, request(answer(q1.getId(), o12.getId(), null)));
+        }
+
+        @Test
+        void alreadySubmitted() {
+            started.setSubmittedAt(NOW);
+            started.setCorrectCount(1);
+            givenStartedAttempt();
+
+            expectError(ErrorCode.ATTEMPT_ALREADY_SUBMITTED, request(answer(q1.getId(), o11.getId(), null)));
+            assertEquals(NOW, started.getSubmittedAt());
+            assertEquals(1, started.getCorrectCount());
             verify(questionRepository, never()).findDetailsByQuizId(any());
         }
 
         @Test
         void notOwner() {
-            when(quizRepository.findByIdForShare(QUIZ_ID)).thenReturn(Optional.of(quiz));
+            givenStartedAttempt();
             doThrow(new AppException(ErrorCode.ACCESS_DENIED))
                     .when(quizAccessService)
                     .checkViewable(quiz, USER_ID);
@@ -302,7 +440,7 @@ class QuizAttemptServiceTest {
         @EnumSource(value = QuizStatus.class, names = "READY", mode = EnumSource.Mode.EXCLUDE)
         void quizNotReady(QuizStatus status) {
             quiz.setStatus(status);
-            when(quizRepository.findByIdForShare(QUIZ_ID)).thenReturn(Optional.of(quiz));
+            givenStartedAttempt();
 
             expectError(ErrorCode.QUIZ_NOT_READY, request(answer(q1.getId(), o12.getId(), null)));
             verify(questionRepository, never()).findDetailsByQuizId(any());
@@ -310,7 +448,7 @@ class QuizAttemptServiceTest {
 
         @Test
         void quizWithoutQuestions() {
-            when(quizRepository.findByIdForShare(QUIZ_ID)).thenReturn(Optional.of(quiz));
+            givenStartedAttempt();
             when(questionRepository.findDetailsByQuizId(QUIZ_ID)).thenReturn(List.of());
 
             expectError(ErrorCode.QUIZ_HAS_NO_QUESTIONS, request(answer(q1.getId(), o12.getId(), null)));
@@ -365,10 +503,10 @@ class QuizAttemptServiceTest {
         }
 
         void expectError(ErrorCode errorCode, AttemptRequest request) {
-            AppException ex =
-                    assertThrows(AppException.class, () -> quizAttemptService.submitAttempt(USER_ID, QUIZ_ID, request));
+            AppException ex = assertThrows(
+                    AppException.class, () -> quizAttemptService.submitAttempt(USER_ID, ATTEMPT_ID, request));
             assertEquals(errorCode, ex.getErrorCode());
-            verify(quizAttemptRepository, never()).save(any());
+            verify(quizAttemptRepository, never()).flush();
             verify(topicProgressService, never()).recordAttempt(any(), any(), anyInt(), anyInt(), any());
         }
     }
@@ -380,14 +518,14 @@ class QuizAttemptServiceTest {
         @Test
         void pagesNewestFirst_withoutAnswers() {
             QuizAttempt attempt = attempt(5L);
-            when(quizAttemptRepository.findByUserId(any(), any()))
+            when(quizAttemptRepository.findByUserIdAndSubmittedAtIsNotNull(any(), any()))
                     .thenAnswer(inv -> new PageImpl<>(List.of(attempt), inv.getArgument(1), 3));
 
             PageResponse<AttemptResponse> page = quizAttemptService.getMyAttempts(
                     USER_ID, AttemptSearchRequest.builder().page(1).size(2).build());
 
             ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
-            verify(quizAttemptRepository).findByUserId(org.mockito.ArgumentMatchers.eq(USER_ID), pageable.capture());
+            verify(quizAttemptRepository).findByUserIdAndSubmittedAtIsNotNull(org.mockito.ArgumentMatchers.eq(USER_ID), pageable.capture());
             assertEquals(1, pageable.getValue().getPageNumber());
             assertEquals(2, pageable.getValue().getPageSize());
             assertEquals(
@@ -407,7 +545,7 @@ class QuizAttemptServiceTest {
         @Test
         void empty() {
             Page<QuizAttempt> empty = new PageImpl<>(List.of(), PageRequest.of(0, 20), 0);
-            when(quizAttemptRepository.findByUserId(any(), any())).thenReturn(empty);
+            when(quizAttemptRepository.findByUserIdAndSubmittedAtIsNotNull(any(), any())).thenReturn(empty);
 
             PageResponse<AttemptResponse> page = quizAttemptService.getMyAttempts(USER_ID, new AttemptSearchRequest());
 
@@ -435,7 +573,7 @@ class QuizAttemptServiceTest {
         @Test
         void groupsAnswersByAttempt() {
             when(quizService.getQuizDetail(QUIZ_ID)).thenReturn(quizResponse);
-            when(quizAttemptRepository.findByQuizIdAndUserIdOrderBySubmittedAtDescIdDesc(QUIZ_ID, USER_ID))
+            when(quizAttemptRepository.findByQuizIdAndUserIdAndSubmittedAtIsNotNullOrderBySubmittedAtDescIdDesc(QUIZ_ID, USER_ID))
                     .thenReturn(List.of(attempt(9L), attempt(8L)));
             when(attemptAnswerRepository.findByAttemptIds(anyCollection()))
                     .thenReturn(List.of(
@@ -463,7 +601,7 @@ class QuizAttemptServiceTest {
 
         @Test
         void noAttempts_throwsQuizNoAttempts_withoutLoadingAnswers() {
-            when(quizAttemptRepository.findByQuizIdAndUserIdOrderBySubmittedAtDescIdDesc(QUIZ_ID, USER_ID))
+            when(quizAttemptRepository.findByQuizIdAndUserIdAndSubmittedAtIsNotNullOrderBySubmittedAtDescIdDesc(QUIZ_ID, USER_ID))
                     .thenReturn(List.of());
 
             AppException ex =
@@ -483,7 +621,7 @@ class QuizAttemptServiceTest {
             AppException ex =
                     assertThrows(AppException.class, () -> quizAttemptService.getQuizAttempts(USER_ID, QUIZ_ID));
             assertEquals(ErrorCode.ACCESS_DENIED, ex.getErrorCode());
-            verify(quizAttemptRepository, never()).findByQuizIdAndUserIdOrderBySubmittedAtDescIdDesc(any(), any());
+            verify(quizAttemptRepository, never()).findByQuizIdAndUserIdAndSubmittedAtIsNotNullOrderBySubmittedAtDescIdDesc(any(), any());
         }
     }
 

@@ -46,7 +46,7 @@ public class OptionService {
             throw new AppException(ErrorCode.OPTION_NOT_ALLOWED);
         }
         // attempt_answers.selected_option_id trỏ tới options: không thêm / xoá / đổi đáp án đúng khi đã có lượt làm
-        if (quizAttemptRepository.existsByQuizId(quizId)) {
+        if (quizAttemptRepository.existsByQuizIdAndSubmittedAtIsNotNull(quizId)) {
             throw new AppException(ErrorCode.QUIZ_HAS_ATTEMPTS, HAS_ATTEMPTS_MESSAGE);
         }
         if (optionRepository.countByQuestionId(questionId) >= QuestionMapper.MAX_OPTIONS) {
@@ -107,7 +107,7 @@ public class OptionService {
         quizAccessService.findWritableQuiz(userId, quizId);
 
         boolean newCorrect = Boolean.TRUE.equals(request.getIsCorrect());
-        if (newCorrect != option.isCorrect() && quizAttemptRepository.existsByQuizId(quizId)) {
+        if (newCorrect != option.isCorrect() && quizAttemptRepository.existsByQuizIdAndSubmittedAtIsNotNull(quizId)) {
             throw new AppException(ErrorCode.QUIZ_HAS_ATTEMPTS, HAS_ATTEMPTS_MESSAGE);
         }
 
@@ -139,7 +139,7 @@ public class OptionService {
         Long quizId = option.getQuestion().getQuiz().getId();
         quizAccessService.findWritableQuiz(userId, quizId);
         // attempt_answers.selected_option_id không có ON DELETE: chặn trước khi database báo lỗi khoá ngoại
-        if (quizAttemptRepository.existsByQuizId(quizId)) {
+        if (quizAttemptRepository.existsByQuizIdAndSubmittedAtIsNotNull(quizId)) {
             throw new AppException(ErrorCode.QUIZ_HAS_ATTEMPTS, HAS_ATTEMPTS_MESSAGE);
         }
         // Không đánh lại position các đáp án còn lại

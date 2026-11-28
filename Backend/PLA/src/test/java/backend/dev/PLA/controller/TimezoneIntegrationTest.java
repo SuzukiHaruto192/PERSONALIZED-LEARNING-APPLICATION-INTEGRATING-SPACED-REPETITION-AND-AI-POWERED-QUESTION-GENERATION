@@ -5,14 +5,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import backend.dev.PLA.entities.user.User;
 import backend.dev.PLA.security.CustomUserDetail;
 import backend.dev.PLA.support.TestClocks;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.sql.Date;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -39,6 +37,7 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * "Hôm nay" phải tính theo giờ Việt Nam, không theo múi giờ máy chủ. Clock cố định lúc 06:30 sáng 27/11 giờ VN (UTC
@@ -74,7 +73,7 @@ class TimezoneIntegrationTest {
     @Autowired
     JdbcTemplate jdbc;
 
-    final ObjectMapper objectMapper = new ObjectMapper();
+    final JsonMapper objectMapper = new JsonMapper();
 
     long userA;
     long readingId;
@@ -173,9 +172,15 @@ class TimezoneIntegrationTest {
             Map<String, Object> body = new HashMap<>();
             body.put("answers", new ArrayList<>(List.of(answer)));
 
-            mockMvc.perform(json(put("/api/v1/quizzes/{id}/attempts", quiz), body)
+            String started = mockMvc.perform(post("/api/v1/quizzes/{id}/attempts", quiz).with(asUserA()))
+                    .andExpect(status().isCreated())
+                    .andReturn()
+                    .getResponse()
+                    .getContentAsString();
+            long attemptId = objectMapper.readTree(started).at("/data/id").asLong();
+            mockMvc.perform(json(post("/api/v1/quizzes/attempts/{attemptId}/submit", attemptId), body)
                             .with(asUserA()))
-                    .andExpect(status().isCreated());
+                    .andExpect(status().isOk());
 
             Date lastReview = jdbc.queryForObject(
                     "SELECT last_review FROM user_topic_progress WHERE user_id = ? AND skill_id = ? AND topic_id = ?",

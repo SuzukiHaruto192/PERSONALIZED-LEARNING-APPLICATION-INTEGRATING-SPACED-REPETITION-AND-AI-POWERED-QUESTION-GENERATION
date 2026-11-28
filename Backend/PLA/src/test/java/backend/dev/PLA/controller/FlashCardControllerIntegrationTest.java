@@ -16,7 +16,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import backend.dev.PLA.entities.user.User;
 import backend.dev.PLA.exceptions.ErrorCode;
 import backend.dev.PLA.security.CustomUserDetail;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.sql.Date;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -37,6 +36,7 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
+import tools.jackson.databind.json.JsonMapper;
 
 /** Integration test cho các API flashcard / deck mới trên Postgres thật (schema do Flyway tạo). */
 @SpringBootTest
@@ -54,7 +54,7 @@ class FlashCardControllerIntegrationTest {
     @Autowired
     JdbcTemplate jdbc;
 
-    final ObjectMapper objectMapper = new ObjectMapper();
+    final JsonMapper objectMapper = new JsonMapper();
 
     @Autowired
     Clock clock;

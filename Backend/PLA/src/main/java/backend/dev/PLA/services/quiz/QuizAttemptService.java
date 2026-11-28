@@ -24,6 +24,8 @@ import backend.dev.PLA.repositories.quiz.QuestionRepository;
 import backend.dev.PLA.repositories.quiz.QuizAttemptRepository;
 import backend.dev.PLA.repositories.quiz.QuizRepository;
 import backend.dev.PLA.repositories.user.UserRepository;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -62,7 +64,8 @@ public class QuizAttemptService {
                 filter.getPage(),
                 filter.getSize(),
                 Sort.by(Sort.Direction.DESC, "submittedAt").and(Sort.by(Sort.Direction.DESC, "id")));
-        Page<QuizAttempt> attempts = quizAttemptRepository.findByUserId(userId, pageable);
+        // Chỉ lượt đã nộp; lượt đang làm dở không nằm trong lịch sử
+        Page<QuizAttempt> attempts = quizAttemptRepository.findByUserIdAndSubmittedAtIsNotNull(userId, pageable);
         return PageResponse.of(attempts, AttemptMapper::toAttemptResponse);
     }
 
@@ -72,8 +75,8 @@ public class QuizAttemptService {
         quizAccessService.findViewableQuiz(userId, quizId);
 
         // User hiện tại chưa nộp lượt nào cho quiz này → 404, không trả đề kèm đáp án
-        List<QuizAttempt> attempts =
-                quizAttemptRepository.findByQuizIdAndUserIdOrderBySubmittedAtDescIdDesc(quizId, userId);
+        List<QuizAttempt> attempts = quizAttemptRepository
+                .findByQuizIdAndUserIdAndSubmittedAtIsNotNullOrderBySubmittedAtDescIdDesc(quizId, userId);
         if (attempts.isEmpty()) {
             throw new AppException(ErrorCode.QUIZ_NO_ATTEMPTS);
         }
@@ -94,14 +97,48 @@ public class QuizAttemptService {
                 .build();
     }
 
+    /**
+     * Bắt đầu làm bài: tạo lượt làm với started_at = giờ server, submitted_at = NULL. Lượt chưa nộp không có trong
+     * lịch sử và không khoá đáp án đúng của quiz.
+     */
     @Transactional(rollbackFor = Exception.class)
-    public AttemptResponse submitAttempt(Long userId, Long quizId, AttemptRequest request) {
+    public AttemptResponse startAttempt(Long userId, Long quizId) {
         Quiz quiz =
                 quizRepository.findByIdForShare(quizId).orElseThrow(() -> new AppException(ErrorCode.QUIZ_NOT_FOUND));
         quizAccessService.checkViewable(quiz, userId);
-        if (quiz.getStatus() != QuizStatus.READY) {
-            throw new AppException(ErrorCode.QUIZ_NOT_READY);
+        ensureReady(quiz);
+        long questionCount = questionRepository.countByQuizId(quizId);
+        if (questionCount == 0) {
+            throw new AppException(ErrorCode.QUIZ_HAS_NO_QUESTIONS);
         }
+
+        QuizAttempt attempt = QuizAttempt.builder()
+                .quiz(quiz)
+                .user(userRepository.getReferenceById(userId))
+                .totalQuestions((int) questionCount)
+                .build();
+        quizAttemptRepository.saveAndFlush(attempt);
+        return AttemptMapper.toAttemptResponse(attempt);
+    }
+
+    /** Nộp bài cho lượt đã bắt đầu: chấm điểm, lưu câu trả lời, submitted_at = giờ server lúc nộp. */
+    @Transactional(rollbackFor = Exception.class)
+    public AttemptResponse submitAttempt(Long userId, Long attemptId, AttemptRequest request) {
+        // Lượt của người khác trả 404 như không tồn tại
+        Long quizId = quizAttemptRepository
+                .findQuizIdByIdAndUserId(attemptId, userId)
+                .orElseThrow(() -> new AppException(ErrorCode.ATTEMPT_NOT_FOUND));
+        // Khoá quiz (FOR SHARE) trước rồi mới khoá lượt làm (FOR UPDATE), cùng thứ tự với luồng xoá quiz
+        Quiz quiz =
+                quizRepository.findByIdForShare(quizId).orElseThrow(() -> new AppException(ErrorCode.ATTEMPT_NOT_FOUND));
+        QuizAttempt attempt = quizAttemptRepository
+                .findByIdForUpdate(attemptId)
+                .orElseThrow(() -> new AppException(ErrorCode.ATTEMPT_NOT_FOUND));
+        if (attempt.getSubmittedAt() != null) {
+            throw new AppException(ErrorCode.ATTEMPT_ALREADY_SUBMITTED);
+        }
+        quizAccessService.checkViewable(quiz, userId);
+        ensureReady(quiz);
 
         List<Question> questions = questionRepository.findDetailsByQuizId(quizId);
         if (questions.isEmpty()) {
@@ -112,12 +149,11 @@ public class QuizAttemptService {
             questionById.put(question.getId(), question);
         }
 
-        QuizAttempt attempt = QuizAttempt.builder()
-                .quiz(quiz)
-                .user(userRepository.getReferenceById(userId))
-                .totalQuestions(questions.size())
-                .attemptAnswers(new ArrayList<>())
-                .build();
+        // Số câu có thể đổi giữa lúc bắt đầu và lúc nộp: lấy theo đề hiện tại
+        attempt.setTotalQuestions(questions.size());
+        if (attempt.getAttemptAnswers() == null) {
+            attempt.setAttemptAnswers(new ArrayList<>());
+        }
 
         Set<Long> answeredIds = new HashSet<>();
         int correctCount = 0;
@@ -136,9 +172,8 @@ public class QuizAttemptService {
             attempt.getAttemptAnswers().add(answer);
         }
         attempt.setCorrectCount(correctCount);
-
-        quizAttemptRepository.save(attempt);
-        attempt.setSubmittedAt(attempt.getStartedAt());
+        // Postgres lưu tới micro giây: cắt trước để response khớp với giá trị trong DB
+        attempt.setSubmittedAt(Instant.now().truncatedTo(ChronoUnit.MICROS));
         quizAttemptRepository.flush();
 
         // Cập nhật lịch ôn FSRS của cặp (skill, topic) của quiz cho user nộp bài (chỉ lưu, không trả về)
@@ -152,6 +187,12 @@ public class QuizAttemptService {
     }
 
     // ===== Helpers =====
+
+    private static void ensureReady(Quiz quiz) {
+        if (quiz.getStatus() != QuizStatus.READY) {
+            throw new AppException(ErrorCode.QUIZ_NOT_READY);
+        }
+    }
 
     /**
      * SINGLE_CHOICE: đúng khi option được chọn có is_correct. FILL_BLANK: so với correct_text, không phân biệt hoa

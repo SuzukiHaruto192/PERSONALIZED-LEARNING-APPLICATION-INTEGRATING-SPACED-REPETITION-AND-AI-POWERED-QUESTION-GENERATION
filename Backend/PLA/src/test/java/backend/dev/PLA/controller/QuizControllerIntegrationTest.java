@@ -19,7 +19,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import backend.dev.PLA.entities.user.User;
 import backend.dev.PLA.exceptions.ErrorCode;
 import backend.dev.PLA.security.CustomUserDetail;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -42,6 +41,7 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
+import tools.jackson.databind.json.JsonMapper;
 
 /** Integration test cho 5 endpoint quiz trên Postgres thật (schema do Flyway tạo). */
 @SpringBootTest
@@ -63,7 +63,7 @@ class QuizControllerIntegrationTest {
     @MockitoBean(answers = Answers.RETURNS_DEEP_STUBS)
     ChatClient chatClient;
 
-    final ObjectMapper objectMapper = new ObjectMapper();
+    final JsonMapper objectMapper = new JsonMapper();
 
     long userA;
     long userB;
@@ -463,7 +463,8 @@ class QuizControllerIntegrationTest {
             jdbc.update(
                     "INSERT INTO options (question_id, position, content, is_correct) VALUES (?, 1, 'A', true)",
                     questionId);
-            jdbc.update("INSERT INTO quiz_attempts (quiz_id, user_id) VALUES (?, ?)", quizId, userB);
+            jdbc.update(
+                    "INSERT INTO quiz_attempts (quiz_id, user_id, submitted_at) VALUES (?, ?, now())", quizId, userB);
 
             mockMvc.perform(delete("/api/v1/quizzes/{id}", quizId).with(as(userA)))
                     .andExpect(status().isConflict())
@@ -473,6 +474,20 @@ class QuizControllerIntegrationTest {
             assertEquals(1, count("questions"));
             assertEquals(1, count("options"));
             assertEquals(1, count("quiz_attempts"));
+        }
+
+        @Test
+        void quizWithOnlyUnsubmittedAttempt_canBeDeleted() throws Exception {
+            long quizId = insertQuiz(userA, readingId, "Started", "READY");
+            insertQuestion(quizId, 1);
+            // Lượt mới bắt đầu, chưa nộp (submitted_at NULL) thì không chặn xoá; bị xoá theo quiz
+            jdbc.update("INSERT INTO quiz_attempts (quiz_id, user_id) VALUES (?, ?)", quizId, userB);
+
+            mockMvc.perform(delete("/api/v1/quizzes/{id}", quizId).with(as(userA)))
+                    .andExpect(status().is2xxSuccessful());
+
+            assertQuizCount(0);
+            assertEquals(0, count("quiz_attempts"));
         }
 
         @Test

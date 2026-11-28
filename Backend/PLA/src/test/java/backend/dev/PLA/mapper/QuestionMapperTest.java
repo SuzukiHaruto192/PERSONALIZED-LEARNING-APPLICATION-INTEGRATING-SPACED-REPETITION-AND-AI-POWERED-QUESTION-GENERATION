@@ -12,19 +12,19 @@ import backend.dev.PLA.entities.quiz.Question;
 import backend.dev.PLA.entities.quiz.Quiz;
 import backend.dev.PLA.entities.quiz.Topic;
 import backend.dev.PLA.enums.QuestionType;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 class QuestionMapperTest {
 
     private final Quiz quiz = Quiz.builder().id(1L).title("Quiz A").build();
     private final Topic grammar =
             Topic.builder().id(40L).nameVi("Thì hiện tại đơn").build();
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final JsonMapper objectMapper = new JsonMapper();
 
     // ===================== includeAnswers =====================
 

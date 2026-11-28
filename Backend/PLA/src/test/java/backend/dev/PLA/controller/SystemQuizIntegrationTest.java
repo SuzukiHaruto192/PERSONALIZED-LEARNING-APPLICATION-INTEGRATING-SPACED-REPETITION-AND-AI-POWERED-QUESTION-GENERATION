@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -14,7 +14,6 @@ import backend.dev.PLA.entities.user.User;
 import backend.dev.PLA.enums.Role;
 import backend.dev.PLA.exceptions.ErrorCode;
 import backend.dev.PLA.security.CustomUserDetail;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -33,6 +32,7 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Quiz hệ thống (created_by = null) là quiz dùng chung: user nào cũng xem và làm bài được, chỉ ADMIN được sửa / xoá.
@@ -53,7 +53,7 @@ class SystemQuizIntegrationTest {
     @Autowired
     JdbcTemplate jdbc;
 
-    final ObjectMapper objectMapper = new ObjectMapper();
+    final JsonMapper objectMapper = new JsonMapper();
 
     long userA;
     long userB;
@@ -169,11 +169,18 @@ class SystemQuizIntegrationTest {
         answer.put("answerText", answerText);
         Map<String, Object> body = new HashMap<>();
         body.put("answers", new ArrayList<>(List.of(answer)));
-        mockMvc.perform(put("/api/v1/quizzes/{id}/attempts", systemQuiz)
+        String started = mockMvc.perform(post("/api/v1/quizzes/{id}/attempts", systemQuiz)
+                        .with(as(userId, Role.USER)))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        long attemptId = objectMapper.readTree(started).at("/data/id").asLong();
+        mockMvc.perform(post("/api/v1/quizzes/attempts/{attemptId}/submit", attemptId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(body))
                         .with(as(userId, Role.USER)))
-                .andExpect(status().isCreated());
+                .andExpect(status().isOk());
     }
 
     RequestPostProcessor as(long userId, Role role) {

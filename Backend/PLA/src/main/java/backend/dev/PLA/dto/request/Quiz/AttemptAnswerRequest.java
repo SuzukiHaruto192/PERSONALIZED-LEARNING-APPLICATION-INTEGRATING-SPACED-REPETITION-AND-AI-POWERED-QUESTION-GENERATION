@@ -7,7 +7,7 @@ import lombok.*;
 import lombok.experimental.FieldDefaults;
 
 /**
- * Một câu trả lời trong body PUT /api/v1/quizzes/{id}/attempts. SINGLE_CHOICE gửi optionId, FILL_BLANK gửi
+ * Một câu trả lời trong body POST /api/v1/quizzes/attempts/{attemptId}/submit. SINGLE_CHOICE gửi optionId, FILL_BLANK gửi
  * answerText. Bỏ trống cả hai = bỏ qua câu (được lưu, tính sai).
  */
 @Data

@@ -110,7 +110,7 @@ public class QuizService {
     @Transactional(rollbackFor = Exception.class)
     public void deleteQuiz(Long userId, Long quizId) {
         quizAccessService.findWritableQuiz(userId, quizId);
-        if (quizAttemptRepository.existsByQuizId(quizId)) {
+        if (quizAttemptRepository.existsByQuizIdAndSubmittedAtIsNotNull(quizId)) {
             throw new AppException(ErrorCode.QUIZ_HAS_ATTEMPTS);
         }
         // Thứ tự theo khoá ngoại: options -> questions -> passages (bỏ liên kết flashcard) -> quiz

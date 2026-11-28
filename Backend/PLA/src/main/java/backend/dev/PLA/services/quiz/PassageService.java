@@ -102,7 +102,7 @@ public class PassageService {
     @Transactional(rollbackFor = Exception.class)
     public void deletePassage(Long userId, Long passageId) {
         Passage passage = findWritablePassage(userId, passageId);
-        if (quizAttemptRepository.existsByQuizId(passage.getQuiz().getId())) {
+        if (quizAttemptRepository.existsByQuizIdAndSubmittedAtIsNotNull(passage.getQuiz().getId())) {
             throw new AppException(ErrorCode.QUIZ_HAS_ATTEMPTS);
         }
         if (questionRepository.existsByPassageId(passageId)) {

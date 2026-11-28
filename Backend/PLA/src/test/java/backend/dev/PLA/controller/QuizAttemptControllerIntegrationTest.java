@@ -4,9 +4,14 @@ import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -14,9 +19,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import backend.dev.PLA.entities.user.User;
 import backend.dev.PLA.exceptions.ErrorCode;
 import backend.dev.PLA.security.CustomUserDetail;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -36,8 +41,9 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
+import tools.jackson.databind.json.JsonMapper;
 
-/** Integration test cho 3 endpoint lịch sử làm bài trên Postgres thật (schema do Flyway tạo). */
+/** Integration test cho các endpoint làm bài (bắt đầu, nộp) và lịch sử làm bài trên Postgres thật (schema do Flyway tạo). */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Testcontainers
@@ -53,7 +59,7 @@ class QuizAttemptControllerIntegrationTest {
     @Autowired
     JdbcTemplate jdbc;
 
-    final ObjectMapper objectMapper = new ObjectMapper();
+    final JsonMapper objectMapper = new JsonMapper();
 
     long userA;
     long userB;
@@ -84,7 +90,7 @@ class QuizAttemptControllerIntegrationTest {
         o3Correct = insertOption(q3, 1, true);
     }
 
-    // ===================== PUT /quizzes/{id}/attempts: cập nhật user_topic_progress =====================
+    // ===================== Nộp bài: cập nhật user_topic_progress =====================
 
     @Nested
     class ProgressUpdate {
@@ -109,9 +115,9 @@ class QuizAttemptControllerIntegrationTest {
             List<Long> qs = insertFillBlanks(quiz, 4);
 
             // 3/4 = 7.5 → rating 4 (bằng ngưỡng thuộc khoảng trên)
-            mockMvc.perform(json(put("/api/v1/quizzes/{id}/attempts", quiz), answers(qs, 3))
+            mockMvc.perform(submitReq(start(quiz, userA), answers(qs, 3))
                             .with(as(userA)))
-                    .andExpect(status().isCreated())
+                    .andExpect(status().isOk())
                     .andExpect(jsonPath("$.data.correctCount").value(3))
                     // Tiến độ chỉ lưu DB, không trả trong response
                     .andExpect(jsonPath("$.data.progressUpdate").doesNotExist());
@@ -141,13 +147,13 @@ class QuizAttemptControllerIntegrationTest {
             long quiz = insertTopicQuiz(userA, readingId, topicId);
             List<Long> qs = insertFillBlanks(quiz, 4);
 
-            mockMvc.perform(json(put("/api/v1/quizzes/{id}/attempts", quiz), answers(qs, 4))
+            mockMvc.perform(submitReq(start(quiz, userA), answers(qs, 4))
                             .with(as(userA)))
-                    .andExpect(status().isCreated());
+                    .andExpect(status().isOk());
             // 0/4 → rating 1: REVIEW → RELEARNING, lapses +1
-            mockMvc.perform(json(put("/api/v1/quizzes/{id}/attempts", quiz), answers(qs, 0))
+            mockMvc.perform(submitReq(start(quiz, userA), answers(qs, 0))
                             .with(as(userA)))
-                    .andExpect(status().isCreated());
+                    .andExpect(status().isOk());
 
             assertEquals(1, count("user_topic_progress"));
             Map<String, Object> row = progressRow(userA, readingId, topicId);
@@ -161,9 +167,9 @@ class QuizAttemptControllerIntegrationTest {
 
         @Test
         void customTopicQuiz_noProgressUpdate() throws Exception {
-            mockMvc.perform(json(put("/api/v1/quizzes/{id}/attempts", quizId), body(answer(q1, o2, null)))
+            mockMvc.perform(submitReq(start(quizId, userA), body(answer(q1, o2, null)))
                             .with(as(userA)))
-                    .andExpect(status().isCreated());
+                    .andExpect(status().isOk());
             assertEquals(0, count("user_topic_progress"));
         }
 
@@ -174,9 +180,9 @@ class QuizAttemptControllerIntegrationTest {
             // Admin gỡ Reading khỏi topic: quizzes không có FK tới skill_topics nên quiz vẫn còn
             jdbc.update("DELETE FROM skill_topics WHERE skill_id = ? AND topic_id = ?", readingId, topicId);
 
-            mockMvc.perform(json(put("/api/v1/quizzes/{id}/attempts", quiz), answers(qs, 4))
+            mockMvc.perform(submitReq(start(quiz, userA), answers(qs, 4))
                             .with(as(userA)))
-                    .andExpect(status().isCreated())
+                    .andExpect(status().isOk())
                     .andExpect(jsonPath("$.data.correctCount").value(4));
 
             assertEquals(1, count("quiz_attempts"));
@@ -190,14 +196,14 @@ class QuizAttemptControllerIntegrationTest {
             long quizB = insertTopicQuiz(userB, readingId, topicId);
             List<Long> qsB = insertFillBlanks(quizB, 4);
 
-            mockMvc.perform(json(put("/api/v1/quizzes/{id}/attempts", quizA), answers(qsA, 4))
+            mockMvc.perform(submitReq(start(quizA, userA), answers(qsA, 4))
                             .with(as(userA)))
-                    .andExpect(status().isCreated());
+                    .andExpect(status().isOk());
             Map<String, Object> before = progressRow(userA, readingId, topicId);
 
-            mockMvc.perform(json(put("/api/v1/quizzes/{id}/attempts", quizB), answers(qsB, 0))
+            mockMvc.perform(submitReq(start(quizB, userB), answers(qsB, 0))
                             .with(as(userB)))
-                    .andExpect(status().isCreated());
+                    .andExpect(status().isOk());
 
             assertEquals(2, count("user_topic_progress"));
             assertEquals(before, progressRow(userA, readingId, topicId));
@@ -261,17 +267,116 @@ class QuizAttemptControllerIntegrationTest {
         }
     }
 
-    // ===================== PUT /quizzes/{id}/attempts =====================
+    // ===================== POST /quizzes/{id}/attempts (bắt đầu làm bài) =====================
+
+    @Nested
+    class Start {
+        @Test
+        void createsUnsubmittedAttempt() throws Exception {
+            mockMvc.perform(post("/api/v1/quizzes/{id}/attempts", quizId).with(as(userA)))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.data.id").isNumber())
+                    .andExpect(jsonPath("$.data.quiz.id").value(quizId))
+                    .andExpect(jsonPath("$.data.startedAt").isNotEmpty())
+                    .andExpect(jsonPath("$.data.submittedAt").value(nullValue()))
+                    .andExpect(jsonPath("$.data.correctCount").value(nullValue()))
+                    .andExpect(jsonPath("$.data.totalQuestions").value(3))
+                    .andExpect(jsonPath("$.data.questions").doesNotExist());
+
+            Map<String, Object> row = jdbc.queryForMap("SELECT user_id, started_at, submitted_at FROM quiz_attempts");
+            assertEquals(userA, ((Number) row.get("user_id")).longValue());
+            assertNotNull(row.get("started_at"));
+            assertNull(row.get("submitted_at"));
+        }
+
+        @Test
+        void unsubmittedAttempt_notInHistory_andDoesNotLockQuiz() throws Exception {
+            start(quizId, userA);
+
+            mockMvc.perform(get("/api/v1/quizzes/attempts").with(as(userA)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.totalElements").value(0));
+            mockMvc.perform(get("/api/v1/quizzes/{id}/attempts", quizId).with(as(userA)))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value(ErrorCode.QUIZ_NO_ATTEMPTS.getCode()));
+            // Chưa nộp thì đáp án đúng chưa bị khoá: vẫn xoá được câu hỏi
+            mockMvc.perform(delete("/api/v1/questions/{id}", q3).with(as(userA)))
+                    .andExpect(status().is2xxSuccessful());
+        }
+
+        @Test
+        void quizNotFound_returns404() throws Exception {
+            mockMvc.perform(post("/api/v1/quizzes/{id}/attempts", 9999).with(as(userA)))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value(ErrorCode.QUIZ_NOT_FOUND.getCode()));
+        }
+
+        @Test
+        void notOwner_returns403() throws Exception {
+            mockMvc.perform(post("/api/v1/quizzes/{id}/attempts", quizId).with(as(userB)))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value(ErrorCode.ACCESS_DENIED.getCode()));
+            assertEquals(0, count("quiz_attempts"));
+        }
+
+        @Test
+        void generatingQuiz_returns409() throws Exception {
+            long generating = insertQuiz(userA, "GENERATING", "Gen");
+            insertQuestion(generating, 1, "FILL_BLANK");
+
+            mockMvc.perform(post("/api/v1/quizzes/{id}/attempts", generating).with(as(userA)))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value(ErrorCode.QUIZ_NOT_READY.getCode()));
+        }
+
+        @Test
+        void failedQuiz_returns409() throws Exception {
+            long failed = insertQuiz(userA, "FAILED", "Failed");
+            insertQuestion(failed, 1, "FILL_BLANK");
+
+            mockMvc.perform(post("/api/v1/quizzes/{id}/attempts", failed).with(as(userA)))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value(ErrorCode.QUIZ_NOT_READY.getCode()));
+            assertEquals(0, count("quiz_attempts"));
+        }
+
+        @Test
+        void quizWithoutQuestions_returns409() throws Exception {
+            long empty = insertQuiz(userA, "READY", "Empty");
+
+            mockMvc.perform(post("/api/v1/quizzes/{id}/attempts", empty).with(as(userA)))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value(ErrorCode.QUIZ_HAS_NO_QUESTIONS.getCode()));
+            assertEquals(0, count("quiz_attempts"));
+        }
+
+        @Test
+        void unauthenticated_returns401() throws Exception {
+            mockMvc.perform(post("/api/v1/quizzes/{id}/attempts", quizId))
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.code").value(ErrorCode.UNAUTHENTICATED.getCode()));
+            assertEquals(0, count("quiz_attempts"));
+        }
+
+        @Test
+        void putIsNoLongerSupported() throws Exception {
+            mockMvc.perform(json(put("/api/v1/quizzes/{id}/attempts", quizId), body(answer(q1, o2, null)))
+                            .with(as(userA)))
+                    .andExpect(status().isMethodNotAllowed());
+        }
+    }
+
+    // ===================== POST /quizzes/attempts/{attemptId}/submit (nộp bài) =====================
 
     @Nested
     class Submit {
         @Test
         void gradesAndSavesAttempt() throws Exception {
-            mockMvc.perform(json(
-                                    put("/api/v1/quizzes/{id}/attempts", quizId),
+            mockMvc.perform(submitReq(
+                                    start(quizId, userA),
                                     body(answer(q2, null, "  GOES "), answer(q1, o2, null))) // q3 bỏ trống
                             .with(as(userA)))
-                    .andExpect(status().isCreated())
+                    .andExpect(status().isOk())
                     .andExpect(jsonPath("$.code").value(1000))
                     .andExpect(jsonPath("$.data.quiz.id").value(quizId))
                     .andExpect(jsonPath("$.data.quiz.name").value("Quiz A"))
@@ -301,12 +406,74 @@ class QuizAttemptControllerIntegrationTest {
         }
 
         @Test
+        void startedAtKept_submittedAtIsSubmitTime() throws Exception {
+            long attempt = start(quizId, userA);
+            // Giả lập user làm bài 10 phút
+            jdbc.update("UPDATE quiz_attempts SET started_at = now() - interval '10 minutes' WHERE id = ?", attempt);
+            Timestamp startedAt =
+                    jdbc.queryForObject("SELECT started_at FROM quiz_attempts WHERE id = ?", Timestamp.class, attempt);
+
+            mockMvc.perform(submitReq(attempt, body(answer(q1, o2, null))).with(as(userA)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.startedAt").value(startedAt.toInstant().toString()));
+
+            Map<String, Object> row =
+                    jdbc.queryForMap("SELECT started_at, submitted_at FROM quiz_attempts WHERE id = ?", attempt);
+            assertEquals(startedAt, row.get("started_at"));
+            long seconds = ChronoUnit.SECONDS.between(
+                    startedAt.toInstant(), ((Timestamp) row.get("submitted_at")).toInstant());
+            assertTrue(seconds >= 600, "submitted_at phải sau started_at khoảng 10 phút, thực tế " + seconds + "s");
+        }
+
+        @Test
+        void submitTwice_returns409() throws Exception {
+            long attempt = start(quizId, userA);
+            mockMvc.perform(submitReq(attempt, body(answer(q1, o2, null))).with(as(userA)))
+                    .andExpect(status().isOk());
+
+            mockMvc.perform(submitReq(attempt, body(answer(q1, o1, null))).with(as(userA)))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value(ErrorCode.ATTEMPT_ALREADY_SUBMITTED.getCode()));
+            // Lần nộp thứ 2 không ghi đè kết quả
+            assertEquals(1, jdbc.queryForObject("SELECT correct_count FROM quiz_attempts", Integer.class));
+            assertEquals(1, count("attempt_answers"));
+        }
+
+        @Test
+        void attemptOfOtherUser_returns404() throws Exception {
+            long attempt = start(quizId, userA);
+
+            mockMvc.perform(submitReq(attempt, body(answer(q1, o2, null))).with(as(userB)))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value(ErrorCode.ATTEMPT_NOT_FOUND.getCode()));
+            assertEquals(0, countSubmitted());
+        }
+
+        @Test
+        void attemptNotFound_returns404() throws Exception {
+            mockMvc.perform(submitReq(9999, body(answer(q1, o2, null))).with(as(userA)))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value(ErrorCode.ATTEMPT_NOT_FOUND.getCode()));
+        }
+
+        @Test
+        void quizBecameNotReadyAfterStart_returns409() throws Exception {
+            long attempt = start(quizId, userA);
+            jdbc.update("UPDATE quizzes SET status = 'FAILED' WHERE id = ?", quizId);
+
+            mockMvc.perform(submitReq(attempt, body(answer(q1, o2, null))).with(as(userA)))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value(ErrorCode.QUIZ_NOT_READY.getCode()));
+            assertEquals(0, countSubmitted());
+        }
+
+        @Test
         void wrongAnswersAndSkippedQuestion_countedAsIncorrect() throws Exception {
-            mockMvc.perform(json(
-                                    put("/api/v1/quizzes/{id}/attempts", quizId),
+            mockMvc.perform(submitReq(
+                                    start(quizId, userA),
                                     body(answer(q1, o1, null), answer(q2, null, "go"), answer(q3, null, null)))
                             .with(as(userA)))
-                    .andExpect(status().isCreated())
+                    .andExpect(status().isOk())
                     .andExpect(jsonPath("$.data.correctCount").value(0))
                     .andExpect(jsonPath("$.data.questions", hasSize(3)))
                     .andExpect(jsonPath("$.data.questions[*].answer.isCorrect", contains(false, false, false)));
@@ -318,50 +485,9 @@ class QuizAttemptControllerIntegrationTest {
             body.put("userId", userB);
             body.put("quizId", 999);
 
-            mockMvc.perform(json(put("/api/v1/quizzes/{id}/attempts", quizId), body)
-                            .with(as(userA)))
-                    .andExpect(status().isCreated());
+            mockMvc.perform(submitReq(start(quizId, userA), body).with(as(userA)))
+                    .andExpect(status().isOk());
             assertEquals(userA, jdbc.queryForObject("SELECT user_id FROM quiz_attempts", Long.class));
-        }
-
-        @Test
-        void quizNotFound_returns404() throws Exception {
-            mockMvc.perform(json(put("/api/v1/quizzes/{id}/attempts", 9999), body(answer(q1, o2, null)))
-                            .with(as(userA)))
-                    .andExpect(status().isNotFound())
-                    .andExpect(jsonPath("$.code").value(ErrorCode.QUIZ_NOT_FOUND.getCode()));
-        }
-
-        @Test
-        void notOwner_returns403() throws Exception {
-            mockMvc.perform(json(put("/api/v1/quizzes/{id}/attempts", quizId), body(answer(q1, o2, null)))
-                            .with(as(userB)))
-                    .andExpect(status().isForbidden())
-                    .andExpect(jsonPath("$.code").value(ErrorCode.ACCESS_DENIED.getCode()));
-            assertEquals(0, count("quiz_attempts"));
-        }
-
-        @Test
-        void generatingQuiz_returns409() throws Exception {
-            long generating = insertQuiz(userA, "GENERATING", "Gen");
-            long q = insertQuestion(generating, 1, "FILL_BLANK");
-
-            mockMvc.perform(json(put("/api/v1/quizzes/{id}/attempts", generating), body(answer(q, null, "goes")))
-                            .with(as(userA)))
-                    .andExpect(status().isConflict())
-                    .andExpect(jsonPath("$.code").value(ErrorCode.QUIZ_NOT_READY.getCode()));
-        }
-
-        @Test
-        void failedQuiz_returns409() throws Exception {
-            long failed = insertQuiz(userA, "FAILED", "Failed");
-            long q = insertQuestion(failed, 1, "FILL_BLANK");
-
-            mockMvc.perform(json(put("/api/v1/quizzes/{id}/attempts", failed), body(answer(q, null, "goes")))
-                            .with(as(userA)))
-                    .andExpect(status().isConflict())
-                    .andExpect(jsonPath("$.code").value(ErrorCode.QUIZ_NOT_READY.getCode()));
-            assertEquals(0, count("quiz_attempts"));
         }
 
         @Test
@@ -374,9 +500,8 @@ class QuizAttemptControllerIntegrationTest {
                     readingId);
             long q = insertQuestion(system, 1, "FILL_BLANK");
 
-            mockMvc.perform(json(put("/api/v1/quizzes/{id}/attempts", system), body(answer(q, null, "goes")))
-                            .with(as(userB)))
-                    .andExpect(status().isCreated())
+            mockMvc.perform(submitReq(start(system, userB), body(answer(q, null, "goes"))).with(as(userB)))
+                    .andExpect(status().isOk())
                     .andExpect(jsonPath("$.data.correctCount").value(1));
             assertEquals(
                     userB,
@@ -385,24 +510,26 @@ class QuizAttemptControllerIntegrationTest {
 
         @Test
         void unauthenticated_returns401() throws Exception {
-            mockMvc.perform(json(put("/api/v1/quizzes/{id}/attempts", quizId), body(answer(q1, o2, null))))
+            long attempt = start(quizId, userA);
+
+            mockMvc.perform(submitReq(attempt, body(answer(q1, o2, null))))
                     .andExpect(status().isUnauthorized())
                     .andExpect(jsonPath("$.code").value(ErrorCode.UNAUTHENTICATED.getCode()));
-            assertEquals(0, count("quiz_attempts"));
+            assertEquals(0, countSubmitted());
         }
 
         @Test
         void answersSortedByPosition_andFillBlankNormalizesInnerSpaces() throws Exception {
             jdbc.update("UPDATE questions SET correct_text = 'goes on' WHERE id = ?", q2);
 
-            mockMvc.perform(json(
-                                    put("/api/v1/quizzes/{id}/attempts", quizId),
+            mockMvc.perform(submitReq(
+                                    start(quizId, userA),
                                     body(
                                             answer(q3, o3Correct, null),
                                             answer(q2, null, " Goes    ON "),
                                             answer(q1, o1, null)))
                             .with(as(userA)))
-                    .andExpect(status().isCreated())
+                    .andExpect(status().isOk())
                     .andExpect(
                             jsonPath("$.data.questions[*].answer.questionId", contains((int) q1, (int) q2, (int) q3)))
                     .andExpect(jsonPath("$.data.questions[*].answer.isCorrect", contains(false, true, true)))
@@ -417,11 +544,9 @@ class QuizAttemptControllerIntegrationTest {
 
         @Test
         void savesAnswerColumns() throws Exception {
-            mockMvc.perform(json(
-                                    put("/api/v1/quizzes/{id}/attempts", quizId),
-                                    body(answer(q1, o2, null), answer(q3, null, null)))
+            mockMvc.perform(submitReq(start(quizId, userA), body(answer(q1, o2, null), answer(q3, null, null)))
                             .with(as(userA)))
-                    .andExpect(status().isCreated());
+                    .andExpect(status().isOk());
 
             Map<String, Object> single = jdbc.queryForMap(
                     "SELECT selected_option_id, answer_text, is_correct FROM attempt_answers WHERE question_id = ?",
@@ -441,23 +566,22 @@ class QuizAttemptControllerIntegrationTest {
                     "SELECT correct_count, total_questions, started_at, submitted_at FROM quiz_attempts");
             assertEquals(1, attempt.get("correct_count"));
             assertEquals(3, attempt.get("total_questions"));
-            assertEquals(attempt.get("started_at"), attempt.get("submitted_at"));
+            assertFalse(((Timestamp) attempt.get("submitted_at")).before((Timestamp) attempt.get("started_at")));
         }
 
         @Test
         void answerTextTooLong_returns400() throws Exception {
-            mockMvc.perform(json(put("/api/v1/quizzes/{id}/attempts", quizId), body(answer(q2, null, "a".repeat(256))))
+            mockMvc.perform(submitReq(start(quizId, userA), body(answer(q2, null, "a".repeat(256))))
                             .with(as(userA)))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.code").value(ErrorCode.INVALID_INPUT.getCode()))
                     .andExpect(jsonPath("$.errors['answers[0].answerText']").value("ATTEMPT_ANSWER_TEXT_SIZE"));
-            assertEquals(0, count("quiz_attempts"));
+            assertEquals(0, countSubmitted());
         }
 
         @Test
         void missingAnswersField_returns400() throws Exception {
-            mockMvc.perform(json(put("/api/v1/quizzes/{id}/attempts", quizId), new HashMap<>())
-                            .with(as(userA)))
+            mockMvc.perform(submitReq(start(quizId, userA), new HashMap<>()).with(as(userA)))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.errors.answers").value("ATTEMPT_ANSWERS_EMPTY"));
         }
@@ -466,26 +590,15 @@ class QuizAttemptControllerIntegrationTest {
         void afterAttempt_correctAnswerCannotBeChanged() throws Exception {
             submit(quizId, body(answer(q1, o2, null)));
 
-            // Đã có lượt làm thì không xoá được câu hỏi (đáp án đúng bị khoá)
+            // Đã có lượt nộp thì không xoá được câu hỏi (đáp án đúng bị khoá)
             mockMvc.perform(delete("/api/v1/questions/{id}", q3).with(as(userA)))
                     .andExpect(status().isConflict())
                     .andExpect(jsonPath("$.code").value(ErrorCode.QUIZ_HAS_ATTEMPTS.getCode()));
         }
 
         @Test
-        void quizWithoutQuestions_returns409() throws Exception {
-            long empty = insertQuiz(userA, "READY", "Empty");
-
-            mockMvc.perform(json(put("/api/v1/quizzes/{id}/attempts", empty), body(answer(q1, o2, null)))
-                            .with(as(userA)))
-                    .andExpect(status().isConflict())
-                    .andExpect(jsonPath("$.code").value(ErrorCode.QUIZ_HAS_NO_QUESTIONS.getCode()));
-        }
-
-        @Test
         void emptyAnswers_returns400() throws Exception {
-            mockMvc.perform(json(put("/api/v1/quizzes/{id}/attempts", quizId), body())
-                            .with(as(userA)))
+            mockMvc.perform(submitReq(start(quizId, userA), body()).with(as(userA)))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.code").value(ErrorCode.INVALID_INPUT.getCode()))
                     .andExpect(jsonPath("$.errors.answers").value("ATTEMPT_ANSWERS_EMPTY"));
@@ -493,8 +606,7 @@ class QuizAttemptControllerIntegrationTest {
 
         @Test
         void missingQuestionId_returns400() throws Exception {
-            mockMvc.perform(json(put("/api/v1/quizzes/{id}/attempts", quizId), body(answer(null, o2, null)))
-                            .with(as(userA)))
+            mockMvc.perform(submitReq(start(quizId, userA), body(answer(null, o2, null))).with(as(userA)))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.errors['answers[0].questionId']").value("ATTEMPT_QUESTION_ID_BLANK"));
         }
@@ -523,12 +635,24 @@ class QuizAttemptControllerIntegrationTest {
             expectBusinessError(body(answer(q2, o2, null)), ErrorCode.ATTEMPT_ANSWER_TYPE_MISMATCH);
         }
 
+        @Test
+        void failedSubmit_canBeRetriedOnSameAttempt() throws Exception {
+            long attempt = start(quizId, userA);
+            mockMvc.perform(submitReq(attempt, body(answer(q1, null, "goes"))).with(as(userA)))
+                    .andExpect(status().isBadRequest());
+
+            // Lỗi nghiệp vụ rollback toàn bộ, lượt vẫn chưa nộp nên gửi lại được
+            mockMvc.perform(submitReq(attempt, body(answer(q1, o2, null))).with(as(userA)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.correctCount").value(1));
+        }
+
         void expectBusinessError(Map<String, Object> body, ErrorCode errorCode) throws Exception {
-            mockMvc.perform(json(put("/api/v1/quizzes/{id}/attempts", quizId), body)
-                            .with(as(userA)))
+            mockMvc.perform(submitReq(start(quizId, userA), body).with(as(userA)))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.code").value(errorCode.getCode()));
-            assertEquals(0, count("quiz_attempts"));
+            assertEquals(0, countSubmitted());
+            assertEquals(0, count("attempt_answers"));
         }
     }
 
@@ -684,14 +808,29 @@ class QuizAttemptControllerIntegrationTest {
 
     // ===================== Helpers =====================
 
+    // Bắt đầu + nộp bài bằng userA, trả id lượt làm
     long submit(long quiz, Map<String, Object> body) throws Exception {
-        String response = mockMvc.perform(
-                        json(put("/api/v1/quizzes/{id}/attempts", quiz), body).with(as(userA)))
+        long attempt = start(quiz, userA);
+        mockMvc.perform(submitReq(attempt, body).with(as(userA))).andExpect(status().isOk());
+        return attempt;
+    }
+
+    // POST bắt đầu làm bài, trả id lượt làm
+    long start(long quiz, long userId) throws Exception {
+        String response = mockMvc.perform(post("/api/v1/quizzes/{id}/attempts", quiz).with(as(userId)))
                 .andExpect(status().isCreated())
                 .andReturn()
                 .getResponse()
                 .getContentAsString();
         return objectMapper.readTree(response).at("/data/id").asLong();
+    }
+
+    MockHttpServletRequestBuilder submitReq(long attemptId, Object body) throws Exception {
+        return json(post("/api/v1/quizzes/attempts/{attemptId}/submit", attemptId), body);
+    }
+
+    long countSubmitted() {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM quiz_attempts WHERE submitted_at IS NOT NULL", Long.class);
     }
 
     @SafeVarargs

@@ -24,9 +24,9 @@ spring:
   ai:
     google:
       genai:
-        api-key: ${GOOGLE_API_KEY:}
+        api-key: ${GOOGLE_API_KEY}
         chat:
-          model: ${GEMINI_MODEL:gemini-3.6-flash}
+          model: ${GEMINI_MODEL}
 
 ldq:
   jwt:

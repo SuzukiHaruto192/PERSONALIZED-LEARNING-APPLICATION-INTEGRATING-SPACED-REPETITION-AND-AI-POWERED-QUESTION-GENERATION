@@ -8,7 +8,7 @@ import lombok.*;
 import lombok.experimental.FieldDefaults;
 
 /**
- * Body của PUT /api/v1/quizzes/{id}/attempts. quizId lấy từ path, user lấy từ token: nếu client gửi kèm quizId /
+ * Body của POST /api/v1/quizzes/attempts/{attemptId}/submit. Lượt làm lấy từ path, user lấy từ token: nếu client gửi kèm quizId /
  * userId trong body thì bị bỏ qua (không tin user id do client gửi).
  */
 @Data

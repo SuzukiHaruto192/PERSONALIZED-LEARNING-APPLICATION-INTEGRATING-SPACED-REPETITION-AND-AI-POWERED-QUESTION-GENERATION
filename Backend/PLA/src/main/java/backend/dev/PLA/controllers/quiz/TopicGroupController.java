@@ -14,6 +14,7 @@ import java.util.List;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -54,13 +55,15 @@ public class TopicGroupController {
     @PreAuthorize("hasRole('ADMIN')")
     @PostMapping
     @Operation(
-            summary = "tạo danh sách topic group",
-            description = "Tạo danh sách topic group . ví dụ : thì hiện tại , du lịch ,... ")
-    public ResponseEntity<ApiResponse<TopicGroupResponse>> getTopicGroup(
+            summary = "Tạo topic group",
+            description = "Tạo một topic group mới (vd: Thì hiện tại, Du lịch...). Chỉ ADMIN. "
+                    + "Trả 201 kèm group vừa tạo; 400 TOPIC_GROUP_EXISTED nếu trùng name + type")
+    public ResponseEntity<ApiResponse<TopicGroupResponse>> createTopicGroup(
             @Validated @RequestBody TopicGroupRequest topicGroupRequest) {
-        return ResponseEntity.ok(ApiResponse.<TopicGroupResponse>builder()
-                .data(topicGroupService.createTopicGroup(topicGroupRequest))
-                .build());
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.<TopicGroupResponse>builder()
+                        .data(topicGroupService.createTopicGroup(topicGroupRequest))
+                        .build());
     }
 
     @PreAuthorize("hasRole('ADMIN')")

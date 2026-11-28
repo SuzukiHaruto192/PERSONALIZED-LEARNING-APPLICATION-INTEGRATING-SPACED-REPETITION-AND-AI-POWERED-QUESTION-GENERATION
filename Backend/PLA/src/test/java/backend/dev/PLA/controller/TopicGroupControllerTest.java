@@ -204,7 +204,7 @@ public class TopicGroupControllerTest {
                         .with(user(customUserDetail))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
-                .andExpect(status().isOk())
+                .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.id").value(5))
                 .andExpect(jsonPath("$.data.name").value("Du lịch"));
 

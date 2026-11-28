@@ -8,6 +8,7 @@ import backend.dev.PLA.exceptions.AppException;
 import backend.dev.PLA.exceptions.ErrorCode;
 import backend.dev.PLA.mapper.UserMapper;
 import backend.dev.PLA.repositories.user.UserRepository;
+import java.util.Locale;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -29,18 +30,18 @@ public class UserService {
         if (userRepository.existsByUsername(signupRequest.getUsername())) {
             throw new AppException(ErrorCode.USER_EXISTED);
         }
-        if (userRepository.existsByEmail(signupRequest.getEmail())) {
+        if (userRepository.existsByEmail(normalize(signupRequest.getEmail()))) {
             throw new AppException(ErrorCode.EMAIL_EXISTED);
         }
-        if (userRepository.existsByPhoneNumber(signupRequest.getPhoneNumber())) {
+        if (userRepository.existsByPhoneNumber(normalize(signupRequest.getPhoneNumber()))) {
             throw new AppException(ErrorCode.PHONE_EXISTED);
         }
 
         User user = User.builder()
                 .username(signupRequest.getUsername())
                 .password(passwordEncoder.encode(signupRequest.getPassword()))
-                .email(signupRequest.getEmail())
-                .phoneNumber(signupRequest.getPhoneNumber())
+                .email(normalize(signupRequest.getEmail()))
+                .phoneNumber(normalize(signupRequest.getPhoneNumber()))
                 .build();
         return userMapper.toResponse(saveUser(user));
     }
@@ -64,14 +65,14 @@ public class UserService {
             }
             currentUser.setPassword(passwordEncoder.encode(newPassword));
         }
-        String newEmail = informationUserRequest.getEmail();
+        String newEmail = normalize(informationUserRequest.getEmail());
         if (newEmail != null && !newEmail.isBlank()) {
             if (userRepository.existsByEmailAndIdNot(newEmail, userId)) {
                 throw new AppException(ErrorCode.EMAIL_EXISTED);
             }
             currentUser.setEmail(newEmail);
         }
-        String newPhone = informationUserRequest.getPhoneNumber();
+        String newPhone = normalize(informationUserRequest.getPhoneNumber());
         if (newPhone != null && !newPhone.isBlank()) {
             if (userRepository.existsByPhoneNumberAndIdNot(newPhone, userId)) {
                 throw new AppException(ErrorCode.PHONE_EXISTED);
@@ -127,5 +128,12 @@ public class UserService {
         User currentUser =
                 userRepository.findById(userId).orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
         return userMapper.toResponse(currentUser);
+    }
+
+    private String normalize(String value) {
+        if (value == null) {
+            return null;
+        }
+        return value.trim().toLowerCase(Locale.ROOT);
     }
 }

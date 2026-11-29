@@ -113,15 +113,18 @@ public class FlashCardDeckServiceTest {
     void createDeck_trimsNameAndAssignsUser() {
         when(flashCardDeckRepository.existsByUser_IdAndName(1L, "IELTS")).thenReturn(false);
         when(userRepository.getReferenceById(1L)).thenReturn(user);
-        when(flashCardDeckRepository.save(any(FlashCardDeck.class))).thenReturn(deck);
+        when(flashCardDeckRepository.saveAndFlush(any(FlashCardDeck.class))).thenReturn(deck);
 
         FlashCardDeckResponse response = flashCardDeckService.createDeck(
                 customUserDetail,
                 NewDeckRequest.builder().name("  IELTS ").description("tu vung").build());
 
+        // phải flush ngay để vi phạm unique (user_id, name) nổ ra trong try/catch của service
         ArgumentCaptor<FlashCardDeck> captor = ArgumentCaptor.forClass(FlashCardDeck.class);
-        verify(flashCardDeckRepository).save(captor.capture());
+        verify(flashCardDeckRepository).saveAndFlush(captor.capture());
+        verify(flashCardDeckRepository, never()).save(any());
         assertEquals("IELTS", captor.getValue().getName());
+        assertEquals("tu vung", captor.getValue().getDescription());
         assertSame(user, captor.getValue().getUser());
         assertEquals(5L, response.getId());
     }
@@ -136,7 +139,23 @@ public class FlashCardDeckServiceTest {
                         customUserDetail, NewDeckRequest.builder().name("IELTS").build()));
 
         assertEquals(ErrorCode.DECK_EXISTED, exception.getErrorCode());
-        verify(flashCardDeckRepository, never()).save(any());
+        verify(flashCardDeckRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void createDeck_concurrentDuplicate_uniqueViolationMapsToDeckExisted() {
+        // 2 request cùng tên vượt qua existsBy cùng lúc, request sau đụng unique (user_id, name) khi flush
+        when(flashCardDeckRepository.existsByUser_IdAndName(1L, "IELTS")).thenReturn(false);
+        when(userRepository.getReferenceById(1L)).thenReturn(user);
+        when(flashCardDeckRepository.saveAndFlush(any(FlashCardDeck.class)))
+                .thenThrow(new DataIntegrityViolationException("uk_deck_user_name"));
+
+        AppException exception = assertThrows(
+                AppException.class,
+                () -> flashCardDeckService.createDeck(
+                        customUserDetail, NewDeckRequest.builder().name("IELTS").build()));
+
+        assertEquals(ErrorCode.DECK_EXISTED, exception.getErrorCode());
     }
 
     @Test

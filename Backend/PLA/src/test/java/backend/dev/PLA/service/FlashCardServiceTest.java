@@ -20,6 +20,7 @@ import backend.dev.PLA.dto.fsrs.FSRSResult;
 import backend.dev.PLA.dto.request.flashcard.AddFlashCardsRequest;
 import backend.dev.PLA.dto.request.flashcard.DueFlashCardSearchRequest;
 import backend.dev.PLA.dto.request.flashcard.FlashCardRequest;
+import backend.dev.PLA.dto.request.flashcard.FlashCardSearchRequest;
 import backend.dev.PLA.dto.request.flashcard.NewFlashCardRequest;
 import backend.dev.PLA.dto.request.flashcard.UpdateFlashCardRequest;
 import backend.dev.PLA.dto.response.PageResponse;
@@ -157,25 +158,37 @@ public class FlashCardServiceTest {
 
     @Test
     public void getMyFlashCardsTest() {
-        when(flashCardRepository.findAllByUsername("test")).thenReturn(List.of(flashCard));
+        Pageable pageable = PageRequest.of(1, 5);
+        when(flashCardRepository.findPageInUserDecks(customUserDetail.getId(), pageable))
+                .thenReturn(new PageImpl<>(List.of(flashCard), pageable, 6));
 
-        List<FlashCardResponse> response = flashCardService.getMyFlashCard(customUserDetail);
+        PageResponse<FlashCardResponse> response = flashCardService.getMyFlashCard(
+                customUserDetail,
+                FlashCardSearchRequest.builder().page(1).size(5).build());
 
-        assertEquals(1, response.size());
-        assertEquals(1L, response.get(0).getId());
-        assertEquals("apple", response.get(0).getFrontContent());
-        assertEquals("táo", response.get(0).getBackContent());
+        assertEquals(1, response.getContent().size());
+        assertEquals(1L, response.getContent().get(0).getId());
+        assertEquals("apple", response.getContent().get(0).getFrontContent());
+        assertEquals("táo", response.getContent().get(0).getBackContent());
+        assertEquals(1, response.getPage());
+        assertEquals(5, response.getSize());
+        assertEquals(6, response.getTotalElements());
+        assertEquals(2, response.getTotalPages());
 
-        verify(flashCardRepository).findAllByUsername("test");
+        verify(flashCardRepository).findPageInUserDecks(customUserDetail.getId(), pageable);
     }
 
     @Test
     public void getMyFlashCardsTest_empty() {
-        when(flashCardRepository.findAllByUsername("test")).thenReturn(List.of());
+        Pageable pageable = PageRequest.of(0, 20);
+        when(flashCardRepository.findPageInUserDecks(customUserDetail.getId(), pageable))
+                .thenReturn(new PageImpl<>(List.of(), pageable, 0));
 
-        List<FlashCardResponse> response = flashCardService.getMyFlashCard(customUserDetail);
+        PageResponse<FlashCardResponse> response =
+                flashCardService.getMyFlashCard(customUserDetail, new FlashCardSearchRequest());
 
-        assertTrue(response.isEmpty());
+        assertTrue(response.getContent().isEmpty());
+        assertEquals(0, response.getTotalElements());
     }
 
     // ===================== create =====================

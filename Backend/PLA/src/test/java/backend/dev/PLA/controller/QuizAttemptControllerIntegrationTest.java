@@ -171,8 +171,7 @@ class QuizAttemptControllerIntegrationTest {
             List<Long> qs = insertFillBlanks(quiz, 4);
 
             // 3/4 = 7.5 → rating 4 (bằng ngưỡng thuộc khoảng trên)
-            mockMvc.perform(submitReq(start(quiz, userA), answers(qs, 3))
-                            .with(as(userA)))
+            mockMvc.perform(submitReq(start(quiz, userA), answers(qs, 3)).with(as(userA)))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.data.correctCount").value(3))
                     // Tiến độ chỉ lưu DB, không trả trong response
@@ -203,12 +202,10 @@ class QuizAttemptControllerIntegrationTest {
             long quiz = insertTopicQuiz(userA, readingId, topicId);
             List<Long> qs = insertFillBlanks(quiz, 4);
 
-            mockMvc.perform(submitReq(start(quiz, userA), answers(qs, 4))
-                            .with(as(userA)))
+            mockMvc.perform(submitReq(start(quiz, userA), answers(qs, 4)).with(as(userA)))
                     .andExpect(status().isOk());
             // 0/4 → rating 1: REVIEW → RELEARNING, lapses +1
-            mockMvc.perform(submitReq(start(quiz, userA), answers(qs, 0))
-                            .with(as(userA)))
+            mockMvc.perform(submitReq(start(quiz, userA), answers(qs, 0)).with(as(userA)))
                     .andExpect(status().isOk());
 
             assertEquals(1, count("user_topic_progress"));
@@ -236,8 +233,7 @@ class QuizAttemptControllerIntegrationTest {
             // Admin gỡ Reading khỏi topic: quizzes không có FK tới skill_topics nên quiz vẫn còn
             jdbc.update("DELETE FROM skill_topics WHERE skill_id = ? AND topic_id = ?", readingId, topicId);
 
-            mockMvc.perform(submitReq(start(quiz, userA), answers(qs, 4))
-                            .with(as(userA)))
+            mockMvc.perform(submitReq(start(quiz, userA), answers(qs, 4)).with(as(userA)))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.data.correctCount").value(4));
 
@@ -252,13 +248,11 @@ class QuizAttemptControllerIntegrationTest {
             long quizB = insertTopicQuiz(userB, readingId, topicId);
             List<Long> qsB = insertFillBlanks(quizB, 4);
 
-            mockMvc.perform(submitReq(start(quizA, userA), answers(qsA, 4))
-                            .with(as(userA)))
+            mockMvc.perform(submitReq(start(quizA, userA), answers(qsA, 4)).with(as(userA)))
                     .andExpect(status().isOk());
             Map<String, Object> before = progressRow(userA, readingId, topicId);
 
-            mockMvc.perform(submitReq(start(quizB, userB), answers(qsB, 0))
-                            .with(as(userB)))
+            mockMvc.perform(submitReq(start(quizB, userB), answers(qsB, 0)).with(as(userB)))
                     .andExpect(status().isOk());
 
             assertEquals(2, count("user_topic_progress"));
@@ -537,7 +531,8 @@ class QuizAttemptControllerIntegrationTest {
 
             mockMvc.perform(submitReq(attempt, body(answer(q1, o2, null))).with(as(userA)))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.data.startedAt").value(startedAt.toInstant().toString()));
+                    .andExpect(jsonPath("$.data.startedAt")
+                            .value(startedAt.toInstant().toString()));
 
             Map<String, Object> row =
                     jdbc.queryForMap("SELECT started_at, submitted_at FROM quiz_attempts WHERE id = ?", attempt);
@@ -622,7 +617,8 @@ class QuizAttemptControllerIntegrationTest {
                     readingId);
             long q = insertQuestion(system, 1, "FILL_BLANK");
 
-            mockMvc.perform(submitReq(start(system, userB), body(answer(q, null, "goes"))).with(as(userB)))
+            mockMvc.perform(submitReq(start(system, userB), body(answer(q, null, "goes")))
+                            .with(as(userB)))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.data.correctCount").value(1));
             assertEquals(
@@ -728,7 +724,8 @@ class QuizAttemptControllerIntegrationTest {
 
         @Test
         void missingQuestionId_returns400() throws Exception {
-            mockMvc.perform(submitReq(start(quizId, userA), body(answer(null, o2, null))).with(as(userA)))
+            mockMvc.perform(submitReq(start(quizId, userA), body(answer(null, o2, null)))
+                            .with(as(userA)))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.errors['answers[0].questionId']").value("ATTEMPT_QUESTION_ID_BLANK"));
         }
@@ -939,7 +936,8 @@ class QuizAttemptControllerIntegrationTest {
 
     // POST bắt đầu làm bài, trả id lượt làm
     long start(long quiz, long userId) throws Exception {
-        String response = mockMvc.perform(post("/api/v1/quizzes/{id}/attempts", quiz).with(as(userId)))
+        String response = mockMvc.perform(
+                        post("/api/v1/quizzes/{id}/attempts", quiz).with(as(userId)))
                 .andExpect(status().isCreated())
                 .andReturn()
                 .getResponse()

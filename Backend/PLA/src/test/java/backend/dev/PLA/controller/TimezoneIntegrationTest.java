@@ -172,7 +172,8 @@ class TimezoneIntegrationTest {
             Map<String, Object> body = new HashMap<>();
             body.put("answers", new ArrayList<>(List.of(answer)));
 
-            String started = mockMvc.perform(post("/api/v1/quizzes/{id}/attempts", quiz).with(asUserA()))
+            String started = mockMvc.perform(
+                            post("/api/v1/quizzes/{id}/attempts", quiz).with(asUserA()))
                     .andExpect(status().isCreated())
                     .andReturn()
                     .getResponse()

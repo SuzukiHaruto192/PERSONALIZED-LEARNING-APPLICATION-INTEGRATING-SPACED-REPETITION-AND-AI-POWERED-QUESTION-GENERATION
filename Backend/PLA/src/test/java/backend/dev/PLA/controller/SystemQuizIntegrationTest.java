@@ -169,8 +169,8 @@ class SystemQuizIntegrationTest {
         answer.put("answerText", answerText);
         Map<String, Object> body = new HashMap<>();
         body.put("answers", new ArrayList<>(List.of(answer)));
-        String started = mockMvc.perform(post("/api/v1/quizzes/{id}/attempts", systemQuiz)
-                        .with(as(userId, Role.USER)))
+        String started = mockMvc.perform(
+                        post("/api/v1/quizzes/{id}/attempts", systemQuiz).with(as(userId, Role.USER)))
                 .andExpect(status().isCreated())
                 .andReturn()
                 .getResponse()

@@ -73,6 +73,64 @@ class FlashCardControllerIntegrationTest {
         userB = insertUser("userB");
     }
 
+    // ===================== my cards =====================
+
+    @Nested
+    class MyCards {
+        @Test
+        void newestFirst_paged_distinct_andOnlyMyDecks() throws Exception {
+            long deck1 = insertDeck(userA, "deck 1");
+            long deck2 = insertDeck(userA, "deck 2");
+            long c1 = insertCard(userA, "c1");
+            long c2 = insertCard(userA, "c2");
+            long c3 = insertCard(userA, "c3");
+            insertNewDetail(deck1, c1, "2026-01-01T00:00:00Z");
+            insertNewDetail(deck1, c2, "2026-01-01T00:00:00Z");
+            insertNewDetail(deck1, c3, "2026-01-01T00:00:00Z");
+            // c1 nằm ở 2 deck vẫn chỉ đếm 1 lần
+            insertNewDetail(deck2, c1, "2026-01-01T00:00:00Z");
+            // thẻ trong deck của user khác không được lẫn vào
+            long deckB = insertDeck(userB, "deck");
+            insertNewDetail(deckB, insertCard(userB, "other"), "2026-01-01T00:00:00Z");
+
+            mockMvc.perform(get("/api/v1/flashcards")
+                            .param("page", "0")
+                            .param("size", "2")
+                            .with(as(userA)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.totalElements").value(3))
+                    .andExpect(jsonPath("$.data.totalPages").value(2))
+                    .andExpect(jsonPath("$.data.page").value(0))
+                    .andExpect(jsonPath("$.data.size").value(2))
+                    .andExpect(jsonPath("$.data.content[*].id").value(contains((int) c3, (int) c2)));
+
+            mockMvc.perform(get("/api/v1/flashcards")
+                            .param("page", "1")
+                            .param("size", "2")
+                            .with(as(userA)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.content[*].id").value(contains((int) c1)));
+        }
+
+        @Test
+        void defaultPaging_andNoCards_returnsEmptyPage() throws Exception {
+            mockMvc.perform(get("/api/v1/flashcards").with(as(userA)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.page").value(0))
+                    .andExpect(jsonPath("$.data.size").value(20))
+                    .andExpect(jsonPath("$.data.totalElements").value(0))
+                    .andExpect(jsonPath("$.data.content", hasSize(0)));
+        }
+
+        @Test
+        void invalidPage_returns1006() throws Exception {
+            mockMvc.perform(get("/api/v1/flashcards").param("size", "0").with(as(userA)))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value(ErrorCode.INVALID_INPUT.getCode()))
+                    .andExpect(jsonPath("$.errors.size").value("PAGE_SIZE_INVALID"));
+        }
+    }
+
     // ===================== due =====================
 
     @Nested

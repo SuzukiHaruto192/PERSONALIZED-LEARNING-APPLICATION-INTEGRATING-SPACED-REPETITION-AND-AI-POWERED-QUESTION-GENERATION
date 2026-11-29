@@ -88,7 +88,8 @@ class QuizAccessServiceTest {
 
     @Test
     void write_otherUsersQuiz_notFoundEvenForAdmin() {
-        // Quiz của user khác: admin cũng không sửa được (chỉ quiz hệ thống mới dành cho admin), trả 404 như không tồn tại
+        // Quiz của user khác: admin cũng không sửa được (chỉ quiz hệ thống mới dành cho admin), trả 404 như không tồn
+        // tại
         assertEquals(
                 ErrorCode.QUIZ_NOT_FOUND,
                 assertThrows(AppException.class, () -> service.checkWritable(ownQuiz, ADMIN))

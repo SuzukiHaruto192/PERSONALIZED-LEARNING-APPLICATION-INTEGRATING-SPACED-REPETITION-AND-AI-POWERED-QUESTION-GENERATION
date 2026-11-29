@@ -4,6 +4,8 @@ import backend.dev.PLA.entities.flashcard.FlashCard;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -12,15 +14,30 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public interface FlashCardRepository extends JpaRepository<FlashCard, Long> {
+    /** Thẻ nằm trong ít nhất 1 deck của user (mỗi thẻ 1 lần), thẻ tạo sau đứng trước. */
     @Query(value = """
-               SELECT DISTINCT fc.*
+               SELECT fc.*
                FROM flashcard fc
-               INNER JOIN flashcard_detail fcd ON fc.id = fcd.flashcard_id
-               INNER JOIN flashcard_decks d ON fcd.deck_id = d.id
-               INNER JOIN users u ON d.user_id = u.id
-               WHERE u.username = :username
+               WHERE EXISTS (
+                   SELECT 1
+                   FROM flashcard_detail fcd
+                   JOIN flashcard_decks d ON d.id = fcd.deck_id
+                   WHERE fcd.flashcard_id = fc.id
+                     AND d.user_id = :userId
+               )
+               ORDER BY fc.id DESC
+          """, countQuery = """
+               SELECT COUNT(*)
+               FROM flashcard fc
+               WHERE EXISTS (
+                   SELECT 1
+                   FROM flashcard_detail fcd
+                   JOIN flashcard_decks d ON d.id = fcd.deck_id
+                   WHERE fcd.flashcard_id = fc.id
+                     AND d.user_id = :userId
+               )
           """, nativeQuery = true)
-    List<FlashCard> findAllByUsername(@Param("username") String username);
+    Page<FlashCard> findPageInUserDecks(@Param("userId") Long userId, Pageable pageable);
 
     @Query(value = """
                SELECT fc.*

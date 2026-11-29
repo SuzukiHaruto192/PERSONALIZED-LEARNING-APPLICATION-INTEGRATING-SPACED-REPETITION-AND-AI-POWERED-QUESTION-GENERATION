@@ -4,6 +4,7 @@ import backend.dev.PLA.dto.fsrs.FSRSResult;
 import backend.dev.PLA.dto.request.flashcard.AddFlashCardsRequest;
 import backend.dev.PLA.dto.request.flashcard.DueFlashCardSearchRequest;
 import backend.dev.PLA.dto.request.flashcard.FlashCardRequest;
+import backend.dev.PLA.dto.request.flashcard.FlashCardSearchRequest;
 import backend.dev.PLA.dto.request.flashcard.NewFlashCardRequest;
 import backend.dev.PLA.dto.request.flashcard.UpdateFlashCardRequest;
 import backend.dev.PLA.dto.response.PageResponse;
@@ -53,9 +54,13 @@ public class FlashCardService {
     QuizAccessService quizAccessService;
     Clock clock;
 
-    public List<FlashCardResponse> getMyFlashCard(CustomUserDetail userDetail) {
-        List<FlashCard> flashCards = flashCardRepository.findAllByUsername(userDetail.getUsername());
-        return flashCardMapper.modelsToResponses(flashCards);
+    /** Mọi thẻ trong các deck của tôi (mỗi thẻ 1 lần), phân trang, thẻ tạo sau đứng trước. */
+    @Transactional(readOnly = true)
+    public PageResponse<FlashCardResponse> getMyFlashCard(CustomUserDetail userDetail, FlashCardSearchRequest request) {
+        return PageResponse.of(
+                flashCardRepository.findPageInUserDecks(
+                        userDetail.getId(), PageRequest.of(request.getPage(), request.getSize())),
+                flashCardMapper::modelToResponse);
     }
 
     @Transactional(rollbackFor = Exception.class)

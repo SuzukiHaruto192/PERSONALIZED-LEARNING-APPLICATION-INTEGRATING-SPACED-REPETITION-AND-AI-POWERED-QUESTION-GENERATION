@@ -29,7 +29,6 @@ import org.springframework.ai.google.genai.GoogleGenAiChatOptions;
 @Tag("live-ai")
 class GeminiApiKeyLiveTest {
 
-
     @Test
     void apiKey_isValid_geminiReturnsAnswer() throws IOException {
         Map<String, String> env = loadEnv();

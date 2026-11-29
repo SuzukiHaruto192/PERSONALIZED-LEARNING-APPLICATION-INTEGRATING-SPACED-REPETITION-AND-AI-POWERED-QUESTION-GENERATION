@@ -29,8 +29,7 @@ class AbandonedAttemptCleanupJobTest {
 
     @BeforeEach
     void initJob() {
-        job = new AbandonedAttemptCleanupJob(
-                quizAttemptRepository, Clock.fixed(NOW, ZoneId.of("Asia/Ho_Chi_Minh")));
+        job = new AbandonedAttemptCleanupJob(quizAttemptRepository, Clock.fixed(NOW, ZoneId.of("Asia/Ho_Chi_Minh")));
         ReflectionTestUtils.setField(job, "abandonAfterDays", 7);
     }
 

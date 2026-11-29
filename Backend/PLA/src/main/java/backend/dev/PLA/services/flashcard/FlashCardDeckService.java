@@ -47,7 +47,7 @@ public class FlashCardDeckService {
                 flashCardDeckRepository.findAllByUser_IdOrderByCreatedAtDesc(userDetail.getId()));
     }
 
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public FlashCardDeckResponse createDeck(CustomUserDetail userDetail, NewDeckRequest request) {
         Long userId = userDetail.getId();
         String name = request.getName().trim();
@@ -63,7 +63,11 @@ public class FlashCardDeckService {
                 .description(request.getDescription())
                 .build();
 
-        return flashCardDeckMapper.modelToResponse(flashCardDeckRepository.save(deck));
+        try {
+            return flashCardDeckMapper.modelToResponse(flashCardDeckRepository.saveAndFlush(deck));
+        } catch (DataIntegrityViolationException e) {
+            throw new AppException(ErrorCode.DECK_EXISTED);
+        }
     }
 
     /** Chi tiết deck kèm thống kê thẻ theo trạng thái FSRS. */

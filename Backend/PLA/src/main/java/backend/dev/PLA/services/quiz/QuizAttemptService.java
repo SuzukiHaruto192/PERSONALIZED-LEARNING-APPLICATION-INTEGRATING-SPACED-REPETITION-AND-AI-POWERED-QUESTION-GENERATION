@@ -77,8 +77,9 @@ public class QuizAttemptService {
         quizAccessService.findViewableQuiz(userId, quizId);
 
         // User hiện tại chưa nộp lượt nào cho quiz này → 404, không trả đề kèm đáp án
-        List<QuizAttempt> attempts = quizAttemptRepository
-                .findByQuizIdAndUserIdAndSubmittedAtIsNotNullOrderBySubmittedAtDescIdDesc(quizId, userId);
+        List<QuizAttempt> attempts =
+                quizAttemptRepository.findByQuizIdAndUserIdAndSubmittedAtIsNotNullOrderBySubmittedAtDescIdDesc(
+                        quizId, userId);
         if (attempts.isEmpty()) {
             throw new AppException(ErrorCode.QUIZ_NO_ATTEMPTS);
         }
@@ -144,8 +145,9 @@ public class QuizAttemptService {
                 .findQuizIdByIdAndUserId(attemptId, userId)
                 .orElseThrow(() -> new AppException(ErrorCode.ATTEMPT_NOT_FOUND));
         // Khoá quiz (FOR SHARE) trước rồi mới khoá lượt làm (FOR UPDATE), cùng thứ tự với luồng xoá quiz
-        Quiz quiz =
-                quizRepository.findByIdForShare(quizId).orElseThrow(() -> new AppException(ErrorCode.ATTEMPT_NOT_FOUND));
+        Quiz quiz = quizRepository
+                .findByIdForShare(quizId)
+                .orElseThrow(() -> new AppException(ErrorCode.ATTEMPT_NOT_FOUND));
         QuizAttempt attempt = quizAttemptRepository
                 .findByIdForUpdate(attemptId)
                 .orElseThrow(() -> new AppException(ErrorCode.ATTEMPT_NOT_FOUND));

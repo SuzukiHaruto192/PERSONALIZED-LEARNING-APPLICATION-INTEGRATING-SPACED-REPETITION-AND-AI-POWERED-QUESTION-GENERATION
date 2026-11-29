@@ -98,6 +98,26 @@ class UserServiceTest {
         User saved = captor.getValue();
         assertNotEquals("Quang2006@", saved.getPassword());
         assertTrue(passwordEncoder.matches("Quang2006@", saved.getPassword()));
+        // email được chuẩn hoá về chữ thường trước khi lưu
+        assertEquals("quang123@gmail.com", saved.getEmail());
+        assertEquals("0706101617", saved.getPhoneNumber());
+    }
+
+    @Test
+    void createNewUser_trimsAndLowercasesEmailAndPhone() {
+        signupRequest.setEmail("  QUANG123@Gmail.COM ");
+        signupRequest.setPhoneNumber(" 0706101617  ");
+        when(userRepository.saveAndFlush(any(User.class))).thenReturn(user);
+
+        userService.createNewUser(signupRequest);
+
+        // kiểm tra trùng và lưu đều dùng giá trị đã chuẩn hoá
+        verify(userRepository).existsByEmail("quang123@gmail.com");
+        verify(userRepository).existsByPhoneNumber("0706101617");
+        ArgumentCaptor<User> captor = ArgumentCaptor.forClass(User.class);
+        verify(userRepository).saveAndFlush(captor.capture());
+        assertEquals("quang123@gmail.com", captor.getValue().getEmail());
+        assertEquals("0706101617", captor.getValue().getPhoneNumber());
     }
 
     @Test
@@ -114,7 +134,8 @@ class UserServiceTest {
 
     @Test
     void createNewUser_emailExisted_throws() {
-        when(userRepository.existsByEmail("Quang123@gmail.com")).thenReturn(true);
+        // email khác hoa thường với email đã có vẫn bị coi là trùng
+        when(userRepository.existsByEmail("quang123@gmail.com")).thenReturn(true);
 
         AppException ex = assertThrows(AppException.class, () -> userService.createNewUser(signupRequest));
         assertEquals(ErrorCode.EMAIL_EXISTED, ex.getErrorCode());
@@ -219,9 +240,37 @@ class UserServiceTest {
 
         userService.updateUser(1L, informationUserRequest);
 
-        verify(userRepository).existsByEmailAndIdNot("Quang123@gmail.com", 1L);
+        verify(userRepository).existsByEmailAndIdNot("quang123@gmail.com", 1L);
         verify(userRepository).existsByPhoneNumberAndIdNot("0706101617", 1L);
         verify(userRepository).saveAndFlush(user);
+        assertEquals("quang123@gmail.com", user.getEmail());
+    }
+
+    @Test
+    void updateUser_trimsAndLowercasesEmailAndPhone() {
+        informationUserRequest.setEmail("  New.Mail@GMAIL.com ");
+        informationUserRequest.setPhoneNumber(" 0911222333 ");
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+
+        userService.updateUser(1L, informationUserRequest);
+
+        verify(userRepository).existsByEmailAndIdNot("new.mail@gmail.com", 1L);
+        verify(userRepository).existsByPhoneNumberAndIdNot("0911222333", 1L);
+        ArgumentCaptor<User> captor = ArgumentCaptor.forClass(User.class);
+        verify(userRepository).saveAndFlush(captor.capture());
+        assertEquals("new.mail@gmail.com", captor.getValue().getEmail());
+        assertEquals("0911222333", captor.getValue().getPhoneNumber());
+    }
+
+    @Test
+    void updateUser_emailOfAnotherUserDifferentCase_throwsEmailExisted() {
+        informationUserRequest.setEmail(" OTHER@gmail.com");
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(userRepository.existsByEmailAndIdNot("other@gmail.com", 1L)).thenReturn(true);
+
+        AppException ex = assertThrows(AppException.class, () -> userService.updateUser(1L, informationUserRequest));
+        assertEquals(ErrorCode.EMAIL_EXISTED, ex.getErrorCode());
+        verify(userRepository, never()).saveAndFlush(any());
     }
 
     @Test

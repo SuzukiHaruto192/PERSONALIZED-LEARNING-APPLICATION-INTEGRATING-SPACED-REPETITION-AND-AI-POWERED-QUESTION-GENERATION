@@ -46,7 +46,7 @@ public class QuizAttemptController {
                 "quiz": { "id": 1, "name": "Present Simple - Daily routines" },
                 "skill": { "id": 2, "name": "Reading" },
                 "startedAt": "2026-11-18T08:00:00Z",
-                "submittedAt": "2026-11-18T08:00:00Z",
+                "submittedAt": "2026-11-18T08:12:30Z",
                 "correctCount": 2,
                 "totalQuestions": 3,
                 "questions": [
@@ -84,6 +84,22 @@ public class QuizAttemptController {
                     "answer": null
                   }
                 ]
+              },
+              "timestamp": "2026-11-18T08:00:00Z"
+            }
+            """;
+
+    static final String START_RESPONSE_EXAMPLE = """
+            {
+              "code": 1000,
+              "data": {
+                "id": 3,
+                "quiz": { "id": 1, "name": "Present Simple - Daily routines" },
+                "skill": { "id": 2, "name": "Reading" },
+                "startedAt": "2026-11-18T08:00:00Z",
+                "submittedAt": null,
+                "correctCount": null,
+                "totalQuestions": 3
               },
               "timestamp": "2026-11-18T08:00:00Z"
             }
@@ -133,21 +149,45 @@ public class QuizAttemptController {
             responses = {
                 @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200"),
                 @io.swagger.v3.oas.annotations.responses.ApiResponse(
-                        responseCode = "403",
-                        description = "Không phải người tạo quiz"),
-                @io.swagger.v3.oas.annotations.responses.ApiResponse(
                         responseCode = "404",
-                        description = "QUIZ_NOT_FOUND")
+                        description =
+                                "QUIZ_NOT_FOUND (cả quiz của user khác) / QUIZ_NO_ATTEMPTS (code 1131): user hiện tại chưa nộp lượt"
+                                        + " nào cho quiz này")
             })
     public ResponseEntity<ApiResponse<QuizAttemptHistoryResponse>> getQuizAttempts(
             @AuthenticationPrincipal CustomUserDetail userDetail, @PathVariable Long id) {
         return ResponseEntity.ok(ApiResponse.success(quizAttemptService.getQuizAttempts(userDetail.getId(), id)));
     }
 
-    @PutMapping("/{id}/attempts")
+    @PostMapping("/{id}/attempts")
     @Operation(
-            summary = "Nộp bài (thêm một lượt làm)",
-            description = "Chấm điểm và lưu lượt làm cho user hiện tại (lấy từ token, không nhận userId từ body). "
+            summary = "Bắt đầu làm bài (tạo lượt làm)",
+            description = "Gọi khi user bấm bắt đầu làm quiz. Tạo lượt làm cho user hiện tại với startedAt = giờ "
+                    + "server, submittedAt = null; trả id lượt làm để nộp qua POST "
+                    + "/api/v1/quizzes/attempts/{attemptId}/submit. Lượt chưa nộp không hiện trong lịch sử và không "
+                    + "khoá đáp án đúng của quiz. Không cần body.",
+            responses = {
+                @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                        responseCode = "201",
+                        content = @Content(examples = @ExampleObject(value = START_RESPONSE_EXAMPLE))),
+                @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                        responseCode = "404",
+                        description = "QUIZ_NOT_FOUND (cả quiz của user khác)"),
+                @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                        responseCode = "409",
+                        description = "QUIZ_NOT_READY (GENERATING / FAILED) / QUIZ_HAS_NO_QUESTIONS")
+            })
+    public ResponseEntity<ApiResponse<AttemptResponse>> startAttempt(
+            @AuthenticationPrincipal CustomUserDetail userDetail, @PathVariable Long id) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.success(quizAttemptService.startAttempt(userDetail.getId(), id)));
+    }
+
+    @PostMapping("/attempts/{attemptId}/submit")
+    @Operation(
+            summary = "Nộp bài cho lượt đã bắt đầu",
+            description = "Chấm điểm và lưu câu trả lời cho lượt làm của user hiện tại (lấy từ token, không nhận "
+                    + "userId từ body); submittedAt = giờ server lúc nộp. Mỗi lượt chỉ nộp được một lần. "
                     + "SINGLE_CHOICE gửi optionId, FILL_BLANK gửi answerText (so không phân biệt hoa thường / khoảng "
                     + "trắng thừa), bỏ trống cả hai = bỏ qua câu. totalQuestions là tổng số câu của quiz. "
                     + "Response có questions[] = cặp { question (kèm options và đáp án đúng), answer } cho mọi câu "
@@ -165,26 +205,25 @@ public class QuizAttemptController {
                             content = @Content(examples = @ExampleObject(value = SUBMIT_REQUEST_EXAMPLE))),
             responses = {
                 @io.swagger.v3.oas.annotations.responses.ApiResponse(
-                        responseCode = "201",
+                        responseCode = "200",
                         content = @Content(examples = @ExampleObject(value = ATTEMPT_RESPONSE_EXAMPLE))),
                 @io.swagger.v3.oas.annotations.responses.ApiResponse(
                         responseCode = "400",
                         description = SUBMIT_BAD_REQUEST_DESCRIPTION),
                 @io.swagger.v3.oas.annotations.responses.ApiResponse(
-                        responseCode = "403",
-                        description = "Không phải người tạo quiz"),
-                @io.swagger.v3.oas.annotations.responses.ApiResponse(
                         responseCode = "404",
-                        description = "QUIZ_NOT_FOUND"),
+                        description =
+                                "ATTEMPT_NOT_FOUND (code 1133): không có lượt này hoặc lượt của user khác; QUIZ_NOT_FOUND: không còn quyền xem quiz"),
                 @io.swagger.v3.oas.annotations.responses.ApiResponse(
                         responseCode = "409",
-                        description = "QUIZ_NOT_READY (GENERATING / FAILED) / QUIZ_HAS_NO_QUESTIONS")
+                        description =
+                                "ATTEMPT_ALREADY_SUBMITTED (code 1134) / QUIZ_NOT_READY / " + "QUIZ_HAS_NO_QUESTIONS")
             })
     public ResponseEntity<ApiResponse<AttemptResponse>> submitAttempt(
             @AuthenticationPrincipal CustomUserDetail userDetail,
-            @PathVariable Long id,
+            @PathVariable Long attemptId,
             @Validated @RequestBody AttemptRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponse.success(quizAttemptService.submitAttempt(userDetail.getId(), id, request)));
+        return ResponseEntity.ok(
+                ApiResponse.success(quizAttemptService.submitAttempt(userDetail.getId(), attemptId, request)));
     }
 }

@@ -2,6 +2,7 @@ package backend.dev.PLA.controller;
 
 import static org.hamcrest.Matchers.hasSize;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
@@ -22,7 +23,6 @@ import backend.dev.PLA.exceptions.AppException;
 import backend.dev.PLA.exceptions.ErrorCode;
 import backend.dev.PLA.security.CustomUserDetail;
 import backend.dev.PLA.services.quiz.TopicService;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
@@ -34,6 +34,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.databind.json.JsonMapper;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -44,7 +45,7 @@ public class TopicControllerTest {
     @MockitoBean
     private TopicService topicService;
 
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final JsonMapper objectMapper = new JsonMapper();
 
     private CustomUserDetail customUserDetail;
     private CustomUserDetail normalUser;
@@ -90,7 +91,7 @@ public class TopicControllerTest {
 
     @Test
     void getTopics_success() throws Exception {
-        Mockito.when(topicService.getTopics()).thenReturn(List.of(response));
+        Mockito.when(topicService.getTopics(true)).thenReturn(List.of(response));
 
         mockMvc.perform(get("/api/v1/topics").with(user(customUserDetail)))
                 .andExpect(status().isOk())
@@ -103,14 +104,14 @@ public class TopicControllerTest {
     void getTopics_unauthenticated() throws Exception {
         mockMvc.perform(get("/api/v1/topics")).andExpect(status().isUnauthorized());
 
-        Mockito.verify(topicService, Mockito.never()).getTopics();
+        Mockito.verify(topicService, Mockito.never()).getTopics(anyBoolean());
     }
 
     // ===== GET /api/v1/topics/{id} =====
 
     @Test
     void getTopic_success() throws Exception {
-        Mockito.when(topicService.getTopicById(1L)).thenReturn(response);
+        Mockito.when(topicService.getTopicById(1L, true)).thenReturn(response);
 
         mockMvc.perform(get("/api/v1/topics/1").with(user(customUserDetail)))
                 .andExpect(status().isOk())
@@ -120,9 +121,30 @@ public class TopicControllerTest {
 
     @Test
     void getTopic_notFound() throws Exception {
-        Mockito.when(topicService.getTopicById(99L)).thenThrow(new AppException(ErrorCode.TOPIC_NOT_FOUND));
+        Mockito.when(topicService.getTopicById(99L, true)).thenThrow(new AppException(ErrorCode.TOPIC_NOT_FOUND));
 
         mockMvc.perform(get("/api/v1/topics/99").with(user(customUserDetail)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value(ErrorCode.TOPIC_NOT_FOUND.getCode()));
+    }
+
+    // User thường chỉ được thấy topic đang bật, ADMIN (customUserDetail) thấy cả topic đã tắt
+    @Test
+    void getTopics_normalUser_onlyActive() throws Exception {
+        Mockito.when(topicService.getTopics(false)).thenReturn(List.of(response));
+
+        mockMvc.perform(get("/api/v1/topics").with(user(normalUser)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data", hasSize(1)));
+
+        Mockito.verify(topicService).getTopics(false);
+    }
+
+    @Test
+    void getTopic_normalUser_inactiveTopic_notFound() throws Exception {
+        Mockito.when(topicService.getTopicById(1L, false)).thenThrow(new AppException(ErrorCode.TOPIC_NOT_FOUND));
+
+        mockMvc.perform(get("/api/v1/topics/1").with(user(normalUser)))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value(ErrorCode.TOPIC_NOT_FOUND.getCode()));
     }

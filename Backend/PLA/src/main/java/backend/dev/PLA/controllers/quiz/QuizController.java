@@ -74,14 +74,10 @@ public class QuizController {
                     "position": 1,
                     "type": "SINGLE_CHOICE",
                     "content": "What time does Tom get up?",
-                    "correctText": null,
-                    "explanation": "Đoạn văn nói Tom dậy lúc 6 giờ.",
-                    "grammarTopic": { "id": 40, "name": "Thì hiện tại đơn" },
                     "options": [
-                      { "id": 31, "questionId": 15, "position": 1, "content": "6 a.m.", "isCorrect": true },
-                      { "id": 32, "questionId": 15, "position": 2, "content": "7 a.m.", "isCorrect": false }
-                    ],
-                    "isComplete": true
+                      { "id": 31, "questionId": 15, "position": 1, "content": "6 a.m." },
+                      { "id": 32, "questionId": 15, "position": 2, "content": "7 a.m." }
+                    ]
                   }
                 ]
               },
@@ -172,7 +168,9 @@ public class QuizController {
                     "Gemini sinh passages, câu hỏi và đáp án theo skill / topic / format, cá nhân hoá theo trình độ"
                             + " (users.current_score) và độ nhớ (user_topic_progress) của người dùng, rồi lưu vào DB. "
                             + "difficulty do server tự tính, không nhận từ body. Gọi đồng bộ, có thể mất vài chục"
-                            + " giây. Trả 201 kèm chi tiết quiz (passages, questions, options). 502 AI_GENERATION_FAILED khi"
+                            + " giây. Trả 201 kèm chi tiết quiz (passages, questions, options),"
+                            + " ẩn đáp án vì người tạo sắp làm bài. Đáp án chỉ xem được trong response nộp bài và"
+                            + " lịch sử lượt làm. 502 AI_GENERATION_FAILED khi"
                             + " AI trả sai định dạng sau nhiều lần thử.",
             requestBody =
                     @io.swagger.v3.oas.annotations.parameters.RequestBody(
@@ -234,21 +232,44 @@ public class QuizController {
         return ResponseEntity.ok(ApiResponse.success(quizService.getMyQuizzes(userDetail.getId(), request)));
     }
 
+    @GetMapping("/system")
+    @Operation(
+            summary = "Danh sách quiz hệ thống",
+            description = "Quiz dùng chung (không thuộc user nào), user nào cũng xem và làm bài được. "
+                    + "Phân trang + lọc giống GET /api/v1/quizzes.",
+            responses = {
+                @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200"),
+                @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                        responseCode = "400",
+                        description = SEARCH_BAD_REQUEST_DESCRIPTION,
+                        content =
+                                @Content(
+                                        examples = {
+                                            @ExampleObject(
+                                                    name = "Sai query param",
+                                                    value = SEARCH_VALIDATION_ERROR_EXAMPLE),
+                                            @ExampleObject(name = "Sai sort", value = SORT_ERROR_EXAMPLE)
+                                        }))
+            })
+    public ResponseEntity<ApiResponse<PageResponse<QuizResponse>>> getSystemQuizzes(
+            @ParameterObject @Validated @ModelAttribute QuizSearchRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(quizService.getSystemQuizzes(request)));
+    }
+
     @GetMapping("/{id}")
     @Operation(
             summary = "Chi tiết quiz",
             description = "Kèm mảng passages và questions (mỗi câu kèm options) sắp theo position. "
-                    + "Quiz không phải của user hiện tại trả 403, không tồn tại trả 404.",
+                    + "Luôn ẩn đáp án: không có correctText, explanation, isComplete, grammarTopic của câu hỏi và "
+                    + "isCorrect của option. Đáp án chỉ xem được trong response nộp bài và lịch sử lượt làm. "
+                    + "Xem được quiz của mình và quiz hệ thống; quiz không tồn tại hoặc của user khác đều trả 404.",
             responses = {
                 @io.swagger.v3.oas.annotations.responses.ApiResponse(
                         responseCode = "200",
                         content = @Content(examples = @ExampleObject(value = DETAIL_RESPONSE_EXAMPLE))),
                 @io.swagger.v3.oas.annotations.responses.ApiResponse(
-                        responseCode = "403",
-                        description = "Không phải người tạo"),
-                @io.swagger.v3.oas.annotations.responses.ApiResponse(
                         responseCode = "404",
-                        description = "QUIZ_NOT_FOUND")
+                        description = "QUIZ_NOT_FOUND (cả quiz của user khác)")
             })
     public ResponseEntity<ApiResponse<QuizResponse>> getQuiz(
             @AuthenticationPrincipal CustomUserDetail userDetail, @PathVariable Long id) {
@@ -259,15 +280,15 @@ public class QuizController {
     @Operation(
             summary = "Xoá quiz",
             description = "Xoá quiz kèm câu hỏi, đáp án, passage (flashcard tham chiếu passage được giữ lại). "
-                    + "Chỉ người tạo được xoá.",
+                    + "Chỉ người tạo được xoá; quiz hệ thống chỉ ADMIN được xoá.",
             responses = {
                 @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "204"),
                 @io.swagger.v3.oas.annotations.responses.ApiResponse(
                         responseCode = "403",
-                        description = "Không phải người tạo"),
+                        description = "Quiz hệ thống, user không phải ADMIN"),
                 @io.swagger.v3.oas.annotations.responses.ApiResponse(
                         responseCode = "404",
-                        description = "QUIZ_NOT_FOUND"),
+                        description = "QUIZ_NOT_FOUND (cả quiz của user khác)"),
                 @io.swagger.v3.oas.annotations.responses.ApiResponse(
                         responseCode = "409",
                         description = "QUIZ_HAS_ATTEMPTS / QUIZ_GENERATING")

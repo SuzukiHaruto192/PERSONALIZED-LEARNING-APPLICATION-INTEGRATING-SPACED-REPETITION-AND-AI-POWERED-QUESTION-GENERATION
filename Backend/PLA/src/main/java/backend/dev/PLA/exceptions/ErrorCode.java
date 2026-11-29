@@ -86,7 +86,6 @@ public enum ErrorCode {
     // Validate Errors - quiz, question, option theo schema mới
     QUIZ_TITLE_BLANK(1047, "title của quiz không được để trống", HttpStatus.BAD_REQUEST),
     CUSTOM_TOPIC_SIZE(1048, "chủ đề tự nhập tối đa 200 kí tự", HttpStatus.BAD_REQUEST),
-    QUIZ_DIFFICULTY_RANGE(1049, "độ khó của quiz phải từ 1 đến 3", HttpStatus.BAD_REQUEST),
     AUDIO_URL_SIZE(1050, "audio url tối đa 500 kí tự", HttpStatus.BAD_REQUEST),
     QUIZ_ID_BLANK(1051, "id của quiz không được null", HttpStatus.BAD_REQUEST),
     POSITION_BLANK(1052, "vị trí không được để trống", HttpStatus.BAD_REQUEST),
@@ -99,6 +98,7 @@ public enum ErrorCode {
     TOPIC_SLUG_EXISTED(1057, "slug của topic đã tồn tại", HttpStatus.BAD_REQUEST),
     TOPIC_IN_USE(1058, "Topic đang được sử dụng bởi quiz, không thể xóa", HttpStatus.BAD_REQUEST),
     TOPIC_GROUP_IN_USE(1059, "Topic group vẫn còn topic, không thể xóa", HttpStatus.BAD_REQUEST),
+    TOPIC_INACTIVE(1132, "Topic này đang tạm ngưng, không thể tạo quiz", HttpStatus.BAD_REQUEST),
 
     // Request errors (lỗi chuẩn Spring MVC)
     MALFORMED_REQUEST_BODY(
@@ -176,6 +176,11 @@ public enum ErrorCode {
     ATTEMPT_OPTION_NOT_IN_QUESTION(1110, "Đáp án đã chọn không thuộc câu hỏi", HttpStatus.BAD_REQUEST),
     ATTEMPT_ANSWER_TYPE_MISMATCH(
             1111, "Câu SINGLE_CHOICE chỉ nhận optionId, câu FILL_BLANK chỉ nhận answerText", HttpStatus.BAD_REQUEST),
+    QUIZ_NO_ATTEMPTS(1131, "Bạn chưa có lượt làm bài nào cho quiz này", HttpStatus.NOT_FOUND),
+    ATTEMPT_NOT_FOUND(1133, "Không tìm thấy lượt làm bài!", HttpStatus.NOT_FOUND),
+    ATTEMPT_ALREADY_SUBMITTED(1134, "Lượt làm bài này đã được nộp", HttpStatus.CONFLICT),
+    ATTEMPT_IN_PROGRESS(
+            1135, "Bạn đang có một lượt làm bài dở dang cho quiz này, vui lòng thử lại", HttpStatus.CONFLICT),
 
     // AI exception
     AI_GENERATION_FAILED(

@@ -24,10 +24,16 @@ spring:
   ai:
     google:
       genai:
-        api-key: ${GOOGLE_API_KEY:}
+        api-key: ${GOOGLE_API_KEY}
         chat:
-          model: ${GEMINI_MODEL:gemini-3.6-flash}
+          model: ${GEMINI_MODEL}
 
 ldq:
   jwt:
     token-validity-in-seconds: ${JWT_VALIDITY_SECONDS:86400}
+app:
+  # Múi giờ nghiệp vụ (TimeConfig): xác định "hôm nay" cho lịch ôn FSRS, thẻ / topic đến hạn
+  timezone: ${APP_TIMEZONE:Asia/Ho_Chi_Minh}
+  attempt:
+    # Lượt làm bài chưa nộp quá số ngày này sẽ bị job dọn lúc 3h sáng xoá (AbandonedAttemptCleanupJob)
+    abandon-after-days: ${ATTEMPT_ABANDON_AFTER_DAYS:7}

@@ -29,8 +29,6 @@ import org.springframework.ai.google.genai.GoogleGenAiChatOptions;
 @Tag("live-ai")
 class GeminiApiKeyLiveTest {
 
-    private static final String DEFAULT_MODEL = "gemini-2.5-flash";
-
     @Test
     void apiKey_isValid_geminiReturnsAnswer() throws IOException {
         Map<String, String> env = loadEnv();
@@ -38,8 +36,11 @@ class GeminiApiKeyLiveTest {
         assumeTrue(
                 apiKey != null && !apiKey.isBlank(),
                 "GOOGLE_API_KEY chưa được đặt trong .env hoặc biến môi trường -> bỏ qua");
-        String model = env.getOrDefault("GEMINI_MODEL", DEFAULT_MODEL);
+        String model = env.get("GEMINI_MODEL");
 
+        assumeTrue(
+                model != null && !model.isBlank(),
+                "GEMINI_MODEL chưa được đặt trong .env hoặc biến môi trường -> bỏ qua");
         GoogleGenAiChatModel chatModel = GoogleGenAiChatModel.builder()
                 .genAiClient(Client.builder().apiKey(apiKey).build())
                 .options(GoogleGenAiChatOptions.builder()

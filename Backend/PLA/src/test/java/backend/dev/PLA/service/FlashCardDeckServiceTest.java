@@ -36,6 +36,7 @@ import backend.dev.PLA.repositories.flashcard.FlashCardRepository;
 import backend.dev.PLA.repositories.user.UserRepository;
 import backend.dev.PLA.security.CustomUserDetail;
 import backend.dev.PLA.services.flashcard.FlashCardDeckService;
+import backend.dev.PLA.support.TestClocks;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -43,7 +44,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -71,7 +71,6 @@ public class FlashCardDeckServiceTest {
     @Spy
     FlashCardMapper flashCardMapper = new FlashCardMapperImpl();
 
-    @InjectMocks
     FlashCardDeckService flashCardDeckService;
 
     private User user;
@@ -80,6 +79,14 @@ public class FlashCardDeckServiceTest {
 
     @BeforeEach
     void initData() {
+        flashCardDeckService = new FlashCardDeckService(
+                flashCardDeckRepository,
+                flashCardRepository,
+                flashCardDetailRepository,
+                userRepository,
+                flashCardDeckMapper,
+                flashCardMapper,
+                TestClocks.VN_MORNING);
         user = User.builder().id(1L).username("test").password("123456").build();
         customUserDetail = new CustomUserDetail(user);
         deck = FlashCardDeck.builder()
@@ -106,15 +113,18 @@ public class FlashCardDeckServiceTest {
     void createDeck_trimsNameAndAssignsUser() {
         when(flashCardDeckRepository.existsByUser_IdAndName(1L, "IELTS")).thenReturn(false);
         when(userRepository.getReferenceById(1L)).thenReturn(user);
-        when(flashCardDeckRepository.save(any(FlashCardDeck.class))).thenReturn(deck);
+        when(flashCardDeckRepository.saveAndFlush(any(FlashCardDeck.class))).thenReturn(deck);
 
         FlashCardDeckResponse response = flashCardDeckService.createDeck(
                 customUserDetail,
                 NewDeckRequest.builder().name("  IELTS ").description("tu vung").build());
 
+        // phải flush ngay để vi phạm unique (user_id, name) nổ ra trong try/catch của service
         ArgumentCaptor<FlashCardDeck> captor = ArgumentCaptor.forClass(FlashCardDeck.class);
-        verify(flashCardDeckRepository).save(captor.capture());
+        verify(flashCardDeckRepository).saveAndFlush(captor.capture());
+        verify(flashCardDeckRepository, never()).save(any());
         assertEquals("IELTS", captor.getValue().getName());
+        assertEquals("tu vung", captor.getValue().getDescription());
         assertSame(user, captor.getValue().getUser());
         assertEquals(5L, response.getId());
     }
@@ -129,7 +139,23 @@ public class FlashCardDeckServiceTest {
                         customUserDetail, NewDeckRequest.builder().name("IELTS").build()));
 
         assertEquals(ErrorCode.DECK_EXISTED, exception.getErrorCode());
-        verify(flashCardDeckRepository, never()).save(any());
+        verify(flashCardDeckRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void createDeck_concurrentDuplicate_uniqueViolationMapsToDeckExisted() {
+        // 2 request cùng tên vượt qua existsBy cùng lúc, request sau đụng unique (user_id, name) khi flush
+        when(flashCardDeckRepository.existsByUser_IdAndName(1L, "IELTS")).thenReturn(false);
+        when(userRepository.getReferenceById(1L)).thenReturn(user);
+        when(flashCardDeckRepository.saveAndFlush(any(FlashCardDeck.class)))
+                .thenThrow(new DataIntegrityViolationException("uk_deck_user_name"));
+
+        AppException exception = assertThrows(
+                AppException.class,
+                () -> flashCardDeckService.createDeck(
+                        customUserDetail, NewDeckRequest.builder().name("IELTS").build()));
+
+        assertEquals(ErrorCode.DECK_EXISTED, exception.getErrorCode());
     }
 
     @Test
@@ -144,7 +170,7 @@ public class FlashCardDeckServiceTest {
                         .backContent("tao")
                         .build())
                 .fsrsState(FsrsState.REVIEW)
-                .nextReviewDate(LocalDate.now().minusDays(2))
+                .nextReviewDate(TestClocks.VN_TODAY.minusDays(2))
                 .build();
         when(flashCardDetailRepository.findPageByDeckId(5L, PageRequest.of(0, 20)))
                 .thenReturn(new PageImpl<>(List.of(detail), PageRequest.of(0, 20), 1));

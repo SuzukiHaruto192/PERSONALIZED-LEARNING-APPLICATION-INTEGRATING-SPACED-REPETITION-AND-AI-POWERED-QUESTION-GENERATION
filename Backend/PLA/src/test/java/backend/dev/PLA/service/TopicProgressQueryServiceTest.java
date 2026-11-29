@@ -18,6 +18,7 @@ import backend.dev.PLA.entities.user.User;
 import backend.dev.PLA.repositories.quiz.UserTopicProgressRepository;
 import backend.dev.PLA.security.CustomUserDetail;
 import backend.dev.PLA.services.quiz.TopicProgressQueryService;
+import backend.dev.PLA.support.TestClocks;
 import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -44,14 +45,14 @@ class TopicProgressQueryServiceTest {
 
     @BeforeEach
     void init() {
-        service = new TopicProgressQueryService(repository);
+        service = new TopicProgressQueryService(repository, TestClocks.VN_MORNING);
         userDetail = new CustomUserDetail(
                 User.builder().id(USER_ID).username("u").password("x").build());
     }
 
     @Test
     void getDueProgress_mapsPageAndOverdueDays() {
-        LocalDate today = LocalDate.now();
+        LocalDate today = TestClocks.VN_TODAY;
         when(repository.findDue(eq(USER_ID), any(LocalDate.class), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(
                         List.of(progress(12L, today.minusDays(3)), progress(13L, today)), PageRequest.of(1, 5), 7));

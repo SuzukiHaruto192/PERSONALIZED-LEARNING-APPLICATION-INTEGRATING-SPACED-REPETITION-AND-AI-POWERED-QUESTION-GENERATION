@@ -12,8 +12,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import backend.dev.PLA.dto.request.flashcard.FlashCardRequest;
+import backend.dev.PLA.dto.request.flashcard.FlashCardSearchRequest;
 import backend.dev.PLA.dto.request.flashcard.NewFlashCardRequest;
 import backend.dev.PLA.dto.request.flashcard.UpdateFlashCardRequest;
+import backend.dev.PLA.dto.response.PageResponse;
 import backend.dev.PLA.dto.response.flashcard.DeckFlashCardResponse;
 import backend.dev.PLA.dto.response.flashcard.FlashCardResponse;
 import backend.dev.PLA.entities.user.User;
@@ -22,10 +24,8 @@ import backend.dev.PLA.exceptions.AppException;
 import backend.dev.PLA.exceptions.ErrorCode;
 import backend.dev.PLA.security.CustomUserDetail;
 import backend.dev.PLA.services.flashcard.FlashCardService;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.LocalDate;
 import java.util.Arrays;
-import java.util.List;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -36,6 +36,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.databind.json.JsonMapper;
 
 @Slf4j
 @SpringBootTest
@@ -47,7 +48,7 @@ public class FlashCardControllerTest {
     @MockitoBean
     private FlashCardService flashCardService;
 
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final JsonMapper objectMapper = new JsonMapper();
 
     private FlashCardResponse flashCardResponse;
     private NewFlashCardRequest newFlashCardRequest;
@@ -79,19 +80,47 @@ public class FlashCardControllerTest {
 
     @Test
     void getFlashCard_success() throws Exception {
-        List<FlashCardResponse> flashCardResponseList = Arrays.asList(flashCardResponse);
+        PageResponse<FlashCardResponse> page = PageResponse.<FlashCardResponse>builder()
+                .content(Arrays.asList(flashCardResponse))
+                .page(1)
+                .size(5)
+                .totalElements(6)
+                .totalPages(2)
+                .build();
 
-        Mockito.when(flashCardService.getMyFlashCard(customUserDetail)).thenReturn(flashCardResponseList);
+        Mockito.when(flashCardService.getMyFlashCard(any(CustomUserDetail.class), any(FlashCardSearchRequest.class)))
+                .thenReturn(page);
 
-        mockMvc.perform(get("/api/v1/flashcards").with(user(customUserDetail)))
+        mockMvc.perform(get("/api/v1/flashcards")
+                        .param("page", "1")
+                        .param("size", "5")
+                        .with(user(customUserDetail)))
                 .andExpect(status().isOk())
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON))
-                .andExpect(jsonPath("$.data", hasSize(1)))
-                .andExpect(jsonPath("$.data[0].id").value(1))
-                .andExpect(jsonPath("$.data[0].frontContent").value("apple"))
-                .andExpect(jsonPath("$.data[0].backContent").value("táo"));
+                .andExpect(jsonPath("$.data.content", hasSize(1)))
+                .andExpect(jsonPath("$.data.content[0].id").value(1))
+                .andExpect(jsonPath("$.data.content[0].frontContent").value("apple"))
+                .andExpect(jsonPath("$.data.content[0].backContent").value("táo"))
+                .andExpect(jsonPath("$.data.page").value(1))
+                .andExpect(jsonPath("$.data.totalElements").value(6));
 
-        Mockito.verify(flashCardService).getMyFlashCard(any(CustomUserDetail.class));
+        Mockito.verify(flashCardService)
+                .getMyFlashCard(
+                        any(CustomUserDetail.class), Mockito.argThat(r -> r.getPage() == 1 && r.getSize() == 5));
+    }
+
+    @Test
+    void getFlashCard_pageOutOfRange() throws Exception {
+        mockMvc.perform(get("/api/v1/flashcards")
+                        .param("page", "-1")
+                        .param("size", "101")
+                        .with(user(customUserDetail)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(ErrorCode.INVALID_INPUT.getCode()))
+                .andExpect(jsonPath("$.errors.page").value("PAGE_INVALID"))
+                .andExpect(jsonPath("$.errors.size").value("PAGE_SIZE_INVALID"));
+
+        Mockito.verifyNoInteractions(flashCardService);
     }
 
     @Test
@@ -376,17 +405,17 @@ public class FlashCardControllerTest {
     }
 
     @Test
-    void createFlashCardFromPassage_accessDenied() throws Exception {
+    void createFlashCardFromPassage_quizOfOtherUser_returns404() throws Exception {
         Mockito.when(flashCardService.createFlashCardFromPassage(
                         any(CustomUserDetail.class), eq(12L), any(NewFlashCardRequest.class)))
-                .thenThrow(new AppException(ErrorCode.ACCESS_DENIED));
+                .thenThrow(new AppException(ErrorCode.QUIZ_NOT_FOUND));
 
         mockMvc.perform(post("/api/v1/passages/12/flashcards")
                         .with(user(customUserDetail))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(newFlashCardRequest)))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value(ErrorCode.ACCESS_DENIED.getCode()));
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value(ErrorCode.QUIZ_NOT_FOUND.getCode()));
     }
 
     @Test

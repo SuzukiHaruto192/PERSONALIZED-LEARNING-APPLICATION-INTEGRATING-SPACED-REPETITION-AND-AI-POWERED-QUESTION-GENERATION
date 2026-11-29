@@ -38,12 +38,26 @@ public interface TopicRepository extends JpaRepository<Topic, Long> {
     @EntityGraph(attributePaths = {"group", "skills"})
     List<Topic> findAllByOrderBySortOrderAsc();
 
+    // Bản chỉ lấy topic đang bật (is_active = true), dùng cho user thường; admin dùng các hàm lấy tất cả ở trên
+    @EntityGraph(attributePaths = {"group", "skills"})
+    @Query("SELECT t FROM Topic t WHERE t.group.id = :groupId AND t.isActive = true ORDER BY t.sortOrder")
+    List<Topic> findActiveByGroupId(@Param("groupId") Long groupId);
+
+    @EntityGraph(attributePaths = {"group", "skills"})
+    @Query("SELECT t FROM Topic t WHERE t.isActive = true ORDER BY t.sortOrder")
+    List<Topic> findAllActive();
+
+    @Query("SELECT t FROM Topic t WHERE t.id = :id AND t.isActive = true")
+    Optional<Topic> findActiveById(@Param("id") Long id);
+
+    // Topic đang bật của skill, kèm group để nhóm lại trong GET /skills/{id}
+
     @Query("""
             SELECT t FROM Topic t
             JOIN FETCH t.group g
             JOIN t.skills s
-            WHERE s.id = :skillId
+            WHERE s.id = :skillId AND t.isActive = true
             ORDER BY g.sortOrder, g.id, t.sortOrder, t.id
             """)
-    List<Topic> findBySkillIdWithGroup(@Param("skillId") Short skillId);
+    List<Topic> findActiveBySkillIdWithGroup(@Param("skillId") Short skillId);
 }

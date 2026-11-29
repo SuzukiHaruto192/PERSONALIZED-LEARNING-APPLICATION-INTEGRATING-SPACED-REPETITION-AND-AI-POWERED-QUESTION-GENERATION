@@ -15,6 +15,8 @@ import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -36,7 +38,7 @@ class FlashCardRepositoryTest {
     private TestEntityManager entityManager;
 
     @Test
-    void findAllByUsername_shouldReturnOnlyCardsOfThatUser() {
+    void findPageInUserDecks_shouldReturnOnlyCardsOfThatUser() {
         User quang = persistUser("quang");
         User minh = persistUser("minh");
         FlashCard cardOfQuang = persistCard("apple", "qua tao");
@@ -45,14 +47,14 @@ class FlashCardRepositoryTest {
         persistDetail(persistDeck(minh, "deck"), cardOfMinh);
         entityManager.clear();
 
-        List<FlashCard> result = flashCardRepository.findAllByUsername("quang");
+        List<FlashCard> result = findAll(quang);
 
         assertEquals(1, result.size());
         assertEquals(cardOfQuang.getId(), result.getFirst().getId());
     }
 
     @Test
-    void findAllByUsername_shouldReturnSharedCardForEachUser() {
+    void findPageInUserDecks_shouldReturnSharedCardForEachUser() {
         User quang = persistUser("quang");
         User minh = persistUser("minh");
         FlashCard shared = persistCard("apple", "qua tao");
@@ -60,19 +62,46 @@ class FlashCardRepositoryTest {
         persistDetail(persistDeck(minh, "deck"), shared);
         entityManager.clear();
 
-        assertEquals(1, flashCardRepository.findAllByUsername("quang").size());
-        assertEquals(1, flashCardRepository.findAllByUsername("minh").size());
+        assertEquals(1, findAll(quang).size());
+        assertEquals(1, findAll(minh).size());
     }
 
     @Test
-    void findAllByUsername_shouldNotDuplicateCardInTwoDecksOfSameUser() {
+    void findPageInUserDecks_shouldNotDuplicateCardInTwoDecksOfSameUser() {
         User quang = persistUser("quang");
         FlashCard card = persistCard("apple", "qua tao");
         persistDetail(persistDeck(quang, "deck 1"), card);
         persistDetail(persistDeck(quang, "deck 2"), card);
         entityManager.clear();
 
-        assertEquals(1, flashCardRepository.findAllByUsername("quang").size());
+        Page<FlashCard> page = flashCardRepository.findPageInUserDecks(quang.getId(), PageRequest.of(0, 10));
+        assertEquals(1, page.getContent().size());
+        assertEquals(1, page.getTotalElements());
+    }
+
+    @Test
+    void findPageInUserDecks_shouldPageNewestFirst() {
+        User quang = persistUser("quang");
+        FlashCardDeck deck = persistDeck(quang, "deck");
+        FlashCard c1 = persistCard("a", "a");
+        FlashCard c2 = persistCard("b", "b");
+        FlashCard c3 = persistCard("c", "c");
+        persistDetail(deck, c1);
+        persistDetail(deck, c2);
+        persistDetail(deck, c3);
+        entityManager.clear();
+
+        Page<FlashCard> first = flashCardRepository.findPageInUserDecks(quang.getId(), PageRequest.of(0, 2));
+        Page<FlashCard> second = flashCardRepository.findPageInUserDecks(quang.getId(), PageRequest.of(1, 2));
+
+        assertEquals(
+                List.of(c3.getId(), c2.getId()),
+                first.getContent().stream().map(FlashCard::getId).toList());
+        assertEquals(
+                List.of(c1.getId()),
+                second.getContent().stream().map(FlashCard::getId).toList());
+        assertEquals(3, first.getTotalElements());
+        assertEquals(2, first.getTotalPages());
     }
 
     @Test
@@ -92,17 +121,19 @@ class FlashCardRepositoryTest {
     }
 
     @Test
-    void findAllByUsername_shouldReturnEmpty_whenUserHasNoCards() {
-        persistUser("quang");
+    void findPageInUserDecks_shouldReturnEmpty_whenUserHasNoCards() {
+        User quang = persistUser("quang");
         persistCard("apple", "qua tao");
         entityManager.clear();
 
-        assertTrue(flashCardRepository.findAllByUsername("quang").isEmpty());
+        assertTrue(findAll(quang).isEmpty());
     }
 
     @Test
-    void findAllByUsername_shouldReturnEmpty_whenUsernameDoesNotExist() {
-        assertTrue(flashCardRepository.findAllByUsername("khong-ton-tai").isEmpty());
+    void findPageInUserDecks_shouldReturnEmpty_whenUserDoesNotExist() {
+        assertTrue(flashCardRepository
+                .findPageInUserDecks(999_999L, PageRequest.of(0, 10))
+                .isEmpty());
     }
 
     @Test
@@ -186,6 +217,12 @@ class FlashCardRepositoryTest {
         assertEquals(1, deleted);
         assertTrue(flashCardRepository.findById(orphan.getId()).isEmpty());
         assertTrue(flashCardRepository.findById(used.getId()).isPresent());
+    }
+
+    private List<FlashCard> findAll(User user) {
+        return flashCardRepository
+                .findPageInUserDecks(user.getId(), PageRequest.of(0, 100))
+                .getContent();
     }
 
     private User persistUser(String username) {

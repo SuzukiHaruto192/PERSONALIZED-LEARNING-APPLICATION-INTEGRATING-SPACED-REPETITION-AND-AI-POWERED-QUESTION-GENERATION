@@ -3,6 +3,8 @@ package backend.dev.PLA.controllers.quiz;
 import backend.dev.PLA.dto.request.Quiz.TopicRequest;
 import backend.dev.PLA.dto.response.ApiResponse;
 import backend.dev.PLA.dto.response.quiz.TopicResponse;
+import backend.dev.PLA.enums.Role;
+import backend.dev.PLA.security.CustomUserDetail;
 import backend.dev.PLA.services.quiz.TopicService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -12,6 +14,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
@@ -26,19 +29,29 @@ public class TopicController {
     @GetMapping
     @Operation(
             summary = "Lấy danh sách topic",
-            description = "Lấy tất cả topic. Để lọc theo group, dùng GET /api/v1/topic-groups/{id}/topics")
-    public ResponseEntity<ApiResponse<List<TopicResponse>>> getTopics() {
+            description = "Lấy tất cả topic. User thường chỉ thấy topic đang bật, ADMIN thấy cả topic đã tắt. "
+                    + "Để lọc theo group, dùng GET /api/v1/topic-groups/{id}/topics")
+    public ResponseEntity<ApiResponse<List<TopicResponse>>> getTopics(
+            @AuthenticationPrincipal CustomUserDetail userDetail) {
         return ResponseEntity.ok(ApiResponse.<List<TopicResponse>>builder()
-                .data(topicService.getTopics())
+                .data(topicService.getTopics(isAdmin(userDetail)))
                 .build());
     }
 
     @GetMapping("/{id}")
-    @Operation(summary = "Lấy chi tiết topic", description = "Lấy topic theo id")
-    public ResponseEntity<ApiResponse<TopicResponse>> getTopic(@PathVariable Long id) {
+    @Operation(
+            summary = "Lấy chi tiết topic",
+            description = "Lấy topic theo id. Topic đã tắt trả 404 với user thường, ADMIN vẫn xem được")
+    public ResponseEntity<ApiResponse<TopicResponse>> getTopic(
+            @AuthenticationPrincipal CustomUserDetail userDetail, @PathVariable Long id) {
         return ResponseEntity.ok(ApiResponse.<TopicResponse>builder()
-                .data(topicService.getTopicById(id))
+                .data(topicService.getTopicById(id, isAdmin(userDetail)))
                 .build());
+    }
+
+    // ADMIN cần thấy topic đã tắt để bật lại qua PATCH /topics/{id}/active
+    public static boolean isAdmin(CustomUserDetail userDetail) {
+        return userDetail != null && userDetail.getRole() == Role.ADMIN;
     }
 
     @PreAuthorize("hasRole('ADMIN')")

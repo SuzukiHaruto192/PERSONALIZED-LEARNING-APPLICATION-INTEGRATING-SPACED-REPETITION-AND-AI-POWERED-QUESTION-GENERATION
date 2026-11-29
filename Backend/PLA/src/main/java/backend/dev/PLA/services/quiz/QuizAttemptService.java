@@ -24,6 +24,8 @@ import backend.dev.PLA.repositories.quiz.QuestionRepository;
 import backend.dev.PLA.repositories.quiz.QuizAttemptRepository;
 import backend.dev.PLA.repositories.quiz.QuizRepository;
 import backend.dev.PLA.repositories.user.UserRepository;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -31,11 +33,13 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -62,42 +66,96 @@ public class QuizAttemptService {
                 filter.getPage(),
                 filter.getSize(),
                 Sort.by(Sort.Direction.DESC, "submittedAt").and(Sort.by(Sort.Direction.DESC, "id")));
-        Page<QuizAttempt> attempts = quizAttemptRepository.findByUserId(userId, pageable);
+        // Chỉ lượt đã nộp; lượt đang làm dở không nằm trong lịch sử
+        Page<QuizAttempt> attempts = quizAttemptRepository.findByUserIdAndSubmittedAtIsNotNull(userId, pageable);
         return PageResponse.of(attempts, AttemptMapper::toAttemptResponse);
     }
 
     @Transactional(readOnly = true)
     public QuizAttemptHistoryResponse getQuizAttempts(Long userId, Long quizId) {
-        QuizResponse quiz = quizService.getQuiz(userId, quizId);
+        // Kiểm tra quyền (404 / 403) trước
+        quizAccessService.findViewableQuiz(userId, quizId);
 
+        // User hiện tại chưa nộp lượt nào cho quiz này → 404, không trả đề kèm đáp án
         List<QuizAttempt> attempts =
-                quizAttemptRepository.findByQuizIdAndUserIdOrderBySubmittedAtDescIdDesc(quizId, userId);
-        Map<Long, List<AttemptAnswer>> answersByAttempt = new HashMap<>();
-        if (!attempts.isEmpty()) {
-            List<Long> ids = attempts.stream().map(QuizAttempt::getId).toList();
-            answersByAttempt = attemptAnswerRepository.findByAttemptIds(ids).stream()
-                    .collect(Collectors.groupingBy(a -> a.getId().getAttemptId(), Collectors.toList()));
+                quizAttemptRepository.findByQuizIdAndUserIdAndSubmittedAtIsNotNullOrderBySubmittedAtDescIdDesc(
+                        quizId, userId);
+        if (attempts.isEmpty()) {
+            throw new AppException(ErrorCode.QUIZ_NO_ATTEMPTS);
         }
 
+        // Đề kèm đáp án để ghép với câu trả lời
+        QuizResponse quiz = quizService.getQuizDetail(quizId);
+        List<Long> ids = attempts.stream().map(QuizAttempt::getId).toList();
+        Map<Long, List<AttemptAnswer>> answersByAttempt = attemptAnswerRepository.findByAttemptIds(ids).stream()
+                .collect(Collectors.groupingBy(a -> a.getId().getAttemptId(), Collectors.toList()));
+
         List<QuestionResponse> questions = quiz.getQuestions();
-        Map<Long, List<AttemptAnswer>> finalAnswers = answersByAttempt;
         return QuizAttemptHistoryResponse.builder()
                 .quiz(quiz)
                 .attempts(attempts.stream()
                         .map(attempt -> AttemptMapper.toAttemptHistoryResponse(
-                                attempt, questions, finalAnswers.getOrDefault(attempt.getId(), List.of())))
+                                attempt, questions, answersByAttempt.getOrDefault(attempt.getId(), List.of())))
                         .toList())
                 .build();
     }
 
+    /**
+     * Bắt đầu làm bài: tạo lượt làm với started_at = giờ server, submitted_at = NULL. Lượt chưa nộp không có trong
+     * lịch sử và không khoá đáp án đúng của quiz.
+     */
     @Transactional(rollbackFor = Exception.class)
-    public AttemptResponse submitAttempt(Long userId, Long quizId, AttemptRequest request) {
+    public AttemptResponse startAttempt(Long userId, Long quizId) {
         Quiz quiz =
                 quizRepository.findByIdForShare(quizId).orElseThrow(() -> new AppException(ErrorCode.QUIZ_NOT_FOUND));
-        quizAccessService.checkOwner(quiz, userId);
-        if (quiz.getStatus() != QuizStatus.READY) {
-            throw new AppException(ErrorCode.QUIZ_NOT_READY);
+        quizAccessService.checkViewable(quiz, userId);
+        ensureReady(quiz);
+        long questionCount = questionRepository.countByQuizId(quizId);
+        if (questionCount == 0) {
+            throw new AppException(ErrorCode.QUIZ_HAS_NO_QUESTIONS);
         }
+
+        // Đã có lượt đang làm (chưa nộp) thì trả lại lượt đó, không tạo lượt mới
+        Optional<QuizAttempt> inProgress =
+                quizAttemptRepository.findFirstByQuizIdAndUserIdAndSubmittedAtIsNullOrderByIdDesc(quizId, userId);
+        if (inProgress.isPresent()) {
+            return AttemptMapper.toAttemptResponse(inProgress.get());
+        }
+
+        QuizAttempt attempt = QuizAttempt.builder()
+                .quiz(quiz)
+                .user(userRepository.getReferenceById(userId))
+                .totalQuestions((int) questionCount)
+                .build();
+        try {
+            quizAttemptRepository.saveAndFlush(attempt);
+        } catch (DataIntegrityViolationException e) {
+            // 2 request bắt đầu cùng lúc: uq_attempts_in_progress chặn lượt thứ 2 ở DB.
+            // Postgres huỷ transaction khi lỗi unique nên không đọc lại được; client gọi lại sẽ nhận lượt kia.
+            throw new AppException(ErrorCode.ATTEMPT_IN_PROGRESS);
+        }
+        return AttemptMapper.toAttemptResponse(attempt);
+    }
+
+    /** Nộp bài cho lượt đã bắt đầu: chấm điểm, lưu câu trả lời, submitted_at = giờ server lúc nộp. */
+    @Transactional(rollbackFor = Exception.class)
+    public AttemptResponse submitAttempt(Long userId, Long attemptId, AttemptRequest request) {
+        // Lượt của người khác trả 404 như không tồn tại
+        Long quizId = quizAttemptRepository
+                .findQuizIdByIdAndUserId(attemptId, userId)
+                .orElseThrow(() -> new AppException(ErrorCode.ATTEMPT_NOT_FOUND));
+        // Khoá quiz (FOR SHARE) trước rồi mới khoá lượt làm (FOR UPDATE), cùng thứ tự với luồng xoá quiz
+        Quiz quiz = quizRepository
+                .findByIdForShare(quizId)
+                .orElseThrow(() -> new AppException(ErrorCode.ATTEMPT_NOT_FOUND));
+        QuizAttempt attempt = quizAttemptRepository
+                .findByIdForUpdate(attemptId)
+                .orElseThrow(() -> new AppException(ErrorCode.ATTEMPT_NOT_FOUND));
+        if (attempt.getSubmittedAt() != null) {
+            throw new AppException(ErrorCode.ATTEMPT_ALREADY_SUBMITTED);
+        }
+        quizAccessService.checkViewable(quiz, userId);
+        ensureReady(quiz);
 
         List<Question> questions = questionRepository.findDetailsByQuizId(quizId);
         if (questions.isEmpty()) {
@@ -108,12 +166,11 @@ public class QuizAttemptService {
             questionById.put(question.getId(), question);
         }
 
-        QuizAttempt attempt = QuizAttempt.builder()
-                .quiz(quiz)
-                .user(userRepository.getReferenceById(userId))
-                .totalQuestions(questions.size())
-                .attemptAnswers(new ArrayList<>())
-                .build();
+        // Số câu có thể đổi giữa lúc bắt đầu và lúc nộp: lấy theo đề hiện tại
+        attempt.setTotalQuestions(questions.size());
+        if (attempt.getAttemptAnswers() == null) {
+            attempt.setAttemptAnswers(new ArrayList<>());
+        }
 
         Set<Long> answeredIds = new HashSet<>();
         int correctCount = 0;
@@ -132,21 +189,27 @@ public class QuizAttemptService {
             attempt.getAttemptAnswers().add(answer);
         }
         attempt.setCorrectCount(correctCount);
-
-        quizAttemptRepository.save(attempt);
-        attempt.setSubmittedAt(attempt.getStartedAt());
+        // Postgres lưu tới micro giây: cắt trước để response khớp với giá trị trong DB
+        attempt.setSubmittedAt(Instant.now().truncatedTo(ChronoUnit.MICROS));
         quizAttemptRepository.flush();
 
         // Cập nhật lịch ôn FSRS của cặp (skill, topic) của quiz cho user nộp bài (chỉ lưu, không trả về)
         topicProgressService.recordAttempt(
                 userId, quiz, correctCount, attempt.getTotalQuestions(), attempt.getSubmittedAt());
 
-        List<QuestionResponse> questionResponses =
-                questions.stream().map(QuestionMapper::toQuestionResponse).toList();
+        List<QuestionResponse> questionResponses = questions.stream()
+                .map(question -> QuestionMapper.toQuestionResponse(question, true))
+                .toList();
         return AttemptMapper.toAttemptHistoryResponse(attempt, questionResponses, attempt.getAttemptAnswers());
     }
 
     // ===== Helpers =====
+
+    private static void ensureReady(Quiz quiz) {
+        if (quiz.getStatus() != QuizStatus.READY) {
+            throw new AppException(ErrorCode.QUIZ_NOT_READY);
+        }
+    }
 
     /**
      * SINGLE_CHOICE: đúng khi option được chọn có is_correct. FILL_BLANK: so với correct_text, không phân biệt hoa

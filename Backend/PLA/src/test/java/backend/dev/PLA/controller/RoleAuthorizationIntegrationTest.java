@@ -10,8 +10,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import backend.dev.PLA.exceptions.ErrorCode;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nimbusds.jwt.SignedJWT;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -28,6 +26,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Phân quyền theo users.role (V6) qua đường JWT thật: đăng nhập lấy token rồi gọi API, không dùng
@@ -54,7 +54,7 @@ class RoleAuthorizationIntegrationTest {
     @Autowired
     PasswordEncoder passwordEncoder;
 
-    final ObjectMapper objectMapper = new ObjectMapper();
+    final JsonMapper objectMapper = new JsonMapper();
 
     @BeforeEach
     void resetData() {
@@ -258,7 +258,7 @@ class RoleAuthorizationIntegrationTest {
                 .getResponse()
                 .getContentAsString();
         JsonNode node = objectMapper.readTree(body);
-        return node.get("data").asText();
+        return node.get("data").asString();
     }
 
     private static String bearer(String token) {

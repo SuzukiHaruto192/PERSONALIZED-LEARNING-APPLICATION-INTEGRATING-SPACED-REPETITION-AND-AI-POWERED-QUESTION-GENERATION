@@ -14,7 +14,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import backend.dev.PLA.entities.user.User;
 import backend.dev.PLA.exceptions.ErrorCode;
 import backend.dev.PLA.security.CustomUserDetail;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -29,6 +28,7 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
+import tools.jackson.databind.json.JsonMapper;
 
 /** Integration test cho 5 endpoint passage trên Postgres thật (schema do Flyway tạo). */
 @SpringBootTest
@@ -46,7 +46,7 @@ class PassageControllerIntegrationTest {
     @Autowired
     JdbcTemplate jdbc;
 
-    final ObjectMapper objectMapper = new ObjectMapper();
+    final JsonMapper objectMapper = new JsonMapper();
 
     long userA;
     long userB;
@@ -82,13 +82,13 @@ class PassageControllerIntegrationTest {
         }
 
         @Test
-        void otherUsersQuiz_returns403() throws Exception {
+        void otherUsersQuiz_returns404() throws Exception {
             long quizId = insertQuiz(userA, "READY");
             insertPassage(quizId, 1);
 
             mockMvc.perform(get("/api/v1/quizzes/{quizId}/passages", quizId).with(as(userB)))
-                    .andExpect(status().isForbidden())
-                    .andExpect(jsonPath("$.code").value(ErrorCode.ACCESS_DENIED.getCode()));
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value(ErrorCode.QUIZ_NOT_FOUND.getCode()));
         }
 
         @Test
@@ -118,12 +118,12 @@ class PassageControllerIntegrationTest {
         }
 
         @Test
-        void passageOfAnotherUsersQuiz_returns403() throws Exception {
+        void passageOfAnotherUsersQuiz_returns404() throws Exception {
             long passageId = insertPassage(insertQuiz(userA, "READY"), 1);
 
             mockMvc.perform(get("/api/v1/passages/{id}", passageId).with(as(userB)))
-                    .andExpect(status().isForbidden())
-                    .andExpect(jsonPath("$.code").value(ErrorCode.ACCESS_DENIED.getCode()));
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value(ErrorCode.QUIZ_NOT_FOUND.getCode()));
         }
 
         @Test
@@ -199,11 +199,11 @@ class PassageControllerIntegrationTest {
         }
 
         @Test
-        void otherUser_returns403() throws Exception {
+        void otherUser_returns404() throws Exception {
             long passageId = insertPassage(insertQuiz(userA, "READY"), 1);
 
             mockMvc.perform(delete("/api/v1/passages/{id}", passageId).with(as(userB)))
-                    .andExpect(status().isForbidden());
+                    .andExpect(status().isNotFound());
             assertEquals(1, count("passages"));
         }
 
@@ -321,7 +321,7 @@ class PassageControllerIntegrationTest {
     }
 
     void insertAttempt(long quizId) {
-        jdbc.update("INSERT INTO quiz_attempts (quiz_id, user_id) VALUES (?, ?)", quizId, userB);
+        jdbc.update("INSERT INTO quiz_attempts (quiz_id, user_id, submitted_at) VALUES (?, ?, now())", quizId, userB);
     }
 
     long count(String table) {

@@ -36,11 +36,13 @@ public interface UserTopicProgressRepository extends JpaRepository<UserTopicProg
      * Cặp (skill, topic) đến hạn ôn (next_review <= today), quá hạn lâu nhất trước, cùng ngày thì mastery thấp trước.
      * Dùng index idx_progress_due. Không JOIN FETCH nên câu đếm cho Page do Spring tự sinh, không cần countQuery.
      * skill / topic là LAZY: được nạp khi mapper truy cập (trong transaction của service).
+     * Topic đã tắt (is_active = false) bị ẩn như ở các API topic của user; tiến độ vẫn giữ, bật lại là hiện lại.
      */
     @Query("""
             SELECT p FROM UserTopicProgress p
             WHERE p.id.userId = :userId
               AND p.nextReviewDate <= :today
+              AND p.topic.isActive = true
             ORDER BY p.nextReviewDate ASC, p.mastery ASC, p.id.skillId ASC, p.id.topicId ASC
             """)
     Page<UserTopicProgress> findDue(@Param("userId") Long userId, @Param("today") LocalDate today, Pageable pageable);

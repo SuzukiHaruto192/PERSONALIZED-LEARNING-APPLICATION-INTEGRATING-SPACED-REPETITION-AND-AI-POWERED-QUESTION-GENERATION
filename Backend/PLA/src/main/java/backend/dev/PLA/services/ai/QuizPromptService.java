@@ -12,6 +12,7 @@ import backend.dev.PLA.entities.quiz.UserTopicProgress;
 import backend.dev.PLA.entities.user.User;
 import backend.dev.PLA.enums.FsrsState;
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -31,6 +32,8 @@ import org.springframework.stereotype.Service;
 public class QuizPromptService {
     // Bean trong AiConfig, dùng chung với QuizOutputValidator để schema trong prompt và lúc parse là một
     BeanOutputConverter<GeneratedQuiz> outputConverter;
+    // Ngày "hôm nay" theo múi giờ nghiệp vụ, dùng cho days_since_last_review và trạng thái đến hạn
+    Clock clock;
 
     // ===================== Dữ liệu đầu vào =====================
 
@@ -202,7 +205,7 @@ public class QuizPromptService {
             appendTag(sb, "fsrs_difficulty", in.getFsrsDifficulty() + " (1 dễ - 10 khó)");
         }
         appendTag(sb, "lapses", in.getLapses());
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(clock);
         if (in.getLastReviewDate() != null) {
             appendTag(sb, "last_review", in.getLastReviewDate());
             appendTag(sb, "days_since_last_review", ChronoUnit.DAYS.between(in.getLastReviewDate(), today));
@@ -256,7 +259,13 @@ public class QuizPromptService {
         appendTag(
                 sb,
                 "rule",
-                "FILL_BLANK: correctText bắt buộc (tối đa " + CORRECT_TEXT_MAX_LENGTH + " ký tự), options=[].");
+                "FILL_BLANK: content phải chứa " + BLANK_MARKER + " đánh dấu chỗ trống, correctText bắt buộc (tối đa "
+                        + CORRECT_TEXT_MAX_LENGTH + " ký tự), options=[].");
+        appendTag(
+                sb,
+                "rule",
+                "Không có 2 câu hỏi trùng nội dung trong cả quiz (kể cả khác passage); mỗi câu kiểm tra một ý khác"
+                        + " nhau.");
         appendTag(sb, "rule", "Chỉ trả về JSON, không markdown, không lời dẫn.");
         return wrapTag("output_rules", sb);
     }

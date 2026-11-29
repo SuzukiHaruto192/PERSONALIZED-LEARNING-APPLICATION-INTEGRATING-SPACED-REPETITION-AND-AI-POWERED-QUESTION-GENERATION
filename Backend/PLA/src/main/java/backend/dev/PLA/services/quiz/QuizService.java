@@ -66,8 +66,19 @@ public class QuizService {
 
     @Transactional(readOnly = true)
     public PageResponse<QuizResponse> getMyQuizzes(Long userId, QuizSearchRequest filter) {
+        return searchQuizzes((root, query, cb) -> cb.equal(root.get("createdBy").get("id"), userId), filter);
+    }
+
+    /** Quiz hệ thống (created_by = null): quiz dùng chung, user nào cũng xem và làm bài được. */
+    @Transactional(readOnly = true)
+    public PageResponse<QuizResponse> getSystemQuizzes(QuizSearchRequest filter) {
+        return searchQuizzes((root, query, cb) -> cb.isNull(root.get("createdBy")), filter);
+    }
+
+    // Phân trang + lọc theo filter trên tập quiz do ownerSpec chọn (của tôi / hệ thống), kèm số câu hỏi mỗi quiz
+    private PageResponse<QuizResponse> searchQuizzes(Specification<Quiz> ownerSpec, QuizSearchRequest filter) {
         PageRequest pageable = PageRequest.of(filter.getPage(), filter.getSize(), parseSort(filter.getSort()));
-        Page<Quiz> quizzes = quizRepository.findAll(buildSpecification(userId, filter), pageable);
+        Page<Quiz> quizzes = quizRepository.findAll(buildSpecification(ownerSpec, filter), pageable);
 
         Map<Long, Long> questionCounts = new HashMap<>();
         if (quizzes.hasContent()) {
@@ -80,21 +91,26 @@ public class QuizService {
                 quizzes, quiz -> QuizMapper.toQuizResponse(quiz, questionCounts.getOrDefault(quiz.getId(), 0L)));
     }
 
+    /** Chi tiết quiz cho controller: kiểm tra quyền (404 / 403), luôn ẩn đáp án. */
     @Transactional(readOnly = true)
     public QuizResponse getQuiz(Long userId, Long quizId) {
-        Quiz quiz =
-                quizRepository.findWithRefsById(quizId).orElseThrow(() -> new AppException(ErrorCode.QUIZ_NOT_FOUND));
-        quizAccessService.checkOwner(quiz, userId);
-        QuizResponse response = QuizMapper.toQuizResponse(quiz, questionRepository.countByQuizId(quizId));
-        response.setPassages(passageService.getPassageResponses(quizId));
-        response.setQuestions(questionService.getQuestionResponses(quizId));
-        return response;
+        Quiz quiz = findQuizWithRefs(quizId);
+        quizAccessService.checkViewable(quiz, userId);
+        return toDetailResponse(quiz, false);
+    }
+
+    /**
+     * Chi tiết quiz kèm đáp án, dùng nội bộ (lịch sử lượt làm). KHÔNG kiểm tra quyền: caller phải kiểm tra trước.
+     */
+    @Transactional(readOnly = true)
+    public QuizResponse getQuizDetail(Long quizId) {
+        return toDetailResponse(findQuizWithRefs(quizId), true);
     }
 
     @Transactional(rollbackFor = Exception.class)
     public void deleteQuiz(Long userId, Long quizId) {
         quizAccessService.findWritableQuiz(userId, quizId);
-        if (quizAttemptRepository.existsByQuizId(quizId)) {
+        if (quizAttemptRepository.existsByQuizIdAndSubmittedAtIsNotNull(quizId)) {
             throw new AppException(ErrorCode.QUIZ_HAS_ATTEMPTS);
         }
         // Thứ tự theo khoá ngoại: options -> questions -> passages (bỏ liên kết flashcard) -> quiz
@@ -130,9 +146,8 @@ public class QuizService {
         QuizMapper.fillQuiz(quiz, request, skill, topic, format, difficulty);
     }
 
-    private Specification<Quiz> buildSpecification(Long userId, QuizSearchRequest filter) {
-        Specification<Quiz> spec =
-                (root, query, cb) -> cb.equal(root.get("createdBy").get("id"), userId);
+    private Specification<Quiz> buildSpecification(Specification<Quiz> ownerSpec, QuizSearchRequest filter) {
+        Specification<Quiz> spec = ownerSpec;
         if (filter.getSkillId() != null) {
             spec = spec.and((root, query, cb) -> cb.equal(root.get("skill").get("id"), filter.getSkillId()));
         }
@@ -172,5 +187,17 @@ public class QuizService {
 
     private String escapeLike(String value) {
         return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+    }
+
+    private Quiz findQuizWithRefs(Long quizId) {
+        return quizRepository.findWithRefsById(quizId).orElseThrow(() -> new AppException(ErrorCode.QUIZ_NOT_FOUND));
+    }
+
+    private QuizResponse toDetailResponse(Quiz quiz, boolean includeAnswers) {
+        Long quizId = quiz.getId();
+        QuizResponse response = QuizMapper.toQuizResponse(quiz, questionRepository.countByQuizId(quizId));
+        response.setPassages(passageService.getPassageResponses(quizId));
+        response.setQuestions(questionService.getQuestionResponses(quizId, includeAnswers));
+        return response;
     }
 }

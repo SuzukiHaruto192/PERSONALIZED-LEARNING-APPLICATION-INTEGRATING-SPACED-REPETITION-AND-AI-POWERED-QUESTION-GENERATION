@@ -77,7 +77,7 @@ public class PassageService {
     public PassageResponse getPassage(Long userId, Long passageId) {
         Passage passage =
                 passageRepository.findById(passageId).orElseThrow(() -> new AppException(ErrorCode.PASSAGE_NOT_FOUND));
-        quizAccessService.checkOwner(passage.getQuiz(), userId);
+        quizAccessService.checkViewable(passage.getQuiz(), userId);
         return PassageMapper.toPassageResponse(passage, questionRepository.countByPassageId(passageId));
     }
 
@@ -102,7 +102,8 @@ public class PassageService {
     @Transactional(rollbackFor = Exception.class)
     public void deletePassage(Long userId, Long passageId) {
         Passage passage = findWritablePassage(userId, passageId);
-        if (quizAttemptRepository.existsByQuizId(passage.getQuiz().getId())) {
+        if (quizAttemptRepository.existsByQuizIdAndSubmittedAtIsNotNull(
+                passage.getQuiz().getId())) {
             throw new AppException(ErrorCode.QUIZ_HAS_ATTEMPTS);
         }
         if (questionRepository.existsByPassageId(passageId)) {

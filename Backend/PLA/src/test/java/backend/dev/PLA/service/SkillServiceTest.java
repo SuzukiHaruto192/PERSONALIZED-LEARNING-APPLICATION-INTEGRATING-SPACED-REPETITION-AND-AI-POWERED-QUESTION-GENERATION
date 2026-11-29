@@ -127,7 +127,7 @@ public class SkillServiceTest {
 
         when(skillRepository.findById((short) 1)).thenReturn(Optional.of(grammar));
         // repository đã sắp xếp theo group.sortOrder, group.id, topic.sortOrder
-        when(topicRepository.findBySkillIdWithGroup((short) 1)).thenReturn(List.of(airport, hotel, simple));
+        when(topicRepository.findActiveBySkillIdWithGroup((short) 1)).thenReturn(List.of(airport, hotel, simple));
 
         SkillResponse response = skillService.getSkillById((short) 1);
 
@@ -157,7 +157,7 @@ public class SkillServiceTest {
     @Test
     void getSkillById_withoutTopics_returnsEmptyGroups() {
         when(skillRepository.findById((short) 1)).thenReturn(Optional.of(grammar));
-        when(topicRepository.findBySkillIdWithGroup((short) 1)).thenReturn(List.of());
+        when(topicRepository.findActiveBySkillIdWithGroup((short) 1)).thenReturn(List.of());
 
         SkillResponse response = skillService.getSkillById((short) 1);
 
@@ -172,7 +172,7 @@ public class SkillServiceTest {
         AppException ex = assertThrows(AppException.class, () -> skillService.getSkillById((short) 99));
 
         assertEquals(ErrorCode.SKILL_NOT_FOUND, ex.getErrorCode());
-        verify(topicRepository, never()).findBySkillIdWithGroup(anyShort());
+        verify(topicRepository, never()).findActiveBySkillIdWithGroup(anyShort());
     }
 
     // ===== saveSkill =====

@@ -5,6 +5,7 @@ import backend.dev.PLA.dto.request.Quiz.UpdateTopicGroupRequest;
 import backend.dev.PLA.dto.response.ApiResponse;
 import backend.dev.PLA.dto.response.quiz.TopicGroupResponse;
 import backend.dev.PLA.dto.response.quiz.TopicResponse;
+import backend.dev.PLA.security.CustomUserDetail;
 import backend.dev.PLA.services.quiz.TopicGroupService;
 import backend.dev.PLA.services.quiz.TopicService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -13,8 +14,10 @@ import java.util.List;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
@@ -40,24 +43,27 @@ public class TopicGroupController {
     @GetMapping("/{id}/topics")
     @Operation(
             summary = "Lấy danh sách topic theo topic group",
-            description =
-                    "Lấy các topic thuộc topic group theo id, sắp xếp theo sortOrder. Trả 404 nếu group không tồn tại")
-    public ResponseEntity<ApiResponse<List<TopicResponse>>> getTopicsByGroup(@PathVariable Long id) {
+            description = "Lấy các topic thuộc topic group theo id, sắp xếp theo sortOrder. User thường chỉ thấy topic "
+                    + "đang bật, ADMIN thấy cả topic đã tắt. Trả 404 nếu group không tồn tại")
+    public ResponseEntity<ApiResponse<List<TopicResponse>>> getTopicsByGroup(
+            @AuthenticationPrincipal CustomUserDetail userDetail, @PathVariable Long id) {
         return ResponseEntity.ok(ApiResponse.<List<TopicResponse>>builder()
-                .data(topicService.getTopicsByGroup(id))
+                .data(topicService.getTopicsByGroup(id, TopicController.isAdmin(userDetail)))
                 .build());
     }
 
     @PreAuthorize("hasRole('ADMIN')")
     @PostMapping
     @Operation(
-            summary = "tạo danh sách topic group",
-            description = "Tạo danh sách topic group . ví dụ : thì hiện tại , du lịch ,... ")
-    public ResponseEntity<ApiResponse<TopicGroupResponse>> getTopicGroup(
+            summary = "Tạo topic group",
+            description = "Tạo một topic group mới (vd: Thì hiện tại, Du lịch...). Chỉ ADMIN. "
+                    + "Trả 201 kèm group vừa tạo; 400 TOPIC_GROUP_EXISTED nếu trùng name + type")
+    public ResponseEntity<ApiResponse<TopicGroupResponse>> createTopicGroup(
             @Validated @RequestBody TopicGroupRequest topicGroupRequest) {
-        return ResponseEntity.ok(ApiResponse.<TopicGroupResponse>builder()
-                .data(topicGroupService.createTopicGroup(topicGroupRequest))
-                .build());
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.<TopicGroupResponse>builder()
+                        .data(topicGroupService.createTopicGroup(topicGroupRequest))
+                        .build());
     }
 
     @PreAuthorize("hasRole('ADMIN')")

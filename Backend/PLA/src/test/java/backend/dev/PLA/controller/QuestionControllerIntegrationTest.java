@@ -13,7 +13,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import backend.dev.PLA.entities.user.User;
 import backend.dev.PLA.exceptions.ErrorCode;
 import backend.dev.PLA.security.CustomUserDetail;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -27,6 +26,7 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
+import tools.jackson.databind.json.JsonMapper;
 
 /** Integration test cho 5 endpoint question trên Postgres thật (schema do Flyway tạo). */
 @SpringBootTest
@@ -44,7 +44,7 @@ class QuestionControllerIntegrationTest {
     @Autowired
     JdbcTemplate jdbc;
 
-    final ObjectMapper objectMapper = new ObjectMapper();
+    final JsonMapper objectMapper = new JsonMapper();
 
     long userA;
     long userB;
@@ -76,10 +76,14 @@ class QuestionControllerIntegrationTest {
                     .andExpect(jsonPath("$.data", hasSize(2)))
                     .andExpect(jsonPath("$.data[*].id", contains((int) first, (int) second)))
                     .andExpect(jsonPath("$.data[0].options[*].content", contains("A", "B")))
-                    .andExpect(jsonPath("$.data[0].options[0].isCorrect").value(true))
                     .andExpect(jsonPath("$.data[0].options[0].questionId").value(first))
-                    .andExpect(jsonPath("$.data[0].isComplete").value(true))
-                    .andExpect(jsonPath("$.data[1].options", hasSize(0)));
+                    .andExpect(jsonPath("$.data[1].options", hasSize(0)))
+                    // Lấy đề luôn ẩn đáp án: các field không có trong JSON (không phải null)
+                    .andExpect(jsonPath("$.data[0].options[0].isCorrect").doesNotExist())
+                    .andExpect(jsonPath("$.data[0].correctText").doesNotExist())
+                    .andExpect(jsonPath("$.data[0].explanation").doesNotExist())
+                    .andExpect(jsonPath("$.data[0].grammarTopic").doesNotExist())
+                    .andExpect(jsonPath("$.data[0].isComplete").doesNotExist());
         }
 
         @Test
@@ -95,12 +99,12 @@ class QuestionControllerIntegrationTest {
         }
 
         @Test
-        void otherUsersQuiz_returns403() throws Exception {
+        void otherUsersQuiz_returns404() throws Exception {
             long quizId = insertQuiz(userA, "READY");
 
             mockMvc.perform(get("/api/v1/quizzes/{quizId}/questions", quizId).with(as(userB)))
-                    .andExpect(status().isForbidden())
-                    .andExpect(jsonPath("$.code").value(ErrorCode.ACCESS_DENIED.getCode()));
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value(ErrorCode.QUIZ_NOT_FOUND.getCode()));
         }
 
         @Test
@@ -128,16 +132,20 @@ class QuestionControllerIntegrationTest {
                     .andExpect(jsonPath("$.data.quizId").value(quizId))
                     .andExpect(jsonPath("$.data.passageId").value(passageId))
                     .andExpect(jsonPath("$.data.options", hasSize(1)))
-                    .andExpect(jsonPath("$.data.isComplete").value(false));
+                    .andExpect(jsonPath("$.data.options[0].isCorrect").doesNotExist())
+                    .andExpect(jsonPath("$.data.correctText").doesNotExist())
+                    .andExpect(jsonPath("$.data.explanation").doesNotExist())
+                    .andExpect(jsonPath("$.data.grammarTopic").doesNotExist())
+                    .andExpect(jsonPath("$.data.isComplete").doesNotExist());
         }
 
         @Test
-        void questionOfAnotherUsersQuiz_returns403() throws Exception {
+        void questionOfAnotherUsersQuiz_returns404() throws Exception {
             long questionId = insertQuestion(insertQuiz(userA, "READY"), 1, null);
 
             mockMvc.perform(get("/api/v1/questions/{id}", questionId).with(as(userB)))
-                    .andExpect(status().isForbidden())
-                    .andExpect(jsonPath("$.code").value(ErrorCode.ACCESS_DENIED.getCode()));
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value(ErrorCode.QUIZ_NOT_FOUND.getCode()));
         }
 
         @Test
@@ -184,11 +192,11 @@ class QuestionControllerIntegrationTest {
         }
 
         @Test
-        void otherUser_returns403() throws Exception {
+        void otherUser_returns404() throws Exception {
             long questionId = insertQuestion(insertQuiz(userA, "READY"), 1, null);
 
             mockMvc.perform(delete("/api/v1/questions/{id}", questionId).with(as(userB)))
-                    .andExpect(status().isForbidden());
+                    .andExpect(status().isNotFound());
             assertEquals(1, count("questions"));
         }
 
@@ -216,7 +224,9 @@ class QuestionControllerIntegrationTest {
                 .andExpect(jsonPath("$.data.questions", hasSize(2)))
                 .andExpect(jsonPath("$.data.questions[*].id", contains((int) first, (int) second)))
                 .andExpect(jsonPath("$.data.questions[0].options[*].content", contains("A", "B")))
-                .andExpect(jsonPath("$.data.questions[0].isComplete").value(true));
+                .andExpect(jsonPath("$.data.questions[0].options[*].isCorrect").isEmpty())
+                .andExpect(jsonPath("$.data.questions[0].correctText").doesNotExist())
+                .andExpect(jsonPath("$.data.questions[0].isComplete").doesNotExist());
     }
 
     @Test
@@ -320,7 +330,7 @@ class QuestionControllerIntegrationTest {
     }
 
     void insertAttempt(long quizId) {
-        jdbc.update("INSERT INTO quiz_attempts (quiz_id, user_id) VALUES (?, ?)", quizId, userB);
+        jdbc.update("INSERT INTO quiz_attempts (quiz_id, user_id, submitted_at) VALUES (?, ?, now())", quizId, userB);
     }
 
     long count(String table) {

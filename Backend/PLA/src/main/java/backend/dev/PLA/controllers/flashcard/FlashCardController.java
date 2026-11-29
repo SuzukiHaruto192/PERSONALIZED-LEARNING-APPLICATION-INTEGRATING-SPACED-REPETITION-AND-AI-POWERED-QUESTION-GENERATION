@@ -2,6 +2,7 @@ package backend.dev.PLA.controllers.flashcard;
 
 import backend.dev.PLA.dto.request.flashcard.DueFlashCardSearchRequest;
 import backend.dev.PLA.dto.request.flashcard.FlashCardRequest;
+import backend.dev.PLA.dto.request.flashcard.FlashCardSearchRequest;
 import backend.dev.PLA.dto.request.flashcard.NewFlashCardRequest;
 import backend.dev.PLA.dto.request.flashcard.UpdateFlashCardRequest;
 import backend.dev.PLA.dto.response.ApiResponse;
@@ -13,7 +14,6 @@ import backend.dev.PLA.services.flashcard.FlashCardService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import java.util.List;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -35,12 +35,13 @@ public class FlashCardController {
     @GetMapping("/flashcards")
     @Operation(
             summary = "Tất cả thẻ của tôi",
-            description = "Mọi thẻ nằm trong các deck của tôi (thẻ nằm ở nhiều deck chỉ trả 1 lần).")
-    public ResponseEntity<ApiResponse<List<FlashCardResponse>>> getMyFlashCard(
-            @AuthenticationPrincipal CustomUserDetail userDetail) {
-        return ResponseEntity.ok(ApiResponse.<List<FlashCardResponse>>builder()
-                .data(flashCardService.getMyFlashCard(userDetail))
-                .build());
+            description = "Mọi thẻ nằm trong các deck của tôi (thẻ nằm ở nhiều deck chỉ trả 1 lần), có phân trang, "
+                    + "thẻ tạo sau đứng trước. Lỗi: 1006 với errors.page = PAGE_INVALID / "
+                    + "errors.size = PAGE_SIZE_INVALID.")
+    public ResponseEntity<ApiResponse<PageResponse<FlashCardResponse>>> getMyFlashCard(
+            @AuthenticationPrincipal CustomUserDetail userDetail,
+            @ParameterObject @Validated @ModelAttribute FlashCardSearchRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(flashCardService.getMyFlashCard(userDetail, request)));
     }
 
     @PostMapping("/flashcards")
@@ -112,7 +113,7 @@ public class FlashCardController {
     @Operation(
             summary = "Tạo thẻ từ passage đang đọc",
             description = "Dùng khi bôi đen từ lạ trong bài đọc. Thẻ lưu source_passage_id. Lỗi: PASSAGE_NOT_FOUND "
-                    + "(1079), passage thuộc quiz của người khác → ACCESS_DENIED (1002), DECK_NOT_FOUND (1046), "
+                    + "(1079), passage thuộc quiz của người khác → QUIZ_NOT_FOUND (1067), DECK_NOT_FOUND (1046), "
                     + "FLASHCARD_DETAIL_EXISTED (1028).")
     public ResponseEntity<ApiResponse<DeckFlashCardResponse>> createFlashCardFromPassage(
             @AuthenticationPrincipal CustomUserDetail userDetail,

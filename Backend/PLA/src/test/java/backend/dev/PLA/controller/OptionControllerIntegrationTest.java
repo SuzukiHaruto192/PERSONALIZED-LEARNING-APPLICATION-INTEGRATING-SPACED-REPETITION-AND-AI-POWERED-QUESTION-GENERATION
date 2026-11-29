@@ -13,7 +13,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import backend.dev.PLA.entities.user.User;
 import backend.dev.PLA.exceptions.ErrorCode;
 import backend.dev.PLA.security.CustomUserDetail;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -28,6 +27,7 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
+import tools.jackson.databind.json.JsonMapper;
 
 /** Integration test cho 5 endpoint option trên Postgres thật (schema do Flyway tạo). */
 @SpringBootTest
@@ -45,7 +45,7 @@ class OptionControllerIntegrationTest {
     @Autowired
     JdbcTemplate jdbc;
 
-    final ObjectMapper objectMapper = new ObjectMapper();
+    final JsonMapper objectMapper = new JsonMapper();
 
     long userA;
     long userB;
@@ -60,21 +60,7 @@ class OptionControllerIntegrationTest {
         readingId = jdbc.queryForObject("SELECT id FROM skills WHERE code = 'READING'", Long.class);
     }
 
-    // ===================== isComplete =====================
-
-    @Test
-    void isComplete_followsOptionCountAndCorrectAnswer() throws Exception {
-        long questionId = insertQuestion(insertQuiz(userA, "READY"), 1, "SINGLE_CHOICE");
-
-        long correct = insertOption(questionId, 1, "goes", true);
-        expectComplete(questionId, false);
-
-        insertOption(questionId, 2, "go", false);
-        expectComplete(questionId, true);
-
-        mockMvc.perform(delete("/api/v1/options/{id}", correct).with(as(userA))).andExpect(status().isNoContent());
-        expectComplete(questionId, false);
-    }
+    // isComplete bị ẩn khỏi API lấy đề: logic tính được test ở QuestionMapperTest
 
     // ===================== GET list / detail =====================
 
@@ -94,12 +80,12 @@ class OptionControllerIntegrationTest {
         }
 
         @Test
-        void list_otherUser_returns403() throws Exception {
+        void list_otherUser_returns404() throws Exception {
             long questionId = insertQuestion(insertQuiz(userA, "READY"), 1, "SINGLE_CHOICE");
 
             mockMvc.perform(get("/api/v1/questions/{questionId}/options", questionId)
                             .with(as(userB)))
-                    .andExpect(status().isForbidden());
+                    .andExpect(status().isNotFound());
         }
 
         @Test
@@ -120,15 +106,16 @@ class OptionControllerIntegrationTest {
                     .andExpect(jsonPath("$.data.id").value(optionId))
                     .andExpect(jsonPath("$.data.questionId").value(questionId))
                     .andExpect(jsonPath("$.data.content").value("A"))
-                    .andExpect(jsonPath("$.data.isCorrect").value(true));
+                    // Lấy đề luôn ẩn đáp án
+                    .andExpect(jsonPath("$.data.isCorrect").doesNotExist());
         }
 
         @Test
-        void detail_otherUser_returns403() throws Exception {
+        void detail_otherUser_returns404() throws Exception {
             long optionId = insertOption(insertQuestion(insertQuiz(userA, "READY"), 1, "SINGLE_CHOICE"), 1, "A", true);
 
             mockMvc.perform(get("/api/v1/options/{id}", optionId).with(as(userB)))
-                    .andExpect(status().isForbidden());
+                    .andExpect(status().isNotFound());
         }
 
         @Test
@@ -173,11 +160,11 @@ class OptionControllerIntegrationTest {
         }
 
         @Test
-        void otherUser_returns403() throws Exception {
+        void otherUser_returns404() throws Exception {
             long optionId = insertOption(insertQuestion(insertQuiz(userA, "READY"), 1, "SINGLE_CHOICE"), 1, "A", false);
 
             mockMvc.perform(delete("/api/v1/options/{id}", optionId).with(as(userB)))
-                    .andExpect(status().isForbidden());
+                    .andExpect(status().isNotFound());
             assertEquals(1, count("options"));
         }
 
@@ -206,12 +193,6 @@ class OptionControllerIntegrationTest {
     }
 
     // ===================== Helpers =====================
-
-    void expectComplete(long questionId, boolean complete) throws Exception {
-        mockMvc.perform(get("/api/v1/questions/{id}", questionId).with(as(userA)))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.isComplete").value(complete));
-    }
 
     List<Long> correctOptionIds(long questionId) {
         return jdbc.queryForList(
@@ -264,7 +245,7 @@ class OptionControllerIntegrationTest {
     }
 
     void insertAttempt(long quizId) {
-        jdbc.update("INSERT INTO quiz_attempts (quiz_id, user_id) VALUES (?, ?)", quizId, userB);
+        jdbc.update("INSERT INTO quiz_attempts (quiz_id, user_id, submitted_at) VALUES (?, ?, now())", quizId, userB);
     }
 
     long count(String table) {

@@ -11,6 +11,7 @@ import backend.dev.PLA.entities.user.User;
 import backend.dev.PLA.exceptions.ErrorCode;
 import backend.dev.PLA.security.CustomUserDetail;
 import java.sql.Date;
+import java.time.Clock;
 import java.time.LocalDate;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -42,7 +43,11 @@ class TopicProgressControllerIntegrationTest {
     @Autowired
     JdbcTemplate jdbc;
 
-    final LocalDate today = LocalDate.now();
+    @Autowired
+    Clock clock;
+
+    // "Hôm nay" theo Clock nghiệp vụ của ứng dụng, không theo múi giờ máy chạy test
+    LocalDate today;
 
     long userA;
     long userB;
@@ -52,6 +57,7 @@ class TopicProgressControllerIntegrationTest {
 
     @BeforeEach
     void resetData() {
+        today = LocalDate.now(clock);
         jdbc.execute("TRUNCATE users, topic_groups, flashcard RESTART IDENTITY CASCADE");
         userA = insertUser("userA");
         userB = insertUser("userB");
@@ -104,6 +110,39 @@ class TopicProgressControllerIntegrationTest {
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.data.content[*].topic.id").value(contains((int) food)))
                     .andExpect(jsonPath("$.data.content[0].overdueDays").value(0));
+        }
+
+        @Test
+        void inactiveTopic_isHidden_andCountedOut() throws Exception {
+            long travel = insertTopic("travel");
+            long hidden = insertTopic("hidden");
+            insertProgress(userA, readingId, travel, today.minusDays(1), today.minusDays(5), "50.00");
+            // quá hạn lâu hơn nhưng topic đã tắt: không được trả
+            insertProgress(userA, readingId, hidden, today.minusDays(9), today.minusDays(20), "10.00");
+            jdbc.update("UPDATE topics SET is_active = false WHERE id = ?", hidden);
+
+            mockMvc.perform(get("/api/v1/progress/due").with(as(userA)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.totalElements").value(1))
+                    .andExpect(jsonPath("$.data.content[*].topic.id").value(contains((int) travel)));
+        }
+
+        @Test
+        void topicReactivated_showsAgainWithProgressKept() throws Exception {
+            long travel = insertTopic("travel");
+            insertProgress(userA, readingId, travel, today.minusDays(3), today.minusDays(8), "50.00");
+            jdbc.update("UPDATE topics SET is_active = false WHERE id = ?", travel);
+
+            mockMvc.perform(get("/api/v1/progress/due").with(as(userA)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.totalElements").value(0));
+
+            jdbc.update("UPDATE topics SET is_active = true WHERE id = ?", travel);
+
+            mockMvc.perform(get("/api/v1/progress/due").with(as(userA)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.content[*].topic.id").value(contains((int) travel)))
+                    .andExpect(jsonPath("$.data.content[0].overdueDays").value(3));
         }
 
         @Test

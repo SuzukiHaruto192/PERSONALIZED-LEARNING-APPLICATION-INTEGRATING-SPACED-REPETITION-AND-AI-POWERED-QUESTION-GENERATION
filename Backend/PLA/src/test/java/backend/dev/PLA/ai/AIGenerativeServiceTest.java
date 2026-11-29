@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyShort;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
@@ -30,6 +31,7 @@ import backend.dev.PLA.services.ai.GeneratedQuizSaveService;
 import backend.dev.PLA.services.ai.QuizOutputValidator;
 import backend.dev.PLA.services.ai.QuizPromptService;
 import backend.dev.PLA.services.quiz.QuizService;
+import backend.dev.PLA.support.TestClocks;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
@@ -80,7 +82,7 @@ class AIGenerativeServiceTest {
         BeanOutputConverter<GeneratedQuiz> converter = new BeanOutputConverter<>(GeneratedQuiz.class);
         service = new AIGenerativeService(
                 chatClient,
-                new QuizPromptService(converter),
+                new QuizPromptService(converter, TestClocks.VN_MORNING),
                 new QuizOutputValidator(converter),
                 saveService,
                 quizService,
@@ -108,14 +110,15 @@ class AIGenerativeServiceTest {
     }
 
     private static String validJson(int count) {
-        String questions =
-                IntStream.range(0, count).mapToObj(i -> i % 2 == 0 ? """
+        String questions = IntStream.range(0, count)
+                .mapToObj(i -> (i % 2 == 0 ? """
                           {"type":"SINGLE_CHOICE","content":"He ___ to school.","correctText":null,
                            "explanation":"Ngôi thứ ba số ít","options":[
                              {"content":"go","isCorrect":false},{"content":"goes","isCorrect":true},
                              {"content":"going","isCorrect":false}]}""" : """
                           {"type":"FILL_BLANK","content":"She ___ (like) tea.","correctText":"likes",
-                           "explanation":"Thêm s","options":[]}""").collect(Collectors.joining(","));
+                           "explanation":"Thêm s","options":[]}""").replaceFirst("___", "___ (" + i + ")"))
+                .collect(Collectors.joining(","));
         // Cấu trúc quiz → passages → questions → options; Grammar dùng passage làm hướng dẫn cho nhóm câu
         return "{\"description\":\"Luyện thì\",\"passages\":[{\"content\":"
                 + "\"Choose the correct form of the verb.\",\"questions\":[" + questions + "]}]}";
@@ -211,6 +214,17 @@ class AIGenerativeServiceTest {
         assertThat(prompt).doesNotContainPattern("(?i)\\bid\\b|_id\\b");
         // Người dùng không thể tự đóng thẻ user_input
         assertThat(prompt.split("</user_input>", -1)).hasSize(2);
+    }
+
+    @Test
+    void inactiveTopic_throwsTopicInactive_withoutCallingLlm() {
+        topic.setActive(false);
+
+        assertThatThrownBy(() -> service.generateQuizByAI(request("t"), USER_ID))
+                .extracting(e -> ((AppException) e).getErrorCode())
+                .isEqualTo(ErrorCode.TOPIC_INACTIVE);
+        verify(chatClient, never()).prompt();
+        verify(saveService, never()).save(any(), any(), anyLong(), anyShort());
     }
 
     @Test

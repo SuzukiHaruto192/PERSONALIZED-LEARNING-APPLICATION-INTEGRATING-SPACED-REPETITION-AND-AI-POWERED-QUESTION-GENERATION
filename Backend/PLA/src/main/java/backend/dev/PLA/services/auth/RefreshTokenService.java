@@ -95,6 +95,10 @@ public class RefreshTokenService {
                 .ifPresent(token -> refreshTokenRepository.revokeFamily(token.getFamilyId(), Instant.now()));
     }
 
+    public void revokeFamilyByUserId(Long  userId) {
+        refreshTokenRepository.revokeFamilyByUserId(userId,Instant.now());
+    }
+
     private void handleRevokedTokenReuse(RefreshToken token, Instant now) {
         // Token đã bị thu hồi do đăng xuất / thu hồi family (không phải do xoay) → chỉ từ chối.
         if (token.getReplacedBy() == null) {

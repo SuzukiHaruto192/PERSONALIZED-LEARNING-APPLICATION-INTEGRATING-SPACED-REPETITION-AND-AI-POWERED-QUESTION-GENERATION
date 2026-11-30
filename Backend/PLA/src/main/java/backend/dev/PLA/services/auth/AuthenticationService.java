@@ -73,9 +73,6 @@ public class AuthenticationService {
     @Transactional
     public void logout(Jwt jwt, String refreshToken) {
         String jti = jwt.getId();
-        if (tokenExpiredRepository.existsById(jti)) {
-            throw new AppException(ErrorCode.UNAUTHENTICATED);
-        }
         tokenExpiredRepository.save(new TokenExpired(jti, jwt.getExpiresAt()));
         if (refreshToken != null && !refreshToken.isBlank()) {
             refreshTokenService.revokeFamilyOf(refreshToken);

@@ -107,6 +107,6 @@ class ErrorResponseTimestampIntegrationTest {
                 .andReturn()
                 .getResponse()
                 .getContentAsString();
-        return JsonPath.read(body, "$.data");
+        return JsonPath.read(body, "$.data.accessToken");
     }
 }

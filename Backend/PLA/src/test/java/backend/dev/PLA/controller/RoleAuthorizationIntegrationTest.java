@@ -258,7 +258,7 @@ class RoleAuthorizationIntegrationTest {
                 .getResponse()
                 .getContentAsString();
         JsonNode node = objectMapper.readTree(body);
-        return node.get("data").asString();
+        return node.get("data").get("accessToken").asString();
     }
 
     private static String bearer(String token) {

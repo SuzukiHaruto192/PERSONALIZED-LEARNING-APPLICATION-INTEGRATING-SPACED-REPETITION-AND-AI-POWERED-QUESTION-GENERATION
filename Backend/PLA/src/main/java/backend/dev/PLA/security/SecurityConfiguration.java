@@ -23,7 +23,11 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
+import org.springframework.security.oauth2.server.resource.web.BearerTokenResolver;
+import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver;
 import org.springframework.security.web.SecurityFilterChain;
+
+import java.util.Set;
 
 @Configuration
 @EnableMethodSecurity
@@ -40,10 +44,19 @@ public class SecurityConfiguration {
         "/api/v1/topic-groups", "/api/v1/topic-groups/**"
     };
 
-    /**
-     * ADMIN kế thừa mọi quyền của USER (làm quiz, flashcard, ...). Bean này được cả {@code
-     * authorizeHttpRequests} lẫn {@code @PreAuthorize} dùng.
-     */
+    private static final Set<String> AUTH_PATHS_WITHOUT_BEARER = Set.of(
+            "/api/v1/auth/login",
+            "/api/v1/auth/refresh");
+
+    @Bean
+    public BearerTokenResolver bearerTokenResolver() {
+        DefaultBearerTokenResolver delegate = new DefaultBearerTokenResolver();
+        // Login / refresh tự xác thực bằng mật khẩu / refresh token; access token cũ (có thể đã hết hạn)
+        // trong header không được làm request bị 401 ở filter. Logout KHÔNG nằm ở đây vì cần access token hợp lệ.
+        return request -> AUTH_PATHS_WITHOUT_BEARER.contains(request.getServletPath())
+                ? null
+                : delegate.resolve(request);
+    }
     @Bean
     public static RoleHierarchy roleHierarchy() {
         return RoleHierarchyImpl.withDefaultRolePrefix()
@@ -62,12 +75,6 @@ public class SecurityConfiguration {
         return new NimbusJwtEncoder(new ImmutableSecret<>(getSecretKey()));
     }
 
-    //    @Bean
-    //    public JwtDecoder jwtDecoder() {
-    //        return NimbusJwtDecoder.withSecretKey(getSecretKey())
-    //                .macAlgorithm(JWT_ALGORITHM)
-    //                .build();
-    //    }
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
@@ -85,6 +92,7 @@ public class SecurityConfiguration {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth.requestMatchers(
                                 "/api/v1/auth/login",
+                                "/api/v1/auth/refresh",
                                 "/api/v1/users",
                                 "/error",
                                 "/v3/api-docs/**",
@@ -108,7 +116,9 @@ public class SecurityConfiguration {
                         .anyRequest()
                         .authenticated())
                 .oauth2ResourceServer(
-                        oauth2 -> oauth2.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter)
+                        oauth2 -> oauth2
+                                        .bearerTokenResolver(bearerTokenResolver())
+                                        .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter)
                                         .decoder(jwtDecoder))
                                 .authenticationEntryPoint(authenticationEntryPoint))
                 .exceptionHandling(exceptions -> exceptions.accessDeniedHandler(accessDeniedHandler));

@@ -190,6 +190,9 @@ public enum ErrorCode {
             1128, "Dịch vụ AI tạm thời không phản hồi, vui lòng thử lại sau", HttpStatus.SERVICE_UNAVAILABLE),
     QUIZ_QUESTION_COUNT_BLANK(1129, "số câu hỏi của quiz không được để trống", HttpStatus.BAD_REQUEST),
     QUIZ_QUESTION_COUNT_OUT_OF_RANGE(1130, "số câu hỏi của quiz phải từ 20 đến 40", HttpStatus.BAD_REQUEST),
+
+    // Refresh token
+    REFRESH_TOKEN_BLANK(1135, "refresh token không được để trống", HttpStatus.BAD_REQUEST),
     ;
 
     private final int code;

@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import backend.dev.PLA.exceptions.ErrorCode;
 import com.nimbusds.jwt.SignedJWT;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -21,6 +22,9 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.access.hierarchicalroles.RoleHierarchy;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.junit.jupiter.Container;
@@ -53,6 +57,9 @@ class RoleAuthorizationIntegrationTest {
 
     @Autowired
     PasswordEncoder passwordEncoder;
+
+    @Autowired
+    RoleHierarchy roleHierarchy;
 
     final JsonMapper objectMapper = new JsonMapper();
 
@@ -178,20 +185,34 @@ class RoleAuthorizationIntegrationTest {
     @Nested
     class Hierarchy {
         @Test
-        void admin_passesHasRoleUser() throws Exception {
-            insertUser("boss");
-            setRole("boss", "ADMIN");
-
-            mockMvc.perform(get("/api/v1/auth/hello").header("Authorization", bearer(login("boss"))))
-                    .andExpect(status().isOk());
+        void roleHierarchy_adminReachesUser_butUserDoesNotReachAdmin() {
+            assertThat(reachableRoles("ROLE_ADMIN")).contains("ROLE_ADMIN", "ROLE_USER");
+            assertThat(reachableRoles("ROLE_USER")).containsExactly("ROLE_USER");
         }
 
         @Test
-        void normalUser_passesHasRoleUser() throws Exception {
+        void admin_canCallUserApi() throws Exception {
+            insertUser("boss");
+            setRole("boss", "ADMIN");
+
+            mockMvc.perform(get("/api/v1/users/me").header("Authorization", bearer(login("boss"))))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.username").value("boss"));
+        }
+
+        @Test
+        void normalUser_canCallUserApi() throws Exception {
             insertUser("normal");
 
-            mockMvc.perform(get("/api/v1/auth/hello").header("Authorization", bearer(login("normal"))))
-                    .andExpect(status().isOk());
+            mockMvc.perform(get("/api/v1/users/me").header("Authorization", bearer(login("normal"))))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.username").value("normal"));
+        }
+
+        private List<String> reachableRoles(String role) {
+            return roleHierarchy.getReachableGrantedAuthorities(List.of(new SimpleGrantedAuthority(role))).stream()
+                    .map(GrantedAuthority::getAuthority)
+                    .toList();
         }
     }
 

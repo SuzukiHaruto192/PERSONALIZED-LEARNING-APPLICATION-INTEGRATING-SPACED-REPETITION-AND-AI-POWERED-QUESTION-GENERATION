@@ -83,7 +83,8 @@ public class AIGenerativeService {
 
         // B5: gọi LLM + lưu nội dung chạy nền trên pool aiExecutor
         try {
-            quizGenerationWorker.generate(pending.getId(), prompt, request.getQuestionCount());
+            quizGenerationWorker.generate(
+                    pending.getId(), prompt, request.getQuestionCount(), AiQuizRules.needsAudio(skill.getCode()));
         } catch (TaskRejectedException e) {
             // Pool và hàng đợi đều đầy: không để lại quiz GENERATING không ai xử lý
             log.warn("Pool sinh quiz đã đầy, từ chối quiz {}", pending.getId());

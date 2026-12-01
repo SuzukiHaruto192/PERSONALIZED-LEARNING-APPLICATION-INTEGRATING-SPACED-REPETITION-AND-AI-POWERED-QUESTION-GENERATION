@@ -86,6 +86,15 @@ public class GeneratedQuizSaveService {
      */
     @Transactional(rollbackFor = Exception.class)
     public boolean fill(Long quizId, GeneratedQuiz generated) {
+        return fill(quizId, generated, List.of());
+    }
+
+    /**
+     * Như {@link #fill(Long, GeneratedQuiz)}, kèm URL audio (quiz Listening) gán cho passage cùng vị trí. List rỗng
+     * hoặc thiếu phần tử thì passage tương ứng không có audio.
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public boolean fill(Long quizId, GeneratedQuiz generated, List<String> audioUrls) {
         Quiz quiz = quizRepository.findByIdForUpdate(quizId).orElse(null);
         if (quiz == null || quiz.getStatus() != QuizStatus.GENERATING) {
             log.warn("Bỏ qua kết quả AI của quiz {}: quiz không còn ở trạng thái GENERATING", quizId);
@@ -102,9 +111,12 @@ public class GeneratedQuizSaveService {
         Long userId = quiz.getCreatedBy().getId();
         try {
             // position để trống: các service tự xếp cuối (max + 1) theo đúng thứ tự AI trả về
-            for (GeneratedPassage gp : nullToEmpty(generated.getPassages())) {
+            List<GeneratedPassage> passages = nullToEmpty(generated.getPassages());
+            for (int i = 0; i < passages.size(); i++) {
+                GeneratedPassage gp = passages.get(i);
+                String audioUrl = i < audioUrls.size() ? audioUrls.get(i) : null;
                 Long passageId = passageService
-                        .createPassage(userId, quizId, toPassageRequest(gp))
+                        .createPassage(userId, quizId, toPassageRequest(gp, audioUrl))
                         .getId();
                 for (GeneratedQuestion gq : nullToEmpty(gp.getQuestions())) {
                     Long questionId = questionService
@@ -163,8 +175,11 @@ public class GeneratedQuizSaveService {
                 .build();
     }
 
-    private PassageRequest toPassageRequest(GeneratedPassage gp) {
-        return PassageRequest.builder().content(gp.getContent()).build();
+    private PassageRequest toPassageRequest(GeneratedPassage gp, String audioUrl) {
+        return PassageRequest.builder()
+                .content(gp.getContent())
+                .audioUrl(audioUrl)
+                .build();
     }
 
     private QuestionRequest toQuestionRequest(GeneratedQuestion gq, Long passageId) {

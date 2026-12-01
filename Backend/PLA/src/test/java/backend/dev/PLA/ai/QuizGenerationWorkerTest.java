@@ -3,6 +3,7 @@ package backend.dev.PLA.ai;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
@@ -16,6 +17,7 @@ import backend.dev.PLA.services.ai.GeneratedQuizSaveService;
 import backend.dev.PLA.services.ai.QuizGenerationWorker;
 import backend.dev.PLA.services.ai.QuizOutputValidator;
 import backend.dev.PLA.services.ai.QuizPromptService;
+import backend.dev.PLA.services.tts.QuizAudioService;
 import backend.dev.PLA.support.TestClocks;
 import java.util.ArrayList;
 import java.util.List;
@@ -37,6 +39,7 @@ class QuizGenerationWorkerTest {
     ChatClient chatClient = mock(ChatClient.class, RETURNS_DEEP_STUBS);
     ChatClient.ChatClientRequestSpec requestSpec = mock(ChatClient.ChatClientRequestSpec.class, RETURNS_DEEP_STUBS);
     GeneratedQuizSaveService saveService = mock(GeneratedQuizSaveService.class);
+    QuizAudioService audioService = mock(QuizAudioService.class);
     QuizGenerationWorker worker;
 
     @BeforeEach
@@ -47,10 +50,11 @@ class QuizGenerationWorkerTest {
                 chatClient,
                 new QuizPromptService(converter, TestClocks.VN_MORNING),
                 new QuizOutputValidator(converter),
-                saveService);
+                saveService,
+                audioService);
         when(chatClient.prompt()).thenReturn(requestSpec);
         when(requestSpec.messages(anyList())).thenReturn(requestSpec);
-        when(saveService.fill(eq(QUIZ_ID), any())).thenReturn(true);
+        when(saveService.fill(eq(QUIZ_ID), any(), anyList())).thenReturn(true);
     }
 
     static String validJson(int count) {
@@ -73,9 +77,9 @@ class QuizGenerationWorkerTest {
         when(requestSpec.call().content()).thenReturn(validJson(QUESTION_COUNT));
         ArgumentCaptor<GeneratedQuiz> saved = ArgumentCaptor.forClass(GeneratedQuiz.class);
 
-        worker.generate(QUIZ_ID, PROMPT, QUESTION_COUNT);
+        worker.generate(QUIZ_ID, PROMPT, QUESTION_COUNT, false);
 
-        verify(saveService).fill(eq(QUIZ_ID), saved.capture());
+        verify(saveService).fill(eq(QUIZ_ID), saved.capture(), anyList());
         List<GeneratedQuestion> questions =
                 saved.getValue().getPassages().get(0).getQuestions();
         assertThat(questions).hasSize(QUESTION_COUNT);
@@ -96,9 +100,9 @@ class QuizGenerationWorkerTest {
             return requestSpec;
         });
 
-        worker.generate(QUIZ_ID, PROMPT, QUESTION_COUNT);
+        worker.generate(QUIZ_ID, PROMPT, QUESTION_COUNT, false);
 
-        verify(saveService).fill(eq(QUIZ_ID), any());
+        verify(saveService).fill(eq(QUIZ_ID), any(), anyList());
         assertThat(calls).hasSize(2);
         assertThat(calls.get(0).get(0).getText()).isEqualTo(PROMPT);
         assertThat(calls.get(1)).hasSize(3); // prompt gốc + câu trả lời sai + yêu cầu sửa
@@ -109,10 +113,10 @@ class QuizGenerationWorkerTest {
     void wrongQuestionCountEveryTime_marksFailed_withoutFilling() {
         when(requestSpec.call().content()).thenReturn(validJson(3));
 
-        worker.generate(QUIZ_ID, PROMPT, QUESTION_COUNT);
+        worker.generate(QUIZ_ID, PROMPT, QUESTION_COUNT, false);
 
         verify(chatClient, times(3)).prompt();
-        verify(saveService, never()).fill(anyLong(), any());
+        verify(saveService, never()).fill(anyLong(), any(), anyList());
         verify(saveService).markFailed(QUIZ_ID);
     }
 
@@ -121,19 +125,20 @@ class QuizGenerationWorkerTest {
         // Lỗi phía Gemini (429, 5xx, timeout, sai key...) Spring AI ném ra dưới dạng RuntimeException
         when(requestSpec.call()).thenThrow(new RuntimeException("429 RESOURCE_EXHAUSTED"));
 
-        worker.generate(QUIZ_ID, PROMPT, QUESTION_COUNT);
+        worker.generate(QUIZ_ID, PROMPT, QUESTION_COUNT, false);
 
         verify(chatClient, times(1)).prompt(); // không thử lại
-        verify(saveService, never()).fill(anyLong(), any());
+        verify(saveService, never()).fill(anyLong(), any(), anyList());
         verify(saveService).markFailed(QUIZ_ID);
     }
 
     @Test
     void fillThrowsSaveFailed_marksFailed() {
         when(requestSpec.call().content()).thenReturn(validJson(QUESTION_COUNT));
-        when(saveService.fill(eq(QUIZ_ID), any())).thenThrow(new AppException(ErrorCode.AI_QUIZ_SAVE_FAILED));
+        when(saveService.fill(eq(QUIZ_ID), any(), anyList()))
+                .thenThrow(new AppException(ErrorCode.AI_QUIZ_SAVE_FAILED));
 
-        worker.generate(QUIZ_ID, PROMPT, QUESTION_COUNT);
+        worker.generate(QUIZ_ID, PROMPT, QUESTION_COUNT, false);
 
         verify(saveService).markFailed(QUIZ_ID);
     }
@@ -141,9 +146,9 @@ class QuizGenerationWorkerTest {
     @Test
     void unexpectedError_marksFailed() {
         when(requestSpec.call().content()).thenReturn(validJson(QUESTION_COUNT));
-        when(saveService.fill(eq(QUIZ_ID), any())).thenThrow(new IllegalStateException("boom"));
+        when(saveService.fill(eq(QUIZ_ID), any(), anyList())).thenThrow(new IllegalStateException("boom"));
 
-        worker.generate(QUIZ_ID, PROMPT, QUESTION_COUNT);
+        worker.generate(QUIZ_ID, PROMPT, QUESTION_COUNT, false);
 
         verify(saveService).markFailed(QUIZ_ID);
     }
@@ -151,9 +156,9 @@ class QuizGenerationWorkerTest {
     @Test
     void quizNoLongerGenerating_skipsSilently() {
         when(requestSpec.call().content()).thenReturn(validJson(QUESTION_COUNT));
-        when(saveService.fill(eq(QUIZ_ID), any())).thenReturn(false);
+        when(saveService.fill(eq(QUIZ_ID), any(), anyList())).thenReturn(false);
 
-        worker.generate(QUIZ_ID, PROMPT, QUESTION_COUNT);
+        worker.generate(QUIZ_ID, PROMPT, QUESTION_COUNT, false);
 
         verify(saveService, never()).markFailed(anyLong());
     }
@@ -164,6 +169,68 @@ class QuizGenerationWorkerTest {
         doThrow(new RuntimeException("db down")).when(saveService).markFailed(QUIZ_ID);
 
         // Lỗi trong method @Async void không về được caller; job dọn sẽ đánh FAILED sau
-        assertThatCode(() -> worker.generate(QUIZ_ID, PROMPT, QUESTION_COUNT)).doesNotThrowAnyException();
+        assertThatCode(() -> worker.generate(QUIZ_ID, PROMPT, QUESTION_COUNT, false))
+                .doesNotThrowAnyException();
+    }
+
+    // ===================== Listening: TTS =====================
+
+    @Test
+    void listening_createsAudio_andSavesWithUrls() {
+        when(requestSpec.call().content()).thenReturn(validJson(QUESTION_COUNT));
+        List<String> urls = List.of("https://res.cloudinary.com/x/video/upload/p0.mp3");
+        when(audioService.createAudio(eq(QUIZ_ID), anyList())).thenReturn(urls);
+
+        worker.generate(QUIZ_ID, PROMPT, QUESTION_COUNT, true);
+
+        verify(saveService).fill(eq(QUIZ_ID), any(), eq(urls));
+        verify(audioService, never()).deleteAudio(anyLong(), anyInt());
+        verify(saveService, never()).markFailed(anyLong());
+    }
+
+    @Test
+    void notListening_doesNotCallTts() {
+        when(requestSpec.call().content()).thenReturn(validJson(QUESTION_COUNT));
+
+        worker.generate(QUIZ_ID, PROMPT, QUESTION_COUNT, false);
+
+        verifyNoInteractions(audioService);
+        verify(saveService).fill(eq(QUIZ_ID), any(), eq(List.of()));
+    }
+
+    @Test
+    void ttsFails_marksFailed_withoutSaving() {
+        when(requestSpec.call().content()).thenReturn(validJson(QUESTION_COUNT));
+        when(audioService.createAudio(eq(QUIZ_ID), anyList())).thenThrow(new AppException(ErrorCode.TTS_FAILED));
+
+        worker.generate(QUIZ_ID, PROMPT, QUESTION_COUNT, true);
+
+        verify(saveService, never()).fill(anyLong(), any(), anyList());
+        verify(saveService).markFailed(QUIZ_ID);
+    }
+
+    @Test
+    void listening_quizNoLongerGenerating_deletesUploadedAudio() {
+        when(requestSpec.call().content()).thenReturn(validJson(QUESTION_COUNT));
+        when(audioService.createAudio(eq(QUIZ_ID), anyList())).thenReturn(List.of("https://a/p0.mp3"));
+        when(saveService.fill(eq(QUIZ_ID), any(), anyList())).thenReturn(false);
+
+        worker.generate(QUIZ_ID, PROMPT, QUESTION_COUNT, true);
+
+        verify(audioService).deleteAudio(QUIZ_ID, 1);
+        verify(saveService, never()).markFailed(anyLong());
+    }
+
+    @Test
+    void listening_saveThrows_deletesAudio_andMarksFailed() {
+        when(requestSpec.call().content()).thenReturn(validJson(QUESTION_COUNT));
+        when(audioService.createAudio(eq(QUIZ_ID), anyList())).thenReturn(List.of("https://a/p0.mp3"));
+        when(saveService.fill(eq(QUIZ_ID), any(), anyList()))
+                .thenThrow(new AppException(ErrorCode.AI_QUIZ_SAVE_FAILED));
+
+        worker.generate(QUIZ_ID, PROMPT, QUESTION_COUNT, true);
+
+        verify(audioService).deleteAudio(QUIZ_ID, 1);
+        verify(saveService).markFailed(QUIZ_ID);
     }
 }

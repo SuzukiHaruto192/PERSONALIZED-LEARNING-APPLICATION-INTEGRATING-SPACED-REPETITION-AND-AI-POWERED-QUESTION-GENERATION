@@ -45,3 +45,8 @@ app:
     # Quiz ở GENERATING quá số phút này bị StaleQuizGenerationCleanupJob đánh FAILED (worker chết / app restart).
     # Phải lớn hơn hẳn thời gian sinh tối đa (3 lần gọi Gemini).
     generation-timeout-minutes: ${QUIZ_GENERATION_TIMEOUT_MINUTES:15}
+  tts:
+    # Key riêng cho TTS (nên thuộc project Google Cloud khác để có quota riêng); bỏ trống thì dùng chung GOOGLE_API_KEY
+    api-key: ${GEMINI_TTS_API_KEY}
+    model: ${GEMINI_TTS_MODEL}
+    voice: ${TTS_VOICE}

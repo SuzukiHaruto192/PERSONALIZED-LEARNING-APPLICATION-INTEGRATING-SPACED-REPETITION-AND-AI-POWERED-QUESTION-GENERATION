@@ -55,13 +55,19 @@ public class QuizService {
     QuestionService questionService;
 
     @Transactional(rollbackFor = Exception.class)
-    public QuizResponse createQuiz(Long userId, QuizRequest request, short difficulty) {
+    public QuizResponse createQuiz(Long userId, QuizRequest request, short difficulty, QuizStatus status) {
         Quiz quiz = Quiz.builder()
                 .createdBy(userRepository.getReferenceById(userId))
-                .status(QuizStatus.READY)
+                .status(status)
                 .build();
         applyRequest(quiz, request, difficulty);
         return QuizMapper.toQuizResponse(quizRepository.saveAndFlush(quiz), 0);
+    }
+
+    /** User đang có quiz chờ AI sinh (status GENERATING) hay không. */
+    @Transactional(readOnly = true)
+    public boolean hasGeneratingQuiz(Long userId) {
+        return quizRepository.existsByCreatedByIdAndStatus(userId, QuizStatus.GENERATING);
     }
 
     @Transactional(readOnly = true)

@@ -102,6 +102,12 @@
 			<artifactId>spring-boot-starter-test</artifactId>
 			<scope>test</scope>
 		</dependency>
+		<!-- Đợi tác vụ @Async (sinh quiz chạy nền) trong test; version do Spring Boot quản lý -->
+		<dependency>
+			<groupId>org.awaitility</groupId>
+			<artifactId>awaitility</artifactId>
+			<scope>test</scope>
+		</dependency>
 		<!--Security-->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>

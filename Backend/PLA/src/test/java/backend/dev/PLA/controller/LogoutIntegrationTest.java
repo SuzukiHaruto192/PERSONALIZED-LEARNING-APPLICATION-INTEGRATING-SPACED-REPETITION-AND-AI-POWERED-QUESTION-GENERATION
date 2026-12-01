@@ -55,8 +55,7 @@ class LogoutIntegrationTest {
     @BeforeEach
     void resetData() {
         jdbc.execute("TRUNCATE users, token_expired, refresh_tokens RESTART IDENTITY CASCADE");
-        jdbc.update(
-                "INSERT INTO users (username, password) VALUES (?, ?)", USERNAME, passwordEncoder.encode(PASSWORD));
+        jdbc.update("INSERT INTO users (username, password) VALUES (?, ?)", USERNAME, passwordEncoder.encode(PASSWORD));
     }
 
     @Test
@@ -191,8 +190,8 @@ class LogoutIntegrationTest {
 
     private boolean isBlacklisted(String accessToken) throws Exception {
         String jti = SignedJWT.parse(accessToken).getJWTClaimsSet().getJWTID();
-        return Boolean.TRUE.equals(jdbc.queryForObject(
-                "SELECT EXISTS (SELECT 1 FROM token_expired WHERE id = ?)", Boolean.class, jti));
+        return Boolean.TRUE.equals(
+                jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM token_expired WHERE id = ?)", Boolean.class, jti));
     }
 
     private int activeRefreshTokenCount() {
@@ -203,7 +202,8 @@ class LogoutIntegrationTest {
 
     private Tokens readTokens(String responseBody) {
         JsonNode data = objectMapper.readTree(responseBody).get("data");
-        return new Tokens(data.get("accessToken").asString(), data.get("refreshToken").asString());
+        return new Tokens(
+                data.get("accessToken").asString(), data.get("refreshToken").asString());
     }
 
     private static String refreshBody(String refreshToken) {

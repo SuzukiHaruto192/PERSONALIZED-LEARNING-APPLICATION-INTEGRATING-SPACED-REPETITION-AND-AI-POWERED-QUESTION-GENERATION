@@ -13,6 +13,7 @@ import backend.dev.PLA.exceptions.ErrorCode;
 import backend.dev.PLA.mapper.UserMapper;
 import backend.dev.PLA.repositories.user.UserRepository;
 import backend.dev.PLA.security.CustomUserDetail;
+import backend.dev.PLA.services.auth.RefreshTokenService;
 import backend.dev.PLA.services.user.UserService;
 import java.math.BigDecimal;
 import java.util.Optional;
@@ -42,6 +43,9 @@ class UserServiceTest {
 
     @Spy
     private final UserMapper userMapper = Mappers.getMapper(UserMapper.class); // thật
+
+    @Mock
+    private RefreshTokenService refreshTokenService; // đổi mật khẩu thì thu hồi refresh token
 
     @InjectMocks
     private UserService userService;

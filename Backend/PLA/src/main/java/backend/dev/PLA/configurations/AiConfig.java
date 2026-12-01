@@ -61,15 +61,10 @@ public class AiConfig {
         return new BeanOutputConverter<>(GeneratedQuiz.class);
     }
 
-    /**
-     * Pool riêng cho việc sinh quiz chạy nền, tách khỏi luồng xử lý request.
-     * Gọi Gemini chậm (vài giây đến hàng chục giây) nên giới hạn 2–4 luồng để không vượt quota.
-     * Khi 4 luồng đều bận và hàng đợi đầy, task mới bị từ chối (TaskRejectedException).
-     */
     @Bean(name = AI_EXECUTOR)
     public ThreadPoolTaskExecutor aiExecutor() {
         ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
-        executor.setCorePoolSize(2);
+        executor.setCorePoolSize(4);
         executor.setMaxPoolSize(4);
         executor.setQueueCapacity(50);
         executor.setThreadNamePrefix("ai-");

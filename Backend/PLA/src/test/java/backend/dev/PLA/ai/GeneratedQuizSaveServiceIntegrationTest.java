@@ -1,14 +1,20 @@
 package backend.dev.PLA.ai;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import backend.dev.PLA.dto.ai.GeneratedOption;
 import backend.dev.PLA.dto.ai.GeneratedPassage;
 import backend.dev.PLA.dto.ai.GeneratedQuestion;
 import backend.dev.PLA.dto.ai.GeneratedQuiz;
 import backend.dev.PLA.dto.request.Quiz.QuizRequest;
+import backend.dev.PLA.dto.response.quiz.QuizResponse;
 import backend.dev.PLA.enums.QuestionType;
+import backend.dev.PLA.enums.QuizStatus;
+import backend.dev.PLA.exceptions.AppException;
+import backend.dev.PLA.exceptions.ErrorCode;
 import backend.dev.PLA.services.ai.GeneratedQuizSaveService;
+import backend.dev.PLA.services.ai.StaleQuizGenerationCleanupJob;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
@@ -21,7 +27,10 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
-/** Kiểm tra lưu quiz AI sinh trên Postgres thật: đúng các ràng buộc FK kép, unique position, CHECK của schema. */
+/**
+ * Kiểm tra lưu quiz AI sinh trên Postgres thật: đúng các ràng buộc FK kép, unique position, CHECK của schema, và các
+ * chuyển trạng thái GENERATING → READY / FAILED.
+ */
 @SpringBootTest
 @Testcontainers
 class GeneratedQuizSaveServiceIntegrationTest {
@@ -32,6 +41,9 @@ class GeneratedQuizSaveServiceIntegrationTest {
 
     @Autowired
     GeneratedQuizSaveService saveService;
+
+    @Autowired
+    StaleQuizGenerationCleanupJob cleanupJob;
 
     @Autowired
     JdbcTemplate jdbc;
@@ -53,6 +65,146 @@ class GeneratedQuizSaveServiceIntegrationTest {
                 Long.class,
                 group);
         jdbc.update("INSERT INTO skill_topics (skill_id, topic_id) VALUES (?, ?)", readingId, topicId);
+    }
+
+    // Luồng thật: request tạo quiz rỗng GENERATING, worker sinh xong thì fill
+    private Long createAndFill(GeneratedQuiz generated, QuizRequest request, short difficulty) {
+        Long quizId = saveService.createPending(request, userId, difficulty).getId();
+        assertThat(saveService.fill(quizId, generated)).isTrue();
+        return quizId;
+    }
+
+    private QuizRequest topicRequest() {
+        return QuizRequest.builder()
+                .title("t")
+                .skillId(readingId)
+                .topicId(topicId)
+                .build();
+    }
+
+    private static GeneratedQuiz oneQuestionQuiz() {
+        return GeneratedQuiz.builder()
+                .passages(List.of(new GeneratedPassage("Text", List.of(fill("Q ___")))))
+                .build();
+    }
+
+    private String status(Long quizId) {
+        return jdbc.queryForObject("SELECT status FROM quizzes WHERE id = ?", String.class, quizId);
+    }
+
+    private int questionCount(Long quizId) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM questions WHERE quiz_id = ?", Integer.class, quizId);
+    }
+
+    @Test
+    void createPending_savesEmptyGeneratingQuiz() {
+        QuizResponse response = saveService.createPending(topicRequest(), userId, (short) 3);
+
+        assertThat(response.getStatus()).isEqualTo(QuizStatus.GENERATING);
+        assertThat(status(response.getId())).isEqualTo("GENERATING");
+        assertThat(questionCount(response.getId())).isZero();
+    }
+
+    @Test
+    void createPending_userAlreadyHasGeneratingQuiz_throwsInProgress() {
+        Long first =
+                saveService.createPending(topicRequest(), userId, (short) 2).getId();
+
+        // Bỏ qua bước kiểm tra ở AIGenerativeService (giả lập 2 request cùng lúc): index ở DB chặn quiz thứ 2
+        assertThatThrownBy(() -> saveService.createPending(topicRequest(), userId, (short) 2))
+                .isInstanceOf(AppException.class)
+                .extracting(e -> ((AppException) e).getErrorCode())
+                .isEqualTo(ErrorCode.QUIZ_GENERATION_IN_PROGRESS);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM quizzes", Integer.class))
+                .isEqualTo(1);
+
+        // Quiz trước xong (READY / FAILED) thì tạo tiếp được
+        saveService.markFailed(first);
+        assertThat(saveService.createPending(topicRequest(), userId, (short) 2).getStatus())
+                .isEqualTo(QuizStatus.GENERATING);
+    }
+
+    @Test
+    void fill_quizAlreadyFailed_returnsFalse_andWritesNothing() {
+        Long quizId =
+                saveService.createPending(topicRequest(), userId, (short) 2).getId();
+        saveService.markFailed(quizId);
+
+        assertThat(saveService.fill(quizId, oneQuestionQuiz())).isFalse();
+
+        assertThat(status(quizId)).isEqualTo("FAILED");
+        assertThat(questionCount(quizId)).isZero();
+    }
+
+    @Test
+    void fill_quizDeleted_returnsFalse() {
+        Long quizId =
+                saveService.createPending(topicRequest(), userId, (short) 2).getId();
+        saveService.deletePending(quizId);
+
+        assertThat(saveService.fill(quizId, oneQuestionQuiz())).isFalse();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM quizzes", Integer.class))
+                .isZero();
+    }
+
+    @Test
+    void fill_constraintViolation_rollsBackEverything_quizStaysGenerating() {
+        Long quizId =
+                saveService.createPending(topicRequest(), userId, (short) 2).getId();
+        // Câu thứ 2 có 10 đáp án, vượt giới hạn số đáp án / câu → lỗi giữa chừng sau khi đã lưu passage và câu 1
+        List<GeneratedOption> tooManyOptions = java.util.stream.IntStream.range(0, 10)
+                .mapToObj(i -> new GeneratedOption("o" + i, i == 0))
+                .toList();
+        GeneratedQuiz broken = GeneratedQuiz.builder()
+                .description("Mô tả AI")
+                .passages(List.of(new GeneratedPassage(
+                        "Text",
+                        List.of(
+                                fill("Q1 ___"),
+                                GeneratedQuestion.builder()
+                                        .type(QuestionType.SINGLE_CHOICE)
+                                        .content("Q2")
+                                        .options(tooManyOptions)
+                                        .build()))))
+                .build();
+
+        assertThatThrownBy(() -> saveService.fill(quizId, broken)).isInstanceOf(AppException.class);
+
+        // Rollback cả việc chuyển READY lẫn description và passage đã lưu
+        Map<String, Object> quiz = jdbc.queryForMap("SELECT * FROM quizzes WHERE id = ?", quizId);
+        assertThat(quiz).containsEntry("status", "GENERATING");
+        assertThat(quiz.get("description")).isNull();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM passages WHERE quiz_id = ?", Integer.class, quizId))
+                .isZero();
+    }
+
+    @Test
+    void markFailed_doesNotOverwriteReadyQuiz() {
+        Long quizId = createAndFill(oneQuestionQuiz(), topicRequest(), (short) 2);
+
+        saveService.markFailed(quizId);
+
+        assertThat(status(quizId)).isEqualTo("READY");
+    }
+
+    @Test
+    void cleanupJob_failsOnlyStaleGeneratingQuizzes() {
+        // Quiz READY tạo trước: user đang có quiz GENERATING thì không tạo thêm quiz được
+        Long staleReady = createAndFill(oneQuestionQuiz(), topicRequest(), (short) 2);
+        Long stale =
+                saveService.createPending(topicRequest(), userId, (short) 2).getId();
+        // Mỗi user tối đa một quiz GENERATING (uq_quizzes_one_generating) nên quiz còn hạn thuộc user khác
+        long otherUser = jdbc.queryForObject(
+                "INSERT INTO users (username, password) VALUES ('u2', 'x') RETURNING id", Long.class);
+        Long fresh =
+                saveService.createPending(topicRequest(), otherUser, (short) 2).getId();
+        jdbc.update("UPDATE quizzes SET created_at = now() - interval '1 hour' WHERE id IN (?, ?)", stale, staleReady);
+
+        cleanupJob.failStaleGenerations();
+
+        assertThat(status(stale)).isEqualTo("FAILED");
+        assertThat(status(fresh)).isEqualTo("GENERATING");
+        assertThat(status(staleReady)).isEqualTo("READY");
     }
 
     private static GeneratedQuestion single(String content) {
@@ -90,7 +242,7 @@ class GeneratedQuizSaveServiceIntegrationTest {
                 .topicId(topicId)
                 .build();
 
-        Long quizId = saveService.save(generated, request, userId, (short) 3);
+        Long quizId = createAndFill(generated, request, (short) 3);
 
         Map<String, Object> quiz = jdbc.queryForMap("SELECT * FROM quizzes WHERE id = ?", quizId);
         assertThat(quiz)
@@ -143,7 +295,7 @@ class GeneratedQuizSaveServiceIntegrationTest {
                 .description("Mô tả người dùng")
                 .build();
 
-        Long quizId = saveService.save(generated, request, userId, (short) 2);
+        Long quizId = createAndFill(generated, request, (short) 2);
 
         Map<String, Object> quiz = jdbc.queryForMap("SELECT * FROM quizzes WHERE id = ?", quizId);
         assertThat(quiz.get("topic_id")).isNull();
@@ -168,7 +320,7 @@ class GeneratedQuizSaveServiceIntegrationTest {
                 .topicId(topicId)
                 .build();
 
-        Long quizId = saveService.save(generated, request, userId, (short) 2);
+        Long quizId = createAndFill(generated, request, (short) 2);
 
         List<Short> correctPositions = jdbc.queryForList(
                 "SELECT o.position FROM options o JOIN questions q ON q.id = o.question_id "

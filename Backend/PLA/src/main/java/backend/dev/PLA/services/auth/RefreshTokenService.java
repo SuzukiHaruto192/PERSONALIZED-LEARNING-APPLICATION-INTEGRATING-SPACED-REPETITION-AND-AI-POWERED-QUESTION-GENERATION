@@ -95,8 +95,8 @@ public class RefreshTokenService {
                 .ifPresent(token -> refreshTokenRepository.revokeFamily(token.getFamilyId(), Instant.now()));
     }
 
-    public void revokeFamilyByUserId(Long  userId) {
-        refreshTokenRepository.revokeFamilyByUserId(userId,Instant.now());
+    public void revokeFamilyByUserId(Long userId) {
+        refreshTokenRepository.revokeFamilyByUserId(userId, Instant.now());
     }
 
     private void handleRevokedTokenReuse(RefreshToken token, Instant now) {

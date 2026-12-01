@@ -11,9 +11,13 @@ import backend.dev.PLA.dto.request.Quiz.OptionRequest;
 import backend.dev.PLA.dto.request.Quiz.PassageRequest;
 import backend.dev.PLA.dto.request.Quiz.QuestionRequest;
 import backend.dev.PLA.dto.request.Quiz.QuizRequest;
+import backend.dev.PLA.dto.response.quiz.QuizResponse;
+import backend.dev.PLA.entities.quiz.Quiz;
 import backend.dev.PLA.enums.QuestionType;
+import backend.dev.PLA.enums.QuizStatus;
 import backend.dev.PLA.exceptions.AppException;
 import backend.dev.PLA.exceptions.ErrorCode;
+import backend.dev.PLA.repositories.quiz.QuizRepository;
 import backend.dev.PLA.services.quiz.OptionService;
 import backend.dev.PLA.services.quiz.PassageService;
 import backend.dev.PLA.services.quiz.QuestionService;
@@ -31,37 +35,72 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Chuyển quiz do AI sinh (đã qua QuizOutputValidator) sang các request DTO rồi lưu bằng các service CRUD có sẵn:
- * QuizService → PassageService → QuestionService → OptionService. Dùng lại toàn bộ quy tắc nghiệp vụ của chúng (quyền
- * sở hữu, khoá quiz, tự tính position, giới hạn số câu / số đáp án, một đáp án đúng...).
+ * Lưu quiz AI sinh theo 2 bước, khớp với luồng sinh nền (QuizGenerationWorker):
  *
- * <p>Cả quiz lưu trong một transaction: các service con join vào đây, lỗi ở bất kỳ bước nào thì rollback toàn bộ, không
- * để lại quiz dở dang. Transaction tách khỏi bước gọi LLM (chậm) nên không giữ connection DB lâu.
+ * <ol>
+ *   <li>{@link #createPending}: tạo quiz rỗng status GENERATING ngay trong request, để trả quizId cho client polling.
+ *   <li>{@link #fill}: worker sinh xong thì ghi passages / questions / options và chuyển READY trong MỘT transaction.
+ *       Lỗi ở bước nào cũng rollback toàn bộ, quiz vẫn GENERATING rồi worker gọi {@link #markFailed}.
+ * </ol>
+ *
+ * <p>Nội dung được lưu bằng các service CRUD có sẵn (PassageService → QuestionService → OptionService) để dùng lại quy
+ * tắc nghiệp vụ của chúng (quyền sở hữu, tự tính position, giới hạn số câu / số đáp án, một đáp án đúng...).
  */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class GeneratedQuizSaveService {
+    /** Partial unique index (V11): mỗi user tối đa một quiz GENERATING. */
+    static final String ONE_GENERATING_INDEX = "uq_quizzes_one_generating";
+
+    QuizRepository quizRepository;
     QuizService quizService;
     PassageService passageService;
     QuestionService questionService;
     OptionService optionService;
 
     /**
-     * Lưu quiz AI sinh, status = READY (do QuizService.createQuiz gán).
-     *
-     * @param request skillId / topicId / customTopic / formatId lấy từ request người dùng
-     * @param difficulty độ khó đã tính từ trình độ + FSRS
-     * @return id quiz vừa tạo
+     * Tạo quiz chưa có nội dung, status GENERATING. Title / skill / topic / format / description lấy từ request người
+     * dùng; description sẽ được thay bằng mô tả AI sinh (nếu có) ở bước fill.
      */
     @Transactional(rollbackFor = Exception.class)
-    public Long save(GeneratedQuiz generated, QuizRequest request, Long userId, short difficulty) {
+    public QuizResponse createPending(QuizRequest request, Long userId, short difficulty) {
         try {
-            Long quizId = quizService
-                    .createQuiz(userId, toQuizRequest(generated, request), difficulty)
-                    .getId();
+            return quizService.createQuiz(userId, toQuizRequest(request), difficulty, QuizStatus.GENERATING);
+        } catch (DataIntegrityViolationException e) {
+            // 2 request tạo quiz cùng lúc đều qua bước kiểm tra hasGeneratingQuiz: index chặn request thứ 2
+            String cause = e.getMostSpecificCause().getMessage();
+            if (cause != null && cause.contains(ONE_GENERATING_INDEX)) {
+                throw new AppException(ErrorCode.QUIZ_GENERATION_IN_PROGRESS);
+            }
+            throw e;
+        }
+    }
 
+    /**
+     * Ghi nội dung AI sinh vào quiz đang GENERATING rồi chuyển READY. Khoá dòng quiz (FOR UPDATE) nên job đánh dấu
+     * FAILED không chen vào giữa chừng.
+     *
+     * @return false nếu quiz không còn GENERATING (đã bị xoá hoặc job đánh FAILED vì quá hạn): bỏ qua, không ghi gì
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public boolean fill(Long quizId, GeneratedQuiz generated) {
+        Quiz quiz = quizRepository.findByIdForUpdate(quizId).orElse(null);
+        if (quiz == null || quiz.getStatus() != QuizStatus.GENERATING) {
+            log.warn("Bỏ qua kết quả AI của quiz {}: quiz không còn ở trạng thái GENERATING", quizId);
+            return false;
+        }
+        if (!isBlank(generated.getDescription())) {
+            quiz.setDescription(generated.getDescription().trim());
+        }
+        // Chuyển READY trước: các service con gọi findWritableQuiz, vốn chặn quiz GENERATING. Cùng transaction nên
+        // bên ngoài không thấy quiz READY mà chưa có câu hỏi.
+        quiz.setStatus(QuizStatus.READY);
+        quizRepository.flush();
+
+        Long userId = quiz.getCreatedBy().getId();
+        try {
             // position để trống: các service tự xếp cuối (max + 1) theo đúng thứ tự AI trả về
             for (GeneratedPassage gp : nullToEmpty(generated.getPassages())) {
                 Long passageId = passageService
@@ -78,14 +117,26 @@ public class GeneratedQuizSaveService {
                     }
                 }
             }
-            return quizId;
+            return true;
         } catch (DataIntegrityViolationException e) {
-            // Đã qua validator nên hiếm khi xảy ra; nếu có thì rollback toàn bộ quiz
+            // Đã qua validator nên hiếm khi xảy ra; nếu có thì rollback toàn bộ nội dung
             log.error(
                     "Lưu quiz AI sinh vi phạm ràng buộc DB: {}",
                     e.getMostSpecificCause().getMessage());
             throw new AppException(ErrorCode.AI_QUIZ_SAVE_FAILED);
         }
+    }
+
+    /** Sinh lỗi: GENERATING → FAILED. Quiz đã READY / FAILED / bị xoá thì không làm gì. */
+    @Transactional(rollbackFor = Exception.class)
+    public void markFailed(Long quizId) {
+        quizRepository.markFailedIfGenerating(quizId);
+    }
+
+    /** Xoá quiz rỗng vừa tạo khi không đưa được việc sinh vào hàng đợi (pool AI đã đầy). */
+    @Transactional(rollbackFor = Exception.class)
+    public void deletePending(Long quizId) {
+        quizRepository.deleteById(quizId);
     }
 
     /**
@@ -100,12 +151,11 @@ public class GeneratedQuizSaveService {
 
     // ===================== AI output → request DTO =====================
 
-    /** Giữ title / skill / topic / format của người dùng; description lấy từ AI (AI không trả thì dùng của người dùng). */
-    private QuizRequest toQuizRequest(GeneratedQuiz generated, QuizRequest request) {
+    /** Giữ title / skill / topic / format / description của người dùng; position và nội dung do bước fill ghi. */
+    private QuizRequest toQuizRequest(QuizRequest request) {
         return QuizRequest.builder()
                 .title(request.getTitle())
-                .description(
-                        isBlank(generated.getDescription()) ? request.getDescription() : generated.getDescription())
+                .description(request.getDescription())
                 .skillId(request.getSkillId())
                 .topicId(request.getTopicId())
                 .customTopic(request.getCustomTopic())

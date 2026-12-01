@@ -5,8 +5,6 @@ import backend.dev.PLA.dto.request.auth.RefreshTokenRequest;
 import backend.dev.PLA.dto.response.ApiResponse;
 import backend.dev.PLA.dto.response.auth.AuthResponse;
 import backend.dev.PLA.entities.auth.TokenExpired;
-import backend.dev.PLA.exceptions.AppException;
-import backend.dev.PLA.exceptions.ErrorCode;
 import backend.dev.PLA.repositories.auth.TokenExpiredRepository;
 import backend.dev.PLA.repositories.user.UserRepository;
 import backend.dev.PLA.security.CustomUserDetail;

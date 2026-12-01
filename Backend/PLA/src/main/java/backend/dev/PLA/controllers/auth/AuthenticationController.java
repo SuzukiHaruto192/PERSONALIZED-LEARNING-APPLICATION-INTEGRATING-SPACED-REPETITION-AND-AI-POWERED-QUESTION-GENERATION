@@ -50,8 +50,7 @@ public class AuthenticationController {
             summary = "Đăng xuất",
             description = "Đánh dấu access token đã hết hạn; nếu gửi kèm refresh token thì thu hồi luôn phiên đó.")
     public ApiResponse<Void> logout(
-            JwtAuthenticationToken authentication,
-            @RequestBody(required = false) RefreshTokenRequest request) {
+            JwtAuthenticationToken authentication, @RequestBody(required = false) RefreshTokenRequest request) {
         authenticationService.logout(authentication.getToken(), request != null ? request.getRefreshToken() : null);
         return ApiResponse.<Void>builder().message("ok").build();
     }

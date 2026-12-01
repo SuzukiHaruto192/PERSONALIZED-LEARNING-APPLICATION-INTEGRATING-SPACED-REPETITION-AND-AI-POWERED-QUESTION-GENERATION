@@ -1,5 +1,6 @@
 package backend.dev.PLA.controller;
 
+import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.notNullValue;
@@ -19,6 +20,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import backend.dev.PLA.entities.user.User;
 import backend.dev.PLA.exceptions.ErrorCode;
 import backend.dev.PLA.security.CustomUserDetail;
+import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -43,7 +45,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import tools.jackson.databind.json.JsonMapper;
 
-/** Integration test cho 5 endpoint quiz trên Postgres thật (schema do Flyway tạo). */
+/** Integration test cho các endpoint quiz trên Postgres thật (schema do Flyway tạo). */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Testcontainers
@@ -99,56 +101,108 @@ class QuizControllerIntegrationTest {
     @Nested
     class Create {
         @Test
-        void validQuiz_generatedByAi_returns201_readyAndOwnedByCurrentUser() throws Exception {
+        void validQuiz_returns202Generating_thenPollingSeesReadyQuizOwnedByCurrentUser() throws Exception {
             when(chatClient.prompt().messages(anyList()).call().content()).thenReturn(aiQuizJson());
             Map<String, Object> body = validBody();
             // field không có trong QuizRequest: client gửi thì bị bỏ qua (difficulty do server tự tính)
-            body.put("status", "GENERATING");
+            body.put("status", "READY");
             body.put("createdBy", userB);
             body.put("difficulty", 5);
 
-            mockMvc.perform(json(post("/api/v1/quizzes"), body).with(as(userA)))
-                    .andExpect(status().isCreated())
+            String response = mockMvc.perform(
+                            json(post("/api/v1/quizzes"), body).with(as(userA)))
+                    .andExpect(status().isAccepted())
                     .andExpect(jsonPath("$.data.id", notNullValue()))
+                    // Trả ngay quiz rỗng đang sinh, chưa có nội dung
+                    .andExpect(jsonPath("$.data.status").value("GENERATING"))
+                    .andExpect(jsonPath("$.data.createdBy").value(userA))
+                    .andExpect(jsonPath("$.data.title").value("Present Simple - Daily routines"))
+                    // user chưa có current_score và chưa luyện topic → mức 2, bỏ qua 5 trong body
+                    .andExpect(jsonPath("$.data.difficulty").value(2))
+                    .andExpect(jsonPath("$.data.questionCount").value(0))
+                    .andReturn()
+                    .getResponse()
+                    .getContentAsString();
+            long quizId =
+                    objectMapper.readTree(response).path("data").path("id").asLong();
+
+            awaitStatus(quizId, "READY");
+
+            mockMvc.perform(get("/api/v1/quizzes/{id}", quizId).with(as(userA)))
+                    .andExpect(status().isOk())
                     .andExpect(jsonPath("$.data.status").value("READY"))
                     .andExpect(jsonPath("$.data.createdBy").value(userA))
-                    .andExpect(jsonPath("$.data.createdAt", notNullValue()))
                     // title do người dùng nhập, description do AI sinh
                     .andExpect(jsonPath("$.data.title").value("Present Simple - Daily routines"))
                     .andExpect(jsonPath("$.data.description").value("Đọc hiểu về thói quen buổi sáng"))
-                    // user chưa có current_score và chưa luyện topic → mức 2, bỏ qua 5 trong body
                     .andExpect(jsonPath("$.data.difficulty").value(2))
                     .andExpect(jsonPath("$.data.skill.id").value(readingId))
-                    .andExpect(jsonPath("$.data.skill.name").value("Reading"))
                     .andExpect(jsonPath("$.data.topic.id").value(readingTopicId))
-                    .andExpect(jsonPath("$.data.topic.name").value("Sinh hoạt hằng ngày"))
                     .andExpect(jsonPath("$.data.format.id").value(readingFormatId))
                     .andExpect(jsonPath("$.data.questionCount").value(20))
                     .andExpect(jsonPath("$.data.passages", hasSize(1)))
                     .andExpect(jsonPath("$.data.questions", hasSize(20)))
                     .andExpect(jsonPath("$.data.questions[0].options", hasSize(3)))
-                    // Người tạo sắp làm bài: response tạo quiz cũng ẩn đáp án
+                    // Người tạo sắp làm bài: chi tiết quiz ẩn đáp án
                     .andExpect(
                             jsonPath("$.data.questions[*].options[*].isCorrect").isEmpty())
                     .andExpect(jsonPath("$.data.questions[*].correctText").isEmpty())
-                    .andExpect(jsonPath("$.data.questions[*].explanation").isEmpty())
-                    .andExpect(jsonPath("$.data.questions[*].isComplete").isEmpty());
+                    .andExpect(jsonPath("$.data.questions[*].explanation").isEmpty());
 
-            Map<String, Object> row = jdbc.queryForMap("SELECT * FROM quizzes");
-            assertEquals("READY", row.get("status"));
-            assertEquals(userA, ((Number) row.get("created_by")).longValue());
             assertEquals(20, jdbc.queryForObject("SELECT COUNT(*) FROM questions", Integer.class));
             assertEquals(60, jdbc.queryForObject("SELECT COUNT(*) FROM options", Integer.class));
         }
 
         @Test
-        void aiAlwaysReturnsInvalidJson_returns502_andSavesNothing() throws Exception {
+        void aiAlwaysReturnsInvalidJson_returns202_thenQuizBecomesFailedWithoutContent() throws Exception {
             when(chatClient.prompt().messages(anyList()).call().content()).thenReturn("not json");
 
             mockMvc.perform(json(post("/api/v1/quizzes"), validBody()).with(as(userA)))
-                    .andExpect(status().isBadGateway())
-                    .andExpect(jsonPath("$.code").value(ErrorCode.AI_GENERATION_FAILED.getCode()));
+                    .andExpect(status().isAccepted())
+                    .andExpect(jsonPath("$.data.status").value("GENERATING"));
+            long quizId = jdbc.queryForObject("SELECT id FROM quizzes", Long.class);
+
+            awaitStatus(quizId, "FAILED");
+            assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM questions", Integer.class));
+            // Quiz FAILED xoá được để tạo lại
+            mockMvc.perform(delete("/api/v1/quizzes/{id}", quizId).with(as(userA)))
+                    .andExpect(status().isNoContent());
             assertQuizCount(0);
+        }
+
+        @Test
+        void userAlreadyHasGeneratingQuiz_returns429_withoutCallingAi() throws Exception {
+            long generating = insertQuiz(userA, readingId, "Đang sinh", "GENERATING");
+
+            mockMvc.perform(json(post("/api/v1/quizzes"), validBody()).with(as(userA)))
+                    .andExpect(status().isTooManyRequests())
+                    .andExpect(jsonPath("$.code").value(ErrorCode.QUIZ_GENERATION_IN_PROGRESS.getCode()));
+            assertQuizCount(1);
+            verify(chatClient, never()).prompt();
+
+            // Chỉ giới hạn theo từng user: user khác vẫn tạo được
+            when(chatClient.prompt().messages(anyList()).call().content()).thenReturn(aiQuizJson());
+            mockMvc.perform(json(post("/api/v1/quizzes"), validBody()).with(as(userB)))
+                    .andExpect(status().isAccepted());
+            // Đợi worker của userB xong (tránh worker còn chạy khi test sau TRUNCATE)
+            awaitStatus(jdbc.queryForObject("SELECT id FROM quizzes WHERE created_by = ?", Long.class, userB), "READY");
+            // Quiz trước của userA xong thì userA tạo tiếp được
+            jdbc.update("UPDATE quizzes SET status = 'FAILED' WHERE id = ?", generating);
+            mockMvc.perform(json(post("/api/v1/quizzes"), validBody()).with(as(userA)))
+                    .andExpect(status().isAccepted());
+            awaitStatus(
+                    jdbc.queryForObject("SELECT MAX(id) FROM quizzes WHERE created_by = ?", Long.class, userA),
+                    "READY");
+        }
+
+        @Test
+        void geminiUnavailable_quizBecomesFailed() throws Exception {
+            when(chatClient.prompt().messages(anyList()).call()).thenThrow(new RuntimeException("503"));
+
+            mockMvc.perform(json(post("/api/v1/quizzes"), validBody()).with(as(userA)))
+                    .andExpect(status().isAccepted());
+
+            awaitStatus(jdbc.queryForObject("SELECT id FROM quizzes", Long.class), "FAILED");
         }
 
         @Test
@@ -592,6 +646,15 @@ class QuizControllerIntegrationTest {
 
     long count(String table) {
         return jdbc.queryForObject("SELECT COUNT(*) FROM " + table, Long.class);
+    }
+
+    // Worker chạy trên pool aiExecutor: đợi tới khi quiz rời GENERATING (polling như client thật)
+    void awaitStatus(long quizId, String expected) {
+        await().atMost(Duration.ofSeconds(10))
+                .pollInterval(Duration.ofMillis(100))
+                .untilAsserted(() -> assertEquals(
+                        expected,
+                        jdbc.queryForObject("SELECT status FROM quizzes WHERE id = ?", String.class, quizId)));
     }
 
     void assertQuizCount(long expected) {

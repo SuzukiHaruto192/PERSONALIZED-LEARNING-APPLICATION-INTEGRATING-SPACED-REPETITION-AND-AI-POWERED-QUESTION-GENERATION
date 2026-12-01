@@ -26,8 +26,9 @@ class AiConfigTest {
     }
 
     @Test
-    void aiExecutor_hasTwoToFourThreads() {
-        assertThat(aiExecutor.getCorePoolSize()).isEqualTo(2);
+    void aiExecutor_hasFourThreads() {
+        // core = max: ThreadPoolExecutor chỉ tạo thêm luồng vượt core khi hàng đợi đã đầy
+        assertThat(aiExecutor.getCorePoolSize()).isEqualTo(4);
         assertThat(aiExecutor.getMaxPoolSize()).isEqualTo(4);
         assertThat(aiExecutor.getThreadNamePrefix()).isEqualTo("ai-");
     }

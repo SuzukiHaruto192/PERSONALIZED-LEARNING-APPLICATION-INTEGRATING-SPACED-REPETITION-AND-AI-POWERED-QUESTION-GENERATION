@@ -12,5 +12,4 @@ import lombok.experimental.FieldDefaults;
 public class RefreshTokenRequest {
     @NotBlank(message = "REFRESH_TOKEN_BLANK")
     String refreshToken;
-
 }

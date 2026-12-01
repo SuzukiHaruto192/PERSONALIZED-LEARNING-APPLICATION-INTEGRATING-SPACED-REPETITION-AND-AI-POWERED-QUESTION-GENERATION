@@ -2,6 +2,7 @@ package backend.dev.PLA.security;
 
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import com.nimbusds.jose.util.Base64;
+import java.util.Set;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import org.springframework.beans.factory.annotation.Value;
@@ -27,8 +28,6 @@ import org.springframework.security.oauth2.server.resource.web.BearerTokenResolv
 import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver;
 import org.springframework.security.web.SecurityFilterChain;
 
-import java.util.Set;
-
 @Configuration
 @EnableMethodSecurity
 public class SecurityConfiguration {
@@ -44,19 +43,17 @@ public class SecurityConfiguration {
         "/api/v1/topic-groups", "/api/v1/topic-groups/**"
     };
 
-    private static final Set<String> AUTH_PATHS_WITHOUT_BEARER = Set.of(
-            "/api/v1/auth/login",
-            "/api/v1/auth/refresh");
+    private static final Set<String> AUTH_PATHS_WITHOUT_BEARER = Set.of("/api/v1/auth/login", "/api/v1/auth/refresh");
 
     @Bean
     public BearerTokenResolver bearerTokenResolver() {
         DefaultBearerTokenResolver delegate = new DefaultBearerTokenResolver();
         // Login / refresh tự xác thực bằng mật khẩu / refresh token; access token cũ (có thể đã hết hạn)
         // trong header không được làm request bị 401 ở filter. Logout KHÔNG nằm ở đây vì cần access token hợp lệ.
-        return request -> AUTH_PATHS_WITHOUT_BEARER.contains(request.getServletPath())
-                ? null
-                : delegate.resolve(request);
+        return request ->
+                AUTH_PATHS_WITHOUT_BEARER.contains(request.getServletPath()) ? null : delegate.resolve(request);
     }
+
     @Bean
     public static RoleHierarchy roleHierarchy() {
         return RoleHierarchyImpl.withDefaultRolePrefix()
@@ -115,12 +112,10 @@ public class SecurityConfiguration {
                         .hasRole("ADMIN")
                         .anyRequest()
                         .authenticated())
-                .oauth2ResourceServer(
-                        oauth2 -> oauth2
-                                        .bearerTokenResolver(bearerTokenResolver())
-                                        .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter)
-                                        .decoder(jwtDecoder))
-                                .authenticationEntryPoint(authenticationEntryPoint))
+                .oauth2ResourceServer(oauth2 -> oauth2.bearerTokenResolver(bearerTokenResolver())
+                        .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter)
+                                .decoder(jwtDecoder))
+                        .authenticationEntryPoint(authenticationEntryPoint))
                 .exceptionHandling(exceptions -> exceptions.accessDeniedHandler(accessDeniedHandler));
 
         return http.build();

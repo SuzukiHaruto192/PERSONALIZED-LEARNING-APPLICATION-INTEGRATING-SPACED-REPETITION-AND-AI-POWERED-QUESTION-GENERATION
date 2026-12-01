@@ -85,6 +85,27 @@ public class QuizController {
             }
             """;
 
+    static final String GENERATING_RESPONSE_EXAMPLE = """
+            {
+              "code": 1000,
+              "data": {
+                "id": 1,
+                "title": "Present Simple - Daily routines",
+                "description": "Luyện thì hiện tại đơn qua chủ đề sinh hoạt hằng ngày",
+                "skill": { "id": 2, "name": "Reading" },
+                "topic": { "id": 12, "name": "Sinh hoạt hằng ngày" },
+                "customTopic": null,
+                "format": { "id": 5, "name": "Email" },
+                "difficulty": 2,
+                "status": "GENERATING",
+                "createdBy": 7,
+                "createdAt": "2026-11-10T08:00:00Z",
+                "questionCount": 0
+              },
+              "timestamp": "2026-11-10T08:00:00Z"
+            }
+            """;
+
     static final String BODY_BAD_REQUEST_DESCRIPTION = """
             Có 2 dạng lỗi 400:
 
@@ -163,22 +184,26 @@ public class QuizController {
 
     @PostMapping
     @Operation(
-            summary = "Tạo quiz bằng AI",
+            summary = "Tạo quiz bằng AI (chạy nền, client polling)",
             description =
-                    "Gemini sinh passages, câu hỏi và đáp án theo skill / topic / format, cá nhân hoá theo trình độ"
-                            + " (users.current_score) và độ nhớ (user_topic_progress) của người dùng, rồi lưu vào DB. "
-                            + "difficulty do server tự tính, không nhận từ body. Gọi đồng bộ, có thể mất vài chục"
-                            + " giây. Trả 201 kèm chi tiết quiz (passages, questions, options),"
-                            + " ẩn đáp án vì người tạo sắp làm bài. Đáp án chỉ xem được trong response nộp bài và"
-                            + " lịch sử lượt làm. 502 AI_GENERATION_FAILED khi"
-                            + " AI trả sai định dạng sau nhiều lần thử.",
+                    "Kiểm tra request, tạo quiz rỗng status GENERATING rồi trả ngay 202 kèm quiz đó (có id, chưa có"
+                            + " passages / questions). Gemini sinh passages, câu hỏi và đáp án ở nền theo skill /"
+                            + " topic / format, cá nhân hoá theo trình độ (users.current_score) và độ nhớ"
+                            + " (user_topic_progress). difficulty do server tự tính, không nhận từ body.\n\n"
+                            + "Client polling GET /api/v1/quizzes/{id} (khoảng 2-3 giây/lần) tới khi status là:\n"
+                            + "- READY: đã có đủ passages, questions, options (ẩn đáp án), làm bài được.\n"
+                            + "- FAILED: AI trả sai định dạng sau nhiều lần thử, không gọi được Gemini, hoặc quá"
+                            + " thời gian sinh. Quiz không có nội dung, user xoá được rồi tạo lại.\n"
+                            + "Trong lúc GENERATING không sửa, xoá hay làm bài được (409).\n\n"
+                            + "Mỗi user chỉ có một quiz GENERATING tại một thời điểm: tạo tiếp khi quiz trước"
+                            + " chưa xong trả 429 QUIZ_GENERATION_IN_PROGRESS.",
             requestBody =
                     @io.swagger.v3.oas.annotations.parameters.RequestBody(
                             content = @Content(examples = @ExampleObject(value = REQUEST_EXAMPLE))),
             responses = {
                 @io.swagger.v3.oas.annotations.responses.ApiResponse(
-                        responseCode = "201",
-                        content = @Content(examples = @ExampleObject(value = DETAIL_RESPONSE_EXAMPLE))),
+                        responseCode = "202",
+                        content = @Content(examples = @ExampleObject(value = GENERATING_RESPONSE_EXAMPLE))),
                 @io.swagger.v3.oas.annotations.responses.ApiResponse(
                         responseCode = "400",
                         description = BODY_BAD_REQUEST_DESCRIPTION,
@@ -191,19 +216,16 @@ public class QuizController {
                                             @ExampleObject(name = "Lỗi nghiệp vụ", value = BUSINESS_ERROR_EXAMPLE)
                                         })),
                 @io.swagger.v3.oas.annotations.responses.ApiResponse(
-                        responseCode = "500",
-                        description = "AI_QUIZ_SAVE_FAILED: lưu quiz AI sinh vi phạm ràng buộc DB, không lưu gì"),
-                @io.swagger.v3.oas.annotations.responses.ApiResponse(
-                        responseCode = "502",
-                        description = "AI_GENERATION_FAILED: AI trả sai định dạng sau nhiều lần thử"),
+                        responseCode = "429",
+                        description = "QUIZ_GENERATION_IN_PROGRESS: user đang có một quiz GENERATING, đợi quiz đó"
+                                + " READY / FAILED rồi tạo tiếp"),
                 @io.swagger.v3.oas.annotations.responses.ApiResponse(
                         responseCode = "503",
-                        description =
-                                "AI_SERVICE_UNAVAILABLE: không gọi được Gemini (hết quota, lỗi mạng, sai API key...)")
+                        description = "AI_SERVICE_BUSY: đang có quá nhiều quiz chờ sinh, không tạo quiz nào")
             })
     public ResponseEntity<ApiResponse<QuizResponse>> createQuiz(
             @AuthenticationPrincipal CustomUserDetail userDetail, @Validated @RequestBody QuizRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED)
+        return ResponseEntity.status(HttpStatus.ACCEPTED)
                 .body(ApiResponse.success(aiGenerativeService.generateQuizByAI(request, userDetail.getId())));
     }
 
@@ -260,6 +282,7 @@ public class QuizController {
     @Operation(
             summary = "Chi tiết quiz",
             description = "Kèm mảng passages và questions (mỗi câu kèm options) sắp theo position. "
+                    + "Dùng để polling sau khi tạo quiz bằng AI: status GENERATING → READY / FAILED. "
                     + "Luôn ẩn đáp án: không có correctText, explanation, isComplete, grammarTopic của câu hỏi và "
                     + "isCorrect của option. Đáp án chỉ xem được trong response nộp bài và lịch sử lượt làm. "
                     + "Xem được quiz của mình và quiz hệ thống; quiz không tồn tại hoặc của user khác đều trả 404.",

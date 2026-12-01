@@ -3,15 +3,13 @@ package backend.dev.PLA.services.user;
 import backend.dev.PLA.dto.request.auth.InformationUserRequest;
 import backend.dev.PLA.dto.request.flashcard.SignupRequest;
 import backend.dev.PLA.dto.response.user.UserResponse;
-import backend.dev.PLA.entities.auth.RefreshToken;
 import backend.dev.PLA.entities.user.User;
 import backend.dev.PLA.exceptions.AppException;
 import backend.dev.PLA.exceptions.ErrorCode;
 import backend.dev.PLA.mapper.UserMapper;
 import backend.dev.PLA.repositories.user.UserRepository;
-import java.util.Locale;
-
 import backend.dev.PLA.services.auth.RefreshTokenService;
+import java.util.Locale;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -96,8 +94,6 @@ public class UserService {
         }
 
         saveUser(currentUser);
-
-
     }
 
     /**

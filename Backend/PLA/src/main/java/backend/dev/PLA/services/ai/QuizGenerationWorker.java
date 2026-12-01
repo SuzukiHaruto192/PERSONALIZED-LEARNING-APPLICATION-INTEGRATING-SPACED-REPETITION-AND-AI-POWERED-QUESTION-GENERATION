@@ -7,6 +7,7 @@ import backend.dev.PLA.dto.ai.GeneratedQuiz;
 import backend.dev.PLA.exceptions.AiOutputInvalidException;
 import backend.dev.PLA.exceptions.AppException;
 import backend.dev.PLA.exceptions.ErrorCode;
+import backend.dev.PLA.services.tts.QuizAudioService;
 import java.util.ArrayList;
 import java.util.List;
 import lombok.AccessLevel;
@@ -37,16 +38,19 @@ public class QuizGenerationWorker {
     QuizPromptService quizPromptService;
     QuizOutputValidator quizOutputValidator;
     GeneratedQuizSaveService generatedQuizSaveService;
+    QuizAudioService quizAudioService;
 
     /**
      * Chạy trên pool aiExecutor. Ném TaskRejectedException ngay tại chỗ gọi nếu pool và hàng đợi đều đầy. Mọi lỗi bên
      * trong đều được bắt và chuyển quiz sang FAILED (lỗi của method @Async void không về được tới caller).
      */
     @Async(AiConfig.AI_EXECUTOR)
-    public void generate(Long quizId, String prompt, int questionCount) {
+    public void generate(Long quizId, String prompt, int questionCount, boolean listening) {
         try {
             GeneratedQuiz quiz = callUntilValid(prompt, questionCount);
-            if (generatedQuizSaveService.fill(quizId, quiz)) {
+            // Listening: đọc từng đoạn văn thành audio trước khi mở transaction ghi quiz (gọi mạng lâu)
+            List<String> audioUrls = listening ? quizAudioService.createAudio(quizId, quiz.getPassages()) : List.of();
+            if (saveWithAudio(quizId, quiz, audioUrls)) {
                 log.info("Sinh xong quiz {}", quizId);
             }
         } catch (AppException e) {
@@ -55,6 +59,19 @@ public class QuizGenerationWorker {
         } catch (RuntimeException e) {
             log.error("Sinh quiz {} lỗi không xác định", quizId, e);
             markFailed(quizId);
+        }
+    }
+
+    /** Lưu quiz; không lưu được (lỗi hoặc quiz không còn GENERATING) thì xoá audio đã upload để khỏi rác Cloudinary. */
+    private boolean saveWithAudio(Long quizId, GeneratedQuiz quiz, List<String> audioUrls) {
+        boolean saved = false;
+        try {
+            saved = generatedQuizSaveService.fill(quizId, quiz, audioUrls);
+            return saved;
+        } finally {
+            if (!saved && !audioUrls.isEmpty()) {
+                quizAudioService.deleteAudio(quizId, audioUrls.size());
+            }
         }
     }
 

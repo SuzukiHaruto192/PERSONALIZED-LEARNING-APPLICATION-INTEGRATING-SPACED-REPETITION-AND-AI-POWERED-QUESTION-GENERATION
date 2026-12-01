@@ -26,6 +26,11 @@ public final class AiQuizRules {
         return "READING".equalsIgnoreCase(skillCode) || "LISTENING".equalsIgnoreCase(skillCode);
     }
 
+    /** Listening cần audio cho từng đoạn văn (TTS). */
+    public static boolean needsAudio(String skillCode) {
+        return "LISTENING".equalsIgnoreCase(skillCode);
+    }
+
     /** Chuẩn hoá để so trùng: bỏ khoảng trắng thừa, không phân biệt hoa thường. */
     static String normalize(String s) {
         return s.trim().replaceAll("\\s+", " ").toLowerCase();

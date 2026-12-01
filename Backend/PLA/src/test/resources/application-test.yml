@@ -11,3 +11,13 @@ spring:
         api-key: test-key
         chat:
           model: gemini-3.6-flash
+
+# TTS giả: test không gọi Gemini TTS thật (mock TtsProvider / QuizAudioService)
+app:
+  tts:
+    api-key: test-key
+    model: gemini-tts-test
+    voice: Kore
+
+# Cloudinary giả để bean khởi động được; test không upload thật (mock QuizAudioService / AudioStorageService)
+CLOUDINARY_URL: cloudinary://test-key:test-secret@test-cloud

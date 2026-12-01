@@ -125,6 +125,32 @@ class GeneratedQuizSaveServiceIntegrationTest {
     }
 
     @Test
+    void fill_withAudioUrls_setsAudioUrlByPassageOrder() {
+        Long quizId =
+                saveService.createPending(topicRequest(), userId, (short) 2).getId();
+        GeneratedQuiz generated = GeneratedQuiz.builder()
+                .passages(List.of(
+                        new GeneratedPassage("First", List.of(fill("Q1 ___"))),
+                        new GeneratedPassage("Second", List.of(fill("Q2 ___")))))
+                .build();
+
+        assertThat(saveService.fill(quizId, generated, List.of("https://a/p0.mp3", "https://a/p1.mp3")))
+                .isTrue();
+
+        assertThat(jdbc.queryForList(
+                        "SELECT audio_url FROM passages WHERE quiz_id = ? ORDER BY position", String.class, quizId))
+                .containsExactly("https://a/p0.mp3", "https://a/p1.mp3");
+    }
+
+    @Test
+    void fill_withoutAudioUrls_leavesAudioUrlNull() {
+        Long quizId = createAndFill(oneQuestionQuiz(), topicRequest(), (short) 2);
+
+        assertThat(jdbc.queryForList("SELECT audio_url FROM passages WHERE quiz_id = ?", String.class, quizId))
+                .containsOnlyNulls();
+    }
+
+    @Test
     void fill_quizAlreadyFailed_returnsFalse_andWritesNothing() {
         Long quizId =
                 saveService.createPending(topicRequest(), userId, (short) 2).getId();

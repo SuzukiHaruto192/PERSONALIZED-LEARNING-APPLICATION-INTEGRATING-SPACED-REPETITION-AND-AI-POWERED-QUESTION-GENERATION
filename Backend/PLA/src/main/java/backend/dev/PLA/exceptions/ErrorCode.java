@@ -196,6 +196,7 @@ public enum ErrorCode {
             1137,
             "Bạn đang có một quiz đang được tạo, vui lòng đợi quiz đó hoàn tất rồi thử lại",
             HttpStatus.TOO_MANY_REQUESTS),
+    TTS_FAILED(1138, "Không tạo được audio cho bài nghe, vui lòng thử lại sau", HttpStatus.SERVICE_UNAVAILABLE),
 
     // Refresh token
     REFRESH_TOKEN_BLANK(1135, "refresh token không được để trống", HttpStatus.BAD_REQUEST),

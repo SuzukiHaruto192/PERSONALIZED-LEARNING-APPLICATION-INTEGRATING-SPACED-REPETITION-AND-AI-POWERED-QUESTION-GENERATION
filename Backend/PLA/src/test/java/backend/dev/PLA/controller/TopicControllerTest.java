@@ -76,8 +76,6 @@ public class TopicControllerTest {
 
         response = TopicResponse.builder()
                 .id(1L)
-                .groupId(5L)
-                .groupName("Du lịch")
                 .slug("airport")
                 .nameVi("Sân bay")
                 .nameEn("Airport")
@@ -116,7 +114,7 @@ public class TopicControllerTest {
         mockMvc.perform(get("/api/v1/topics/1").with(user(customUserDetail)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.id").value(1))
-                .andExpect(jsonPath("$.data.groupName").value("Du lịch"));
+                .andExpect(jsonPath("$.data.slug").value("airport"));
     }
 
     @Test

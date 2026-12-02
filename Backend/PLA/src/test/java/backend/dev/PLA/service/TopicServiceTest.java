@@ -152,8 +152,6 @@ public class TopicServiceTest {
 
         assertEquals(2, response.size());
         assertEquals(1L, response.get(0).getId());
-        assertEquals(5L, response.get(0).getGroupId());
-        assertEquals("Du lịch", response.get(0).getGroupName());
     }
 
     @Test
@@ -196,7 +194,6 @@ public class TopicServiceTest {
 
         assertEquals(1L, response.getId());
         assertEquals("airport", response.getSlug());
-        assertEquals(5L, response.getGroupId());
         assertTrue(response.getIsActive());
     }
 
@@ -256,14 +253,9 @@ public class TopicServiceTest {
         assertEquals(Set.of(grammar, vocab), saved.getSkills());
 
         assertEquals(10L, response.getId());
-        assertEquals(5L, response.getGroupId());
-        assertEquals("Du lịch", response.getGroupName());
         assertEquals("train-station", response.getSlug());
         assertEquals("train, ticket", response.getKeyword());
         assertEquals(3, response.getSortBy());
-        assertEquals(
-                List.of((short) 1, (short) 2),
-                response.getSkills().stream().map(sk -> sk.getId()).toList());
     }
 
     @Test
@@ -338,9 +330,8 @@ public class TopicServiceTest {
 
         TopicResponse response = topicService.updateTopic(1L, request);
 
+        assertSame(otherGroup, topic1.getGroup());
         assertEquals(1L, response.getId());
-        assertEquals(6L, response.getGroupId());
-        assertEquals("Ẩm thực", response.getGroupName());
         assertEquals("train-station", response.getSlug());
         assertEquals("Nhà ga", response.getNameVi());
         assertEquals(CefrLevel.A2, response.getLevel());
@@ -357,11 +348,9 @@ public class TopicServiceTest {
         when(skillRepository.findAllById(Set.of((short) 2))).thenReturn(List.of(vocab));
         when(topicRepository.saveAndFlush(topic1)).thenReturn(topic1);
 
-        TopicResponse response = topicService.updateTopic(1L, request);
+        topicService.updateTopic(1L, request);
 
         assertEquals(Set.of(vocab), topic1.getSkills());
-        assertEquals(1, response.getSkills().size());
-        assertEquals("VOCAB", response.getSkills().get(0).getCode());
     }
 
     @Test

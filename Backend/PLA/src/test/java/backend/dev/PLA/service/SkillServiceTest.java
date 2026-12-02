@@ -68,25 +68,99 @@ public class SkillServiceTest {
 
     // ===== getSkills =====
 
+    private Topic topic(long id, TopicGroup group, String slug, int sortOrder, boolean active) {
+        return Topic.builder()
+                .id(id)
+                .group(group)
+                .slug(slug)
+                .nameVi(slug)
+                .sortOrder(sortOrder)
+                .isActive(active)
+                .build();
+    }
+
     @Test
-    void getSkills_returnsAll() {
-        when(skillRepository.findAll()).thenReturn(List.of(grammar, vocab));
+    void getSkills_normalUser_buildsGroupTopicTree_onlyActive_sorted() {
+        TopicGroup travel = TopicGroup.builder()
+                .id(5L)
+                .type(TopicGroupType.SITUATION)
+                .name("Du lịch")
+                .sortOrder(1)
+                .build();
+        TopicGroup tense = TopicGroup.builder()
+                .id(3L)
+                .type(TopicGroupType.GRAMMAR)
+                .name("Thì hiện tại")
+                .sortOrder(2)
+                .build();
+        // Set từ DB không có thứ tự → service sắp theo group rồi topic
+        grammar.getTopics()
+                .addAll(List.of(
+                        topic(12L, tense, "present-simple", 0, true),
+                        topic(11L, travel, "hotel", 2, true),
+                        topic(13L, travel, "taxi", 1, false),
+                        topic(10L, travel, "airport", 1, true)));
+        when(skillRepository.findAllByOrderByIdAsc()).thenReturn(List.of(grammar, vocab));
 
-        List<SkillResponse> response = skillService.getSkills();
+        List<SkillResponse> response = skillService.getSkills(false);
 
-        assertEquals(2, response.size());
-        assertEquals("GRAMMAR", response.get(0).getCode());
+        assertEquals(
+                List.of("GRAMMAR", "VOCAB"),
+                response.stream().map(SkillResponse::getCode).toList());
         assertEquals("Ngữ pháp", response.get(0).getName());
         assertEquals("book", response.get(0).getIcon());
-        assertEquals("VOCAB", response.get(1).getCode());
-        assertNull(response.get(0).getTopicGroups());
+
+        List<TopicGroupResponse> groups = response.get(0).getTopicGroups();
+        assertEquals(
+                List.of(5L, 3L), groups.stream().map(TopicGroupResponse::getId).toList());
+        assertEquals("Du lịch", groups.get(0).getName());
+        assertEquals(
+                List.of("airport", "hotel"),
+                groups.get(0).getTopics().stream().map(t -> t.getSlug()).toList());
+        assertEquals(
+                List.of("present-simple"),
+                groups.get(1).getTopics().stream().map(t -> t.getSlug()).toList());
+
+        // skill chưa có topic vẫn có mặt với topicGroups rỗng
+        assertTrue(response.get(1).getTopicGroups().isEmpty());
+    }
+
+    @Test
+    void getSkills_admin_includesInactiveTopics() {
+        TopicGroup travel = TopicGroup.builder()
+                .id(5L)
+                .type(TopicGroupType.SITUATION)
+                .name("Du lịch")
+                .sortOrder(1)
+                .build();
+        grammar.getTopics()
+                .addAll(List.of(topic(10L, travel, "airport", 1, true), topic(13L, travel, "taxi", 1, false)));
+        when(skillRepository.findAllByOrderByIdAsc()).thenReturn(List.of(grammar));
+
+        List<SkillResponse> response = skillService.getSkills(true);
+
+        assertEquals(
+                List.of("airport", "taxi"),
+                response.get(0).getTopicGroups().get(0).getTopics().stream()
+                        .map(t -> t.getSlug())
+                        .toList());
+    }
+
+    @Test
+    void getSkills_skillWithOnlyInactiveTopics_normalUser_emptyGroups() {
+        TopicGroup travel =
+                TopicGroup.builder().id(5L).name("Du lịch").sortOrder(1).build();
+        grammar.getTopics().add(topic(13L, travel, "taxi", 1, false));
+        when(skillRepository.findAllByOrderByIdAsc()).thenReturn(List.of(grammar));
+
+        assertTrue(skillService.getSkills(false).get(0).getTopicGroups().isEmpty());
     }
 
     @Test
     void getSkills_empty() {
-        when(skillRepository.findAll()).thenReturn(List.of());
+        when(skillRepository.findAllByOrderByIdAsc()).thenReturn(List.of());
 
-        assertTrue(skillService.getSkills().isEmpty());
+        assertTrue(skillService.getSkills(false).isEmpty());
     }
 
     // ===== getSkillById =====
@@ -148,10 +222,6 @@ public class SkillServiceTest {
         assertEquals(
                 List.of("present-simple"),
                 groups.get(1).getTopics().stream().map(t -> t.getSlug()).toList());
-
-        // topic lồng trong group không lặp lại thông tin group / skills
-        assertNull(groups.get(0).getTopics().get(0).getGroupId());
-        assertNull(groups.get(0).getTopics().get(0).getSkills());
     }
 
     @Test

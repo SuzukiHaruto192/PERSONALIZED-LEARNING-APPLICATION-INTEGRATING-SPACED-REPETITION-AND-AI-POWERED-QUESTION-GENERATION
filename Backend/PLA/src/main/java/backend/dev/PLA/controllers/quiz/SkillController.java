@@ -3,6 +3,7 @@ package backend.dev.PLA.controllers.quiz;
 import backend.dev.PLA.dto.request.Quiz.SkillRequest;
 import backend.dev.PLA.dto.response.ApiResponse;
 import backend.dev.PLA.dto.response.quiz.SkillResponse;
+import backend.dev.PLA.security.CustomUserDetail;
 import backend.dev.PLA.services.quiz.SkillService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -12,6 +13,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
@@ -24,10 +26,15 @@ public class SkillController {
     SkillService skillService;
 
     @GetMapping
-    @Operation(summary = "Lấy danh sách skill", description = "Lấy tất cả skill. ví dụ : GRAMMAR, VOCAB, ...")
-    public ResponseEntity<ApiResponse<List<SkillResponse>>> getSkills() {
+    @Operation(
+            summary = "Lấy danh sách skill kèm topic group và topic",
+            description = "Lấy tất cả skill (vd: GRAMMAR, VOCAB...), mỗi skill kèm các topic group và topic thuộc "
+                    + "skill đó, sắp xếp theo sortOrder. User thường chỉ thấy topic đang bật, ADMIN thấy cả topic "
+                    + "đã tắt. Skill chưa có topic trả topicGroups rỗng")
+    public ResponseEntity<ApiResponse<List<SkillResponse>>> getSkills(
+            @AuthenticationPrincipal CustomUserDetail userDetail) {
         return ResponseEntity.ok(ApiResponse.<List<SkillResponse>>builder()
-                .data(skillService.getSkills())
+                .data(skillService.getSkills(TopicController.isAdmin(userDetail)))
                 .build());
     }
 

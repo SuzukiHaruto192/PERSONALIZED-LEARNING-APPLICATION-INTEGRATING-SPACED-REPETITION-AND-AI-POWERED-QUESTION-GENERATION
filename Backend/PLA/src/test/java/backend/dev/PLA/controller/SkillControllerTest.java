@@ -2,6 +2,7 @@ package backend.dev.PLA.controller;
 
 import static org.hamcrest.Matchers.hasSize;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyShort;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
@@ -80,21 +81,40 @@ public class SkillControllerTest {
     // ===== GET /api/v1/skills =====
 
     @Test
-    void getSkills_success() throws Exception {
-        Mockito.when(skillService.getSkills()).thenReturn(List.of(response));
+    void getSkills_admin_returnsSkillGroupTopicTree() throws Exception {
+        response.setTopicGroups(List.of(TopicGroupResponse.builder()
+                .id(5L)
+                .type(TopicGroupType.SITUATION)
+                .name("Du lịch")
+                .topics(List.of(TopicResponse.builder().id(10L).slug("airport").build()))
+                .build()));
+        Mockito.when(skillService.getSkills(true)).thenReturn(List.of(response));
 
         mockMvc.perform(get("/api/v1/skills").with(user(customUserDetail)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data", hasSize(1)))
                 .andExpect(jsonPath("$.data[0].code").value("GRAMMAR"))
-                .andExpect(jsonPath("$.data[0].name").value("Ngữ pháp"));
+                .andExpect(jsonPath("$.data[0].name").value("Ngữ pháp"))
+                .andExpect(jsonPath("$.data[0].topicGroups[0].id").value(5))
+                .andExpect(jsonPath("$.data[0].topicGroups[0].topics[0].slug").value("airport"));
+    }
+
+    @Test
+    void getSkills_normalUser_onlyActive() throws Exception {
+        Mockito.when(skillService.getSkills(false)).thenReturn(List.of());
+
+        mockMvc.perform(get("/api/v1/skills").with(user(normalUser)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data", hasSize(0)));
+
+        Mockito.verify(skillService).getSkills(false);
     }
 
     @Test
     void getSkills_unauthenticated() throws Exception {
         mockMvc.perform(get("/api/v1/skills")).andExpect(status().isUnauthorized());
 
-        Mockito.verify(skillService, Mockito.never()).getSkills();
+        Mockito.verify(skillService, Mockito.never()).getSkills(anyBoolean());
     }
 
     // ===== GET /api/v1/skills/{id} =====

@@ -1,7 +1,6 @@
 package backend.dev.PLA.dto.response.quiz;
 
 import backend.dev.PLA.enums.CefrLevel;
-import java.util.List;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
 
@@ -12,8 +11,6 @@ import lombok.experimental.FieldDefaults;
 @FieldDefaults(level = AccessLevel.PRIVATE)
 public class TopicResponse {
     Long id;
-    Long groupId;
-    String groupName;
     String slug;
     String nameVi;
     String nameEn;
@@ -23,5 +20,4 @@ public class TopicResponse {
     String description;
     Integer sortBy;
     Boolean isActive;
-    List<SkillResponse> skills;
 }

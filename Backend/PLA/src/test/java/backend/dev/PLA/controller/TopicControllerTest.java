@@ -15,6 +15,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import backend.dev.PLA.dto.request.Quiz.TopicRequest;
+import backend.dev.PLA.dto.request.Quiz.UpdateTopicRequest;
 import backend.dev.PLA.dto.response.quiz.TopicResponse;
 import backend.dev.PLA.entities.user.User;
 import backend.dev.PLA.enums.CefrLevel;
@@ -50,6 +51,7 @@ public class TopicControllerTest {
     private CustomUserDetail customUserDetail;
     private CustomUserDetail normalUser;
     private TopicRequest request;
+    private UpdateTopicRequest updateRequest;
     private TopicResponse response;
 
     @BeforeEach
@@ -72,6 +74,15 @@ public class TopicControllerTest {
                 .level(CefrLevel.A2)
                 .sortBy(0)
                 .skillIds(Set.of((short) 1))
+                .build();
+
+        updateRequest = UpdateTopicRequest.builder()
+                .idTopicGroup(5L)
+                .slug("airport")
+                .nameVi("Sân bay")
+                .nameEn("Airport")
+                .level(CefrLevel.A2)
+                .sortBy(0)
                 .build();
 
         response = TopicResponse.builder()
@@ -222,24 +233,24 @@ public class TopicControllerTest {
 
     @Test
     void updateTopic_success() throws Exception {
-        Mockito.when(topicService.updateTopic(eq(1L), any(TopicRequest.class))).thenReturn(response);
+        Mockito.when(topicService.updateTopic(eq(1L), any(UpdateTopicRequest.class))).thenReturn(response);
 
         mockMvc.perform(put("/api/v1/topics/1")
                         .with(user(customUserDetail))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(request)))
+                        .content(objectMapper.writeValueAsString(updateRequest)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.id").value(1));
     }
 
     @Test
     void updateTopic_negativeSortBy_badRequest() throws Exception {
-        request.setSortBy(-1);
+        updateRequest.setSortBy(-1);
 
         mockMvc.perform(put("/api/v1/topics/1")
                         .with(user(customUserDetail))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(request)))
+                        .content(objectMapper.writeValueAsString(updateRequest)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors.sortBy").exists());
 
@@ -248,13 +259,13 @@ public class TopicControllerTest {
 
     @Test
     void updateTopic_notFound() throws Exception {
-        Mockito.when(topicService.updateTopic(eq(99L), any(TopicRequest.class)))
+        Mockito.when(topicService.updateTopic(eq(99L), any(UpdateTopicRequest.class)))
                 .thenThrow(new AppException(ErrorCode.TOPIC_NOT_FOUND));
 
         mockMvc.perform(put("/api/v1/topics/99")
                         .with(user(customUserDetail))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(request)))
+                        .content(objectMapper.writeValueAsString(updateRequest)))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value(ErrorCode.TOPIC_NOT_FOUND.getCode()));
     }
@@ -344,7 +355,7 @@ public class TopicControllerTest {
         mockMvc.perform(put("/api/v1/topics/1")
                         .with(user(normalUser))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(request)))
+                        .content(objectMapper.writeValueAsString(updateRequest)))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(ErrorCode.ACCESS_DENIED.getCode()));
 

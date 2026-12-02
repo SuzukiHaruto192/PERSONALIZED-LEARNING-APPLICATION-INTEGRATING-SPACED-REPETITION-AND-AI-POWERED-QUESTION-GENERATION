@@ -1,6 +1,7 @@
 package backend.dev.PLA.controllers.quiz;
 
 import backend.dev.PLA.dto.request.Quiz.TopicRequest;
+import backend.dev.PLA.dto.request.Quiz.UpdateTopicRequest;
 import backend.dev.PLA.dto.response.ApiResponse;
 import backend.dev.PLA.dto.response.quiz.TopicResponse;
 import backend.dev.PLA.enums.Role;
@@ -67,7 +68,7 @@ public class TopicController {
     @PutMapping("/{id}")
     @Operation(summary = "Cập nhật topic", description = "Cập nhật toàn bộ thông tin topic theo id")
     public ResponseEntity<ApiResponse<TopicResponse>> updateTopic(
-            @PathVariable Long id, @Validated @RequestBody TopicRequest request) {
+            @PathVariable Long id, @Validated @RequestBody UpdateTopicRequest request) {
         return ResponseEntity.ok(ApiResponse.<TopicResponse>builder()
                 .data(topicService.updateTopic(id, request))
                 .build());

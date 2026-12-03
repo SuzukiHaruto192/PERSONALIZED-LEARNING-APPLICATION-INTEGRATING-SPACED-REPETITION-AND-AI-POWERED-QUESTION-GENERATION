@@ -97,7 +97,7 @@ public class PassageController {
             })
     public ResponseEntity<ApiResponse<PassageResponse>> getPassage(
             @AuthenticationPrincipal CustomUserDetail userDetail, @PathVariable Long id) {
-        return ResponseEntity.ok(ApiResponse.success(passageService.getPassage(userDetail.getId(), id , false)));
+        return ResponseEntity.ok(ApiResponse.success(passageService.getPassage(userDetail.getId(), id, false)));
     }
 
     @DeleteMapping("/passages/{id}")

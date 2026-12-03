@@ -233,7 +233,8 @@ public class TopicControllerTest {
 
     @Test
     void updateTopic_success() throws Exception {
-        Mockito.when(topicService.updateTopic(eq(1L), any(UpdateTopicRequest.class))).thenReturn(response);
+        Mockito.when(topicService.updateTopic(eq(1L), any(UpdateTopicRequest.class)))
+                .thenReturn(response);
 
         mockMvc.perform(put("/api/v1/topics/1")
                         .with(user(customUserDetail))

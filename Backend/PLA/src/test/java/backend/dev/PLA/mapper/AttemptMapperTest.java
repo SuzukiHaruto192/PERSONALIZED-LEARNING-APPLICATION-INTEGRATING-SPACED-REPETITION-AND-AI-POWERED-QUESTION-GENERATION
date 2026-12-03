@@ -16,6 +16,8 @@ import backend.dev.PLA.entities.quiz.Option;
 import backend.dev.PLA.entities.quiz.Quiz;
 import backend.dev.PLA.entities.quiz.QuizAttempt;
 import backend.dev.PLA.entities.quiz.Skill;
+import backend.dev.PLA.entities.quiz.Topic;
+import backend.dev.PLA.services.quiz.TopicProgressService;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -24,8 +26,14 @@ class AttemptMapperTest {
 
     private final Skill reading =
             Skill.builder().id((short) 2).code("READING").name("Reading").build();
-    private final Quiz quiz =
-            Quiz.builder().id(1L).title("Quiz A").skill(reading).build();
+    private final Topic dailyRoutine =
+            Topic.builder().id(5L).nameVi("Thói quen hằng ngày").build();
+    private final Quiz quiz = Quiz.builder()
+            .id(1L)
+            .title("Quiz A")
+            .skill(reading)
+            .topic(dailyRoutine)
+            .build();
     private final Instant now = Instant.parse("2026-11-18T08:00:00Z");
     private final QuizAttempt attempt = QuizAttempt.builder()
             .id(3L)
@@ -54,12 +62,73 @@ class AttemptMapperTest {
         assertEquals(1L, response.getQuiz().getId());
         assertEquals("Quiz A", response.getQuiz().getName());
         assertEquals(2L, response.getSkill().getId());
+        assertEquals("READING", response.getSkill().getCode());
         assertEquals("Reading", response.getSkill().getName());
+        assertEquals(5L, response.getTopic().getId());
+        assertEquals("Thói quen hằng ngày", response.getTopic().getName());
+        assertNull(response.getCustomTopic());
         assertEquals(now, response.getStartedAt());
         assertEquals(now, response.getSubmittedAt());
         assertEquals(1, response.getCorrectCount());
         assertEquals(3, response.getTotalQuestions());
+        assertEquals(3.3, response.getScore());
         assertNull(response.getQuestions());
+    }
+
+    @Test
+    void toAttemptResponse_score_isOn10PointScale() {
+        attempt.setCorrectCount(3);
+        assertEquals(10.0, AttemptMapper.toAttemptResponse(attempt).getScore());
+        // 6.666... làm tròn HALF_UP 1 chữ số
+        attempt.setCorrectCount(2);
+        assertEquals(6.7, AttemptMapper.toAttemptResponse(attempt).getScore());
+        // 2/8 = 2.5, 1/8 = 1.25 -> 1.3 (HALF_UP)
+        attempt.setTotalQuestions(8);
+        assertEquals(2.5, AttemptMapper.toAttemptResponse(attempt).getScore());
+        attempt.setCorrectCount(1);
+        assertEquals(1.3, AttemptMapper.toAttemptResponse(attempt).getScore());
+        attempt.setTotalQuestions(3);
+        attempt.setCorrectCount(0);
+        assertEquals(0.0, AttemptMapper.toAttemptResponse(attempt).getScore());
+    }
+
+    @Test
+    void toAttemptResponse_score_matchesTopicProgressScore() {
+        for (int total = 1; total <= 12; total++) {
+            for (int correct = 0; correct <= total; correct++) {
+                attempt.setCorrectCount(correct);
+                attempt.setTotalQuestions(total);
+                assertEquals(
+                        TopicProgressService.calculateScore(correct, total).doubleValue(),
+                        AttemptMapper.toAttemptResponse(attempt).getScore());
+            }
+        }
+    }
+
+    @Test
+    void toAttemptResponse_unsubmitted_scoreIsNull() {
+        attempt.setSubmittedAt(null);
+        attempt.setCorrectCount(null);
+        assertNull(AttemptMapper.toAttemptResponse(attempt).getScore());
+    }
+
+    @Test
+    void toAttemptResponse_zeroOrNullTotal_scoreIsNull() {
+        attempt.setTotalQuestions(0);
+        assertNull(AttemptMapper.toAttemptResponse(attempt).getScore());
+        attempt.setTotalQuestions(null);
+        assertNull(AttemptMapper.toAttemptResponse(attempt).getScore());
+    }
+
+    @Test
+    void toAttemptResponse_customTopic_topicIsNull() {
+        quiz.setTopic(null);
+        quiz.setCustomTopic("Du lịch Đà Lạt");
+
+        AttemptResponse response = AttemptMapper.toAttemptResponse(attempt);
+
+        assertNull(response.getTopic());
+        assertEquals("Du lịch Đà Lạt", response.getCustomTopic());
     }
 
     @Test

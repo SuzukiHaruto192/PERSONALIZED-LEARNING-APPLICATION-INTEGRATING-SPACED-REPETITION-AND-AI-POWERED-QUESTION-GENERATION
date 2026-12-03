@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import backend.dev.PLA.dto.request.Quiz.AttemptAnswerRequest;
 import backend.dev.PLA.dto.request.Quiz.AttemptRequest;
 import backend.dev.PLA.dto.request.Quiz.AttemptSearchRequest;
+import backend.dev.PLA.dto.request.Quiz.RecentAttemptRequest;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
@@ -87,5 +88,24 @@ class AttemptRequestValidationTest {
                 Set.of("PAGE_SIZE_INVALID"),
                 messages(AttemptSearchRequest.builder().size(101).build()));
         assertTrue(messages(AttemptSearchRequest.builder().size(100).build()).isEmpty());
+    }
+
+    @Test
+    void recentRequest_defaultIs90Days() {
+        RecentAttemptRequest request = new RecentAttemptRequest();
+        assertEquals(90, request.getDays());
+        assertTrue(messages(request).isEmpty());
+    }
+
+    @Test
+    void recentRequest_daysMustBeBetween1And90() {
+        assertEquals(
+                Set.of("ATTEMPT_DAYS_INVALID"),
+                messages(RecentAttemptRequest.builder().days(0).build()));
+        assertEquals(
+                Set.of("ATTEMPT_DAYS_INVALID"),
+                messages(RecentAttemptRequest.builder().days(91).build()));
+        assertTrue(messages(RecentAttemptRequest.builder().days(1).build()).isEmpty());
+        assertTrue(messages(RecentAttemptRequest.builder().days(90).build()).isEmpty());
     }
 }

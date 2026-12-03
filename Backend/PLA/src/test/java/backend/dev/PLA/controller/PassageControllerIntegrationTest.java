@@ -100,7 +100,8 @@ class PassageControllerIntegrationTest {
                     .andExpect(jsonPath("$.data[1].questions[*].id", contains((int) q3)))
                     .andExpect(jsonPath("$.data[0].questions[0].options", hasSize(1)))
                     // API lấy đề: không lộ đáp án
-                    .andExpect(jsonPath("$.data[0].questions[0].options[0].isCorrect").doesNotExist())
+                    .andExpect(jsonPath("$.data[0].questions[0].options[0].isCorrect")
+                            .doesNotExist())
                     .andExpect(jsonPath("$.data[0].questions[0].correctText").doesNotExist());
         }
 

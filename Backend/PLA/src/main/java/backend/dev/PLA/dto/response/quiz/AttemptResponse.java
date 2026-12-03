@@ -16,11 +16,16 @@ public class AttemptResponse {
 
     RefResponse quiz;
 
-    RefResponse skill;
+    SkillRefResponse skill;
+
+    RefResponse topic;
+    String customTopic;
+
     Instant startedAt;
     Instant submittedAt;
     Integer correctCount;
     Integer totalQuestions;
+    Double score;
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     List<AttemptQuestionResponse> questions;

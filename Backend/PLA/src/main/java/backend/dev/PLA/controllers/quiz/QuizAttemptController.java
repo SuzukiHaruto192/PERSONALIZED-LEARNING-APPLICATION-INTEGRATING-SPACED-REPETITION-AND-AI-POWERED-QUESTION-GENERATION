@@ -2,6 +2,7 @@ package backend.dev.PLA.controllers.quiz;
 
 import backend.dev.PLA.dto.request.Quiz.AttemptRequest;
 import backend.dev.PLA.dto.request.Quiz.AttemptSearchRequest;
+import backend.dev.PLA.dto.request.Quiz.RecentAttemptRequest;
 import backend.dev.PLA.dto.response.ApiResponse;
 import backend.dev.PLA.dto.response.PageResponse;
 import backend.dev.PLA.dto.response.quiz.AttemptResponse;
@@ -12,6 +13,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import java.util.List;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -44,11 +46,14 @@ public class QuizAttemptController {
               "data": {
                 "id": 3,
                 "quiz": { "id": 1, "name": "Present Simple - Daily routines" },
-                "skill": { "id": 2, "name": "Reading" },
+                "skill": { "id": 2, "code": "READING", "name": "Reading" },
+                "topic": { "id": 5, "name": "Thói quen hằng ngày" },
+                "customTopic": null,
                 "startedAt": "2026-11-18T08:00:00Z",
                 "submittedAt": "2026-11-18T08:12:30Z",
                 "correctCount": 2,
                 "totalQuestions": 3,
+                "score": 6.7,
                 "questions": [
                   {
                     "question": {
@@ -95,11 +100,14 @@ public class QuizAttemptController {
               "data": {
                 "id": 3,
                 "quiz": { "id": 1, "name": "Present Simple - Daily routines" },
-                "skill": { "id": 2, "name": "Reading" },
+                "skill": { "id": 2, "code": "READING", "name": "Reading" },
+                "topic": { "id": 5, "name": "Thói quen hằng ngày" },
+                "customTopic": null,
                 "startedAt": "2026-11-18T08:00:00Z",
                 "submittedAt": null,
                 "correctCount": null,
-                "totalQuestions": 3
+                "totalQuestions": 3,
+                "score": null
               },
               "timestamp": "2026-11-18T08:00:00Z"
             }
@@ -127,7 +135,8 @@ public class QuizAttemptController {
             summary = "Tất cả lịch sử làm bài của tôi",
             description =
                     "Phân trang, lượt nộp mới nhất trước. Mỗi lượt chỉ gồm thông tin tổng quát (không có answers); "
-                            + "xem chi tiết từng câu qua GET /api/v1/quizzes/{id}/attempts.",
+                            + "xem chi tiết từng câu qua GET /api/v1/quizzes/{id}/attempts. Lấy theo số ngày gần "
+                            + "nhất (không phân trang) dùng GET /api/v1/quizzes/attempts/recent.",
             responses = {
                 @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200"),
                 @io.swagger.v3.oas.annotations.responses.ApiResponse(
@@ -138,6 +147,28 @@ public class QuizAttemptController {
             @AuthenticationPrincipal CustomUserDetail userDetail,
             @ParameterObject @Validated @ModelAttribute AttemptSearchRequest request) {
         return ResponseEntity.ok(ApiResponse.success(quizAttemptService.getMyAttempts(userDetail.getId(), request)));
+    }
+
+    @GetMapping("/attempts/recent")
+    @Operation(
+            summary = "Lịch sử làm bài của tôi trong N ngày gần nhất",
+            description =
+                    "Các lượt đã nộp trong `days` ngày lịch gần nhất, tính cả hôm nay theo múi giờ app (mặc định 90, "
+                            + "tối đa 90; vd days=30 lấy từ 0h của ngày hôm nay - 29), "
+                            + "không phân trang, lượt nộp mới nhất trước. Mỗi lượt chỉ gồm thông tin tổng quát "
+                            + "(không có answers); xem chi tiết từng câu qua GET /api/v1/quizzes/{id}/attempts.",
+            responses = {
+                @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200"),
+                @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                        responseCode = "400",
+                        description =
+                                "code 1006, errors.days = ATTEMPT_DAYS_INVALID (days ngoài 1..90) hoặc days sai kiểu")
+            })
+    public ResponseEntity<ApiResponse<List<AttemptResponse>>> getRecentAttempts(
+            @AuthenticationPrincipal CustomUserDetail userDetail,
+            @ParameterObject @Validated @ModelAttribute RecentAttemptRequest request) {
+        return ResponseEntity.ok(
+                ApiResponse.success(quizAttemptService.getRecentAttempts(userDetail.getId(), request)));
     }
 
     @GetMapping("/{id}/attempts")

@@ -226,9 +226,12 @@ class QuestionControllerIntegrationTest {
                 .andExpect(jsonPath("$.data.passages[0].questions", hasSize(2)))
                 .andExpect(jsonPath("$.data.passages[0].questions[*].id", contains((int) first, (int) second)))
                 .andExpect(jsonPath("$.data.passages[0].questions[0].options[*].content", contains("A", "B")))
-                .andExpect(jsonPath("$.data.passages[0].questions[0].options[*].isCorrect").isEmpty())
-                .andExpect(jsonPath("$.data.passages[0].questions[0].correctText").doesNotExist())
-                .andExpect(jsonPath("$.data.passages[0].questions[0].isComplete").doesNotExist());
+                .andExpect(jsonPath("$.data.passages[0].questions[0].options[*].isCorrect")
+                        .isEmpty())
+                .andExpect(
+                        jsonPath("$.data.passages[0].questions[0].correctText").doesNotExist())
+                .andExpect(
+                        jsonPath("$.data.passages[0].questions[0].isComplete").doesNotExist());
     }
 
     @Test

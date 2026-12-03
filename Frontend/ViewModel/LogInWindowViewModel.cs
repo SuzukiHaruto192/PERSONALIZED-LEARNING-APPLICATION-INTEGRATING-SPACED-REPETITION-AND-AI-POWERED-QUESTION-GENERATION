@@ -123,12 +123,12 @@ namespace Frontend.ViewModel
             isBusy = true;
             try
             {
-                var result = await APIClient.PostAsync<string>(LoginUrl,
+                var result = await APIClient.PostAsync<AuthResponse>(LoginUrl,
                     new LoginRequest { Username = username.Trim(), Password = password });
 
-                if (result.IsSuccess && !string.IsNullOrEmpty(result.Data))
+                if (result.IsSuccess && result.Data is { } auth && !string.IsNullOrEmpty(auth.AccessToken))
                 {
-                    Session.Start(result.Data);
+                    Session.Start(auth.AccessToken, auth.RefreshToken);
                     password = "";
                     ClearPassword?.Invoke();
                     LoginSucceeded?.Invoke();
@@ -144,7 +144,7 @@ namespace Frontend.ViewModel
             }
         }
 
-        private void HandleLoginError(APIResponse<string> result)
+        private void HandleLoginError(APIResponse<AuthResponse> result)
         {
             switch (result.Code)
             {

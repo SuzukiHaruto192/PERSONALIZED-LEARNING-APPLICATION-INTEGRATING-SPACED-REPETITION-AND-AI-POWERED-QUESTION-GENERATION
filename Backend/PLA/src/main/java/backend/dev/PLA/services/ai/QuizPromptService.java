@@ -254,6 +254,11 @@ public class QuizPromptService {
         appendTag(
                 sb,
                 "rule",
+                "Mọi passage phải lấy bối cảnh của <topic>; <title> chỉ dùng để người dùng đặt tên , không thay"
+                        + " đổi chủ đề.");
+        appendTag(
+                sb,
+                "rule",
                 "SINGLE_CHOICE: " + MIN_OPTIONS + "-" + MAX_OPTIONS
                         + " đáp án không trùng nhau, đúng 1 đáp án isCorrect=true, correctText=null.");
         appendTag(

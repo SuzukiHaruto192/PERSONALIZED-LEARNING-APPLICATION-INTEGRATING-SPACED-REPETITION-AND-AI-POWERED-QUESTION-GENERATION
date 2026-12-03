@@ -42,6 +42,9 @@ services:
       ATTEMPT_ABANDON_AFTER_DAYS: ${ATTEMPT_ABANDON_AFTER_DAYS:-7}
       TZ: Asia/Ho_Chi_Minh
       # Schema is created/migrated by Flyway (src/main/resources/db/migration) on startup
+      GEMINI_TTS_API_KEY: ${GEMINI_TTS_API_KEY:-${GOOGLE_API_KEY}}
+      GEMINI_TTS_MODEL: ${GEMINI_TTS_MODEL:-gemini-3.8-flash-lite-tts}
+      TTS_VOICE: ${TTS_VOICE:-Kore}
     ports:
       - "8080:8080"
 

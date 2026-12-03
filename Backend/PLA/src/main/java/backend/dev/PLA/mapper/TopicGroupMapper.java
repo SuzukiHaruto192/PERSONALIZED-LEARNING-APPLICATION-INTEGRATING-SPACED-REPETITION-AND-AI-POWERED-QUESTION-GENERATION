@@ -3,7 +3,9 @@ package backend.dev.PLA.mapper;
 import backend.dev.PLA.dto.request.Quiz.TopicGroupRequest;
 import backend.dev.PLA.dto.request.Quiz.UpdateTopicGroupRequest;
 import backend.dev.PLA.dto.response.quiz.TopicGroupResponse;
+import backend.dev.PLA.entities.quiz.Topic;
 import backend.dev.PLA.entities.quiz.TopicGroup;
+import java.util.List;
 
 public class TopicGroupMapper {
     public static TopicGroup requestToTopicGroup(TopicGroupRequest topicGroupRequest) {
@@ -46,5 +48,13 @@ public class TopicGroupMapper {
                 .name(topicGroup.getName())
                 .orderBy(topicGroup.getSortOrder())
                 .build();
+    }
+
+    // Group kèm danh sách topic đã được service lọc/sắp xếp sẵn
+    public static TopicGroupResponse topicGroupToTopicGroupResponse(TopicGroup topicGroup, List<Topic> topics) {
+        TopicGroupResponse response = topicGroupToTopicGroupResponse(topicGroup);
+        response.setTopics(
+                topics.stream().map(TopicMapper::topicToTopicResponse).toList());
+        return response;
     }
 }

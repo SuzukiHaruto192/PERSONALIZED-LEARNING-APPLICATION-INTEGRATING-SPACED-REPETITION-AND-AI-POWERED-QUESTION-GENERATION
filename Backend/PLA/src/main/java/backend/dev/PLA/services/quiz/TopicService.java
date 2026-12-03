@@ -1,6 +1,7 @@
 package backend.dev.PLA.services.quiz;
 
 import backend.dev.PLA.dto.request.Quiz.TopicRequest;
+import backend.dev.PLA.dto.request.Quiz.UpdateTopicRequest;
 import backend.dev.PLA.dto.response.quiz.TopicResponse;
 import backend.dev.PLA.entities.quiz.Skill;
 import backend.dev.PLA.entities.quiz.Topic;
@@ -76,18 +77,15 @@ public class TopicService {
     }
 
     @Transactional(rollbackFor = Exception.class)
-    public TopicResponse updateTopic(Long id, TopicRequest request) {
+    public TopicResponse updateTopic(Long id, UpdateTopicRequest request) {
         Topic topic = findTopicById(id);
         TopicGroup group = findTopicGroupById(request.getIdTopicGroup());
         if (topicRepository.existsBySlugAndIdNot(normalizeSlug(request.getSlug()), id)) {
             throw new AppException(ErrorCode.TOPIC_SLUG_EXISTED);
         }
 
-        Set<Skill> skills = findSkillsByIds(request.getSkillIds());
-
         TopicMapper.updateTopic(topic, request, group);
-        topic.getSkills().clear();
-        topic.getSkills().addAll(skills);
+
         try {
             return TopicMapper.topicToTopicResponse(topicRepository.saveAndFlush(topic));
         } catch (DataIntegrityViolationException e) {

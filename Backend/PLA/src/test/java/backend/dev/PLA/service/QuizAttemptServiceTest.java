@@ -24,6 +24,7 @@ import backend.dev.PLA.dto.response.quiz.AttemptAnswerResponse;
 import backend.dev.PLA.dto.response.quiz.AttemptQuestionResponse;
 import backend.dev.PLA.dto.response.quiz.AttemptResponse;
 import backend.dev.PLA.dto.response.quiz.OptionResponse;
+import backend.dev.PLA.dto.response.quiz.PassageResponse;
 import backend.dev.PLA.dto.response.quiz.QuestionResponse;
 import backend.dev.PLA.dto.response.quiz.QuizAttemptHistoryResponse;
 import backend.dev.PLA.dto.response.quiz.QuizResponse;
@@ -351,7 +352,6 @@ class QuizAttemptServiceTest {
                     List.of(101L, 102L, 103L),
                     questions.stream().map(q -> q.getQuestion().getId()).toList());
             QuestionResponse first = questions.get(0).getQuestion();
-            assertEquals(QUIZ_ID, first.getQuizId());
             assertEquals(
                     List.of(11L, 12L),
                     first.getOptions().stream().map(OptionResponse::getId).toList());
@@ -634,9 +634,11 @@ class QuizAttemptServiceTest {
         void initQuizResponse() {
             quizResponse = QuizResponse.builder()
                     .id(QUIZ_ID)
-                    .questions(List.of(
-                            QuestionResponse.builder().id(101L).build(),
-                            QuestionResponse.builder().id(102L).build()))
+                    .passages(List.of(PassageResponse.builder()
+                            .questions(List.of(
+                                    QuestionResponse.builder().id(101L).build(),
+                                    QuestionResponse.builder().id(102L).build()))
+                            .build()))
                     .build();
         }
 

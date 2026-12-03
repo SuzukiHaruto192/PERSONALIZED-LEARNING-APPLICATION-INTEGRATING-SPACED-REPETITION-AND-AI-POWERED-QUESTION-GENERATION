@@ -1,7 +1,10 @@
 package backend.dev.PLA.dto.response.quiz;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
+
+import java.util.List;
 
 @Data
 @AllArgsConstructor
@@ -15,4 +18,7 @@ public class PassageResponse {
     String content;
     String audioUrl;
     long questionCount;
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    List<QuestionResponse> questions;
 }

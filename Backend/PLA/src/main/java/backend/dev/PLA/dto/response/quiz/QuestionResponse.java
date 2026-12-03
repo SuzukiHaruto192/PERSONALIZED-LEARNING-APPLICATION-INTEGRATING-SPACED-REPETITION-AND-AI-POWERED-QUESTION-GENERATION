@@ -13,10 +13,11 @@ import lombok.experimental.FieldDefaults;
 @FieldDefaults(level = AccessLevel.PRIVATE)
 public class QuestionResponse {
     Long id;
-    Long quizId;
-    Long passageId;
+
     Short position;
+
     QuestionType type;
+
     String content;
 
     // Đáp án: chỉ có trong response nộp bài và lịch sử lượt làm; API lấy đề để null → không có trong JSON

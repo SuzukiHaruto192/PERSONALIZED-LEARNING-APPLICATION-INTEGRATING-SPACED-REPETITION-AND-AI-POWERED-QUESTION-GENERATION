@@ -855,12 +855,14 @@ class QuizAttemptControllerIntegrationTest {
             mockMvc.perform(get("/api/v1/quizzes/{id}/attempts", quizId).with(as(userA)))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.data.quiz.id").value(quizId))
-                    .andExpect(jsonPath("$.data.quiz.questions", hasSize(3)))
-                    .andExpect(jsonPath("$.data.quiz.questions[0].options", hasSize(2)))
+                    .andExpect(jsonPath("$.data.quiz.questions").doesNotExist())
+                    .andExpect(jsonPath("$.data.quiz.passages", hasSize(1)))
+                    .andExpect(jsonPath("$.data.quiz.passages[0].questions", hasSize(3)))
+                    .andExpect(jsonPath("$.data.quiz.passages[0].questions[0].options", hasSize(2)))
                     // Lịch sử lượt làm có đáp án
-                    .andExpect(jsonPath("$.data.quiz.questions[0].options[1].isCorrect")
+                    .andExpect(jsonPath("$.data.quiz.passages[0].questions[0].options[1].isCorrect")
                             .value(true))
-                    .andExpect(jsonPath("$.data.quiz.questions[0].isComplete").value(true))
+                    .andExpect(jsonPath("$.data.quiz.passages[0].questions[0].isComplete").value(true))
                     .andExpect(jsonPath("$.data.attempts[0].questions[1].question.correctText")
                             .value("goes"))
                     .andExpect(jsonPath("$.data.attempts[*].id", contains((int) second, (int) first)))
@@ -996,16 +998,26 @@ class QuizAttemptControllerIntegrationTest {
                 status);
     }
 
+    // Câu hỏi luôn thuộc passage position 1 của quiz (tạo nếu chưa có): chi tiết quiz chỉ trả câu hỏi trong passage
     long insertQuestion(long quiz, int position, String type) {
         String correctText = "FILL_BLANK".equals(type) ? "goes" : null;
         return jdbc.queryForObject(
-                "INSERT INTO questions (quiz_id, position, type, content, correct_text) "
-                        + "VALUES (?, ?, ?, 'Question?', ?) RETURNING id",
+                "INSERT INTO questions (quiz_id, passage_id, position, type, content, correct_text) "
+                        + "VALUES (?, ?, ?, ?, 'Question?', ?) RETURNING id",
                 Long.class,
                 quiz,
+                firstPassageOf(quiz),
                 position,
                 type,
                 correctText);
+    }
+
+    long firstPassageOf(long quiz) {
+        jdbc.update(
+                "INSERT INTO passages (quiz_id, position, content) VALUES (?, 1, 'Passage') "
+                        + "ON CONFLICT (quiz_id, position) DO NOTHING",
+                quiz);
+        return jdbc.queryForObject("SELECT id FROM passages WHERE quiz_id = ? AND position = 1", Long.class, quiz);
     }
 
     long insertOption(long questionId, int position, boolean isCorrect) {

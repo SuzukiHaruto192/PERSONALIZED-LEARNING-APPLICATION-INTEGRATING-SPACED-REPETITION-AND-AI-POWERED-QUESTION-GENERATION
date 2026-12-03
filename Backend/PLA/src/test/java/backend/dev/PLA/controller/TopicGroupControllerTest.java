@@ -68,24 +68,61 @@ public class TopicGroupControllerTest {
                 User.builder().id(2L).username("normal").password("123456").build());
     }
 
+    // ===== GET /api/v1/topic-groups =====
+
+    @Test
+    void getTopicGroups_admin_returnsGroupsWithTopics() throws Exception {
+        TopicGroupResponse groupResponse = TopicGroupResponse.builder()
+                .id(5L)
+                .type(TopicGroupType.SITUATION)
+                .name("Du lịch")
+                .orderBy(1)
+                .topics(List.of(
+                        TopicResponse.builder().id(1L).slug("airport").build(),
+                        TopicResponse.builder().id(2L).slug("hotel").build()))
+                .build();
+        Mockito.when(topicGroupService.getTopicGroup(true)).thenReturn(List.of(groupResponse));
+
+        mockMvc.perform(get("/api/v1/topic-groups").with(user(customUserDetail)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data", hasSize(1)))
+                .andExpect(jsonPath("$.data[0].id").value(5))
+                .andExpect(jsonPath("$.data[0].name").value("Du lịch"))
+                .andExpect(jsonPath("$.data[0].topics", hasSize(2)))
+                .andExpect(jsonPath("$.data[0].topics[0].slug").value("airport"))
+                .andExpect(jsonPath("$.data[0].topics[1].slug").value("hotel"));
+    }
+
+    @Test
+    void getTopicGroups_normalUser_onlyActive() throws Exception {
+        Mockito.when(topicGroupService.getTopicGroup(false)).thenReturn(List.of());
+
+        mockMvc.perform(get("/api/v1/topic-groups").with(user(normalUser)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data", hasSize(0)));
+
+        Mockito.verify(topicGroupService).getTopicGroup(false);
+    }
+
+    @Test
+    void getTopicGroups_unauthenticated() throws Exception {
+        mockMvc.perform(get("/api/v1/topic-groups")).andExpect(status().isUnauthorized());
+
+        Mockito.verify(topicGroupService, Mockito.never()).getTopicGroup(anyBoolean());
+    }
+
     // ===== GET /api/v1/topic-groups/{id}/topics =====
 
     @Test
     void getTopicsByGroup_success() throws Exception {
-        TopicResponse topic = TopicResponse.builder()
-                .id(1L)
-                .groupId(5L)
-                .groupName("Du lịch")
-                .slug("airport")
-                .nameVi("Sân bay")
-                .build();
+        TopicResponse topic =
+                TopicResponse.builder().id(1L).slug("airport").nameVi("Sân bay").build();
         Mockito.when(topicService.getTopicsByGroup(5L, true)).thenReturn(List.of(topic));
 
         mockMvc.perform(get("/api/v1/topic-groups/5/topics").with(user(customUserDetail)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data", hasSize(1)))
                 .andExpect(jsonPath("$.data[0].id").value(1))
-                .andExpect(jsonPath("$.data[0].groupId").value(5))
                 .andExpect(jsonPath("$.data[0].slug").value("airport"));
     }
 

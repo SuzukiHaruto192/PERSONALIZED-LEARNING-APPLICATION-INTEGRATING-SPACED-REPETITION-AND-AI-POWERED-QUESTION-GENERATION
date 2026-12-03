@@ -32,11 +32,14 @@ public class TopicGroupController {
 
     @GetMapping
     @Operation(
-            summary = "Lấy danh sách topic group",
-            description = "ấy danh sách topic group . ví dụ : thì hiện tại , du lịch ,... ")
-    public ResponseEntity<ApiResponse<List<TopicGroupResponse>>> getTopicGroups() {
+            summary = "Lấy danh sách topic group kèm topic",
+            description = "Lấy mọi topic group (vd: thì hiện tại, du lịch...) kèm các topic thuộc group, sắp xếp theo "
+                    + "sortOrder. User thường chỉ thấy topic đang bật, ADMIN thấy cả topic đã tắt. "
+                    + "Group chưa có topic trả topics rỗng")
+    public ResponseEntity<ApiResponse<List<TopicGroupResponse>>> getTopicGroups(
+            @AuthenticationPrincipal CustomUserDetail userDetail) {
         return ResponseEntity.ok(ApiResponse.<List<TopicGroupResponse>>builder()
-                .data(topicGroupService.getTopicGroup())
+                .data(topicGroupService.getTopicGroup(TopicController.isAdmin(userDetail)))
                 .build());
     }
 

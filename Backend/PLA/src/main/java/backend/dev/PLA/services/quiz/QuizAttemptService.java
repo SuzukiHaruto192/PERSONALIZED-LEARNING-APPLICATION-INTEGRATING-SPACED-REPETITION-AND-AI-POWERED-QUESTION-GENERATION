@@ -90,7 +90,10 @@ public class QuizAttemptService {
         Map<Long, List<AttemptAnswer>> answersByAttempt = attemptAnswerRepository.findByAttemptIds(ids).stream()
                 .collect(Collectors.groupingBy(a -> a.getId().getAttemptId(), Collectors.toList()));
 
-        List<QuestionResponse> questions = quiz.getQuestions();
+        // Câu hỏi nằm trong từng passage (passage đã sắp theo position, câu hỏi trong passage cũng vậy)
+        List<QuestionResponse> questions = quiz.getPassages().stream()
+                .flatMap(p -> p.getQuestions().stream())
+                .toList();
         return QuizAttemptHistoryResponse.builder()
                 .quiz(quiz)
                 .attempts(attempts.stream()

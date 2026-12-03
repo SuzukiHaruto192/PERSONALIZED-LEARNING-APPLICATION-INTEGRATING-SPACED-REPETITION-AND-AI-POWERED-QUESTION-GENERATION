@@ -44,11 +44,6 @@ public class QuestionMapper {
                 .toList();
         QuestionResponse.QuestionResponseBuilder builder = QuestionResponse.builder()
                 .id(question.getId())
-                .quizId(question.getQuiz().getId())
-                .passageId(
-                        question.getPassage() == null
-                                ? null
-                                : question.getPassage().getId())
                 .position(question.getPosition())
                 .type(question.getType())
                 .content(question.getContent())

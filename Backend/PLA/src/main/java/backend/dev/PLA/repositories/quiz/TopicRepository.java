@@ -4,7 +4,6 @@ import backend.dev.PLA.entities.quiz.Topic;
 import backend.dev.PLA.enums.TopicGroupType;
 import java.util.List;
 import java.util.Optional;
-import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -32,18 +31,14 @@ public interface TopicRepository extends JpaRepository<Topic, Long> {
     @Query("SELECT t FROM Topic t WHERE t.id = :id AND t.group.type = :type")
     Optional<Topic> findByIdAndGroupType(@Param("id") Long id, @Param("type") TopicGroupType type);
 
-    @EntityGraph(attributePaths = {"group", "skills"})
     List<Topic> findByGroupIdOrderBySortOrderAsc(Long groupId);
 
-    @EntityGraph(attributePaths = {"group", "skills"})
     List<Topic> findAllByOrderBySortOrderAsc();
 
     // Bản chỉ lấy topic đang bật (is_active = true), dùng cho user thường; admin dùng các hàm lấy tất cả ở trên
-    @EntityGraph(attributePaths = {"group", "skills"})
     @Query("SELECT t FROM Topic t WHERE t.group.id = :groupId AND t.isActive = true ORDER BY t.sortOrder")
     List<Topic> findActiveByGroupId(@Param("groupId") Long groupId);
 
-    @EntityGraph(attributePaths = {"group", "skills"})
     @Query("SELECT t FROM Topic t WHERE t.isActive = true ORDER BY t.sortOrder")
     List<Topic> findAllActive();
 

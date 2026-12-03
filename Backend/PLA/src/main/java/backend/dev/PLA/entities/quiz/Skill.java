@@ -1,7 +1,9 @@
 package backend.dev.PLA.entities.quiz;
 
 import jakarta.persistence.*;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import lombok.*;
 
 @Entity
@@ -31,4 +33,9 @@ public class Skill {
 
     @OneToMany(mappedBy = "skill", fetch = FetchType.LAZY)
     private List<QuizFormat> quizFormats;
+
+    // Phía ngược của Topic.skills (bảng skill_topics do Topic quản lý), chỉ dùng để đọc
+    @ManyToMany(mappedBy = "skills", fetch = FetchType.LAZY)
+    @Builder.Default
+    private Set<Topic> topics = new HashSet<>();
 }

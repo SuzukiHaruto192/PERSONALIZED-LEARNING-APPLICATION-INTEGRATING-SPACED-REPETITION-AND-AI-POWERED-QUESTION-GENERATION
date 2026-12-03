@@ -51,7 +51,7 @@ public class PassageService {
 
         Passage passage = Passage.builder().quiz(quiz).position(position).build();
         PassageMapper.updatePassage(passage, request);
-        return PassageMapper.toPassageResponse(passageRepository.saveAndFlush(passage), 0 , false);
+        return PassageMapper.toPassageResponse(passageRepository.saveAndFlush(passage), 0, false);
     }
 
     @Transactional(readOnly = true)
@@ -83,7 +83,7 @@ public class PassageService {
         return passages.stream()
                 .map(p -> {
                     List<QuestionResponse> questions = questionsByPassage.getOrDefault(p.getId(), List.of());
-                    PassageResponse response = PassageMapper.toPassageResponse(p, questions.size() , includeAnswers);
+                    PassageResponse response = PassageMapper.toPassageResponse(p, questions.size(), includeAnswers);
                     response.setQuestions(questions);
                     return response;
                 })
@@ -91,13 +91,12 @@ public class PassageService {
     }
 
     @Transactional(readOnly = true)
-    public PassageResponse getPassage(Long userId, Long passageId , boolean includeAnswers) {
+    public PassageResponse getPassage(Long userId, Long passageId, boolean includeAnswers) {
         Passage passage =
                 passageRepository.findById(passageId).orElseThrow(() -> new AppException(ErrorCode.PASSAGE_NOT_FOUND));
         quizAccessService.checkViewable(passage.getQuiz(), userId);
-        return PassageMapper.toPassageResponse(passage, questionRepository.countByPassageId(passageId) , includeAnswers);
+        return PassageMapper.toPassageResponse(passage, questionRepository.countByPassageId(passageId), includeAnswers);
     }
-
 
     @Transactional(rollbackFor = Exception.class)
     public void deletePassage(Long userId, Long passageId) {

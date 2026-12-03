@@ -19,6 +19,7 @@ import static org.mockito.Mockito.when;
 import backend.dev.PLA.dto.request.Quiz.AttemptAnswerRequest;
 import backend.dev.PLA.dto.request.Quiz.AttemptRequest;
 import backend.dev.PLA.dto.request.Quiz.AttemptSearchRequest;
+import backend.dev.PLA.dto.request.Quiz.RecentAttemptRequest;
 import backend.dev.PLA.dto.response.PageResponse;
 import backend.dev.PLA.dto.response.quiz.AttemptAnswerResponse;
 import backend.dev.PLA.dto.response.quiz.AttemptQuestionResponse;
@@ -49,6 +50,8 @@ import backend.dev.PLA.services.quiz.QuizAccessService;
 import backend.dev.PLA.services.quiz.QuizAttemptService;
 import backend.dev.PLA.services.quiz.QuizService;
 import backend.dev.PLA.services.quiz.TopicProgressService;
+import backend.dev.PLA.support.TestClocks;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Arrays;
@@ -102,6 +105,9 @@ class QuizAttemptServiceTest {
     @Mock
     TopicProgressService topicProgressService;
 
+    @Mock
+    Clock clock;
+
     @InjectMocks
     QuizAttemptService quizAttemptService;
 
@@ -124,7 +130,11 @@ class QuizAttemptServiceTest {
                 .title("Quiz A")
                 .createdBy(user)
                 .status(QuizStatus.READY)
-                .skill(Skill.builder().id((short) 2).name("Reading").build())
+                .skill(Skill.builder()
+                        .id((short) 2)
+                        .code("READING")
+                        .name("Reading")
+                        .build())
                 .build();
 
         o11 = Option.builder().id(11L).isCorrect(false).build();
@@ -607,7 +617,8 @@ class QuizAttemptServiceTest {
             assertEquals(2, page.getTotalPages());
             assertEquals(1, page.getContent().size());
             assertEquals(5L, page.getContent().get(0).getId());
-            assertEquals("Reading", page.getContent().get(0).getSkill().getName());
+            assertEquals("READING", page.getContent().get(0).getSkill().getCode());
+            assertEquals(5.0, page.getContent().get(0).getScore());
             assertNull(page.getContent().get(0).getQuestions());
         }
 
@@ -621,6 +632,73 @@ class QuizAttemptServiceTest {
 
             assertTrue(page.getContent().isEmpty());
             assertEquals(0, page.getTotalElements());
+        }
+    }
+
+    // ===================== getRecentAttempts =====================
+
+    @Nested
+    class RecentAttempts {
+        @BeforeEach
+        void fixClock() {
+            // Hôm nay theo giờ VN là 27/11/2026 (06:30 sáng)
+            when(clock.instant()).thenReturn(TestClocks.VN_MORNING.instant());
+            when(clock.getZone()).thenReturn(TestClocks.VN_ZONE);
+        }
+
+        Instant capturedFrom() {
+            ArgumentCaptor<Instant> from = ArgumentCaptor.forClass(Instant.class);
+            verify(quizAttemptRepository)
+                    .findByUserIdAndSubmittedAtGreaterThanEqualOrderBySubmittedAtDescIdDesc(
+                            org.mockito.ArgumentMatchers.eq(USER_ID), from.capture());
+            return from.getValue();
+        }
+
+        @Test
+        void days30_fromStartOfDayTodayMinus29_newestFirst_withoutAnswers() {
+            QuizAttempt attempt = attempt(5L);
+            when(quizAttemptRepository.findByUserIdAndSubmittedAtGreaterThanEqualOrderBySubmittedAtDescIdDesc(
+                            any(), any()))
+                    .thenReturn(List.of(attempt));
+
+            List<AttemptResponse> result = quizAttemptService.getRecentAttempts(
+                    USER_ID, RecentAttemptRequest.builder().days(30).build());
+
+            // 0h ngày 29/10/2026 giờ VN (27/11 - 29 ngày) = 17h ngày 28/10 UTC
+            assertEquals(Instant.parse("2026-10-28T17:00:00Z"), capturedFrom());
+
+            assertEquals(1, result.size());
+            assertEquals(5L, result.get(0).getId());
+            assertEquals("READING", result.get(0).getSkill().getCode());
+            assertEquals("Reading", result.get(0).getSkill().getName());
+            assertEquals(5.0, result.get(0).getScore());
+            assertNull(result.get(0).getQuestions());
+        }
+
+        @Test
+        void days1_isTodayFromMidnight() {
+            when(quizAttemptRepository.findByUserIdAndSubmittedAtGreaterThanEqualOrderBySubmittedAtDescIdDesc(
+                            any(), any()))
+                    .thenReturn(List.of());
+
+            quizAttemptService.getRecentAttempts(
+                    USER_ID, RecentAttemptRequest.builder().days(1).build());
+
+            // 0h ngày 27/11 giờ VN, dù lúc đó UTC vẫn là ngày 26/11
+            assertEquals(Instant.parse("2026-11-26T17:00:00Z"), capturedFrom());
+        }
+
+        @Test
+        void defaultIs90Days() {
+            when(quizAttemptRepository.findByUserIdAndSubmittedAtGreaterThanEqualOrderBySubmittedAtDescIdDesc(
+                            any(), any()))
+                    .thenReturn(List.of());
+
+            List<AttemptResponse> result = quizAttemptService.getRecentAttempts(USER_ID, new RecentAttemptRequest());
+
+            // 0h ngày 30/08/2026 giờ VN (27/11 - 89 ngày)
+            assertEquals(Instant.parse("2026-08-29T17:00:00Z"), capturedFrom());
+            assertTrue(result.isEmpty());
         }
     }
 

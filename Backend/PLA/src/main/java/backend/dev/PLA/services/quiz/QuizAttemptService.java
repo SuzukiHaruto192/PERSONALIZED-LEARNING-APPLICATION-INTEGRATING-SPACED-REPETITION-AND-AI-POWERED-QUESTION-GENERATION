@@ -3,6 +3,7 @@ package backend.dev.PLA.services.quiz;
 import backend.dev.PLA.dto.request.Quiz.AttemptAnswerRequest;
 import backend.dev.PLA.dto.request.Quiz.AttemptRequest;
 import backend.dev.PLA.dto.request.Quiz.AttemptSearchRequest;
+import backend.dev.PLA.dto.request.Quiz.RecentAttemptRequest;
 import backend.dev.PLA.dto.response.PageResponse;
 import backend.dev.PLA.dto.response.quiz.AttemptResponse;
 import backend.dev.PLA.dto.response.quiz.QuestionResponse;
@@ -24,7 +25,9 @@ import backend.dev.PLA.repositories.quiz.QuestionRepository;
 import backend.dev.PLA.repositories.quiz.QuizAttemptRepository;
 import backend.dev.PLA.repositories.quiz.QuizRepository;
 import backend.dev.PLA.repositories.user.UserRepository;
+import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -59,6 +62,7 @@ public class QuizAttemptService {
     QuizAccessService quizAccessService;
     QuizService quizService;
     TopicProgressService topicProgressService;
+    Clock clock;
 
     @Transactional(readOnly = true)
     public PageResponse<AttemptResponse> getMyAttempts(Long userId, AttemptSearchRequest filter) {
@@ -69,6 +73,20 @@ public class QuizAttemptService {
         // Chỉ lượt đã nộp; lượt đang làm dở không nằm trong lịch sử
         Page<QuizAttempt> attempts = quizAttemptRepository.findByUserIdAndSubmittedAtIsNotNull(userId, pageable);
         return PageResponse.of(attempts, AttemptMapper::toAttemptResponse);
+    }
+
+    @Transactional(readOnly = true)
+    public List<AttemptResponse> getRecentAttempts(Long userId, RecentAttemptRequest filter) {
+        // `days` ngày lịch gần nhất tính cả hôm nay (theo múi giờ app): từ 0h của ngày (hôm nay - days + 1)
+        Instant from = LocalDate.now(clock)
+                .minusDays(filter.getDays() - 1L)
+                .atStartOfDay(clock.getZone())
+                .toInstant();
+        return quizAttemptRepository
+                .findByUserIdAndSubmittedAtGreaterThanEqualOrderBySubmittedAtDescIdDesc(userId, from)
+                .stream()
+                .map(AttemptMapper::toAttemptResponse)
+                .toList();
     }
 
     @Transactional(readOnly = true)

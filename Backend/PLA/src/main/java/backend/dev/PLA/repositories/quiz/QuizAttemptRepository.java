@@ -20,11 +20,14 @@ public interface QuizAttemptRepository extends JpaRepository<QuizAttempt, Long> 
     // Chỉ lượt đã nộp mới khoá đáp án đúng / chặn xoá quiz; lượt đang làm (submitted_at NULL) thì không
     boolean existsByQuizIdAndSubmittedAtIsNotNull(Long quizId);
 
-    // Nạp sẵn quiz/skill để build response không bị N+1; dùng index idx_attempts_user (user_id, submitted_at DESC)
-    @EntityGraph(attributePaths = {"quiz", "quiz.skill"})
+    // Tất cả lượt đã nộp của user, phân trang. Nạp sẵn quiz/skill/topic tránh N+1
+    @EntityGraph(attributePaths = {"quiz", "quiz.skill", "quiz.topic"})
     Page<QuizAttempt> findByUserIdAndSubmittedAtIsNotNull(Long userId, Pageable pageable);
 
-    @EntityGraph(attributePaths = {"quiz", "quiz.skill"})
+    @EntityGraph(attributePaths = {"quiz", "quiz.skill", "quiz.topic"})
+    List<QuizAttempt> findByUserIdAndSubmittedAtGreaterThanEqualOrderBySubmittedAtDescIdDesc(Long userId, Instant from);
+
+    @EntityGraph(attributePaths = {"quiz", "quiz.skill", "quiz.topic"})
     List<QuizAttempt> findByQuizIdAndUserIdAndSubmittedAtIsNotNullOrderBySubmittedAtDescIdDesc(
             Long quizId, Long userId);
 

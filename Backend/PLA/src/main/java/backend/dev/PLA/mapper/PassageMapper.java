@@ -13,7 +13,8 @@ public class PassageMapper {
     }
 
     public static PassageResponse toPassageResponse(Passage passage, long questionCount, boolean includeAnswers) {
-        boolean hasAudio = passage.getAudioUrl() != null && !passage.getAudioUrl().isBlank();
+        boolean hasAudio =
+                passage.getAudioUrl() != null && !passage.getAudioUrl().isBlank();
         boolean hideTranscript = hasAudio && !includeAnswers;
         return PassageResponse.builder()
                 .id(passage.getId())

@@ -24,6 +24,9 @@ import backend.dev.PLA.security.CustomUserDetail;
 import backend.dev.PLA.services.quiz.AbandonedAttemptCleanupJob;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -70,6 +73,9 @@ class QuizAttemptControllerIntegrationTest {
 
     @Autowired
     AbandonedAttemptCleanupJob cleanupJob;
+
+    @Autowired
+    Clock clock;
 
     final JsonMapper objectMapper = new JsonMapper();
 
@@ -331,6 +337,7 @@ class QuizAttemptControllerIntegrationTest {
                     .andExpect(jsonPath("$.data.submittedAt").value(nullValue()))
                     .andExpect(jsonPath("$.data.correctCount").value(nullValue()))
                     .andExpect(jsonPath("$.data.totalQuestions").value(3))
+                    .andExpect(jsonPath("$.data.score").value(nullValue()))
                     .andExpect(jsonPath("$.data.questions").doesNotExist());
 
             Map<String, Object> row = jdbc.queryForMap("SELECT user_id, started_at, submitted_at FROM quiz_attempts");
@@ -346,6 +353,9 @@ class QuizAttemptControllerIntegrationTest {
             mockMvc.perform(get("/api/v1/quizzes/attempts").with(as(userA)))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.data.totalElements").value(0));
+            mockMvc.perform(get("/api/v1/quizzes/attempts/recent").with(as(userA)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data", hasSize(0)));
             mockMvc.perform(get("/api/v1/quizzes/{id}/attempts", quizId).with(as(userA)))
                     .andExpect(status().isNotFound())
                     .andExpect(jsonPath("$.code").value(ErrorCode.QUIZ_NO_ATTEMPTS.getCode()));
@@ -775,7 +785,7 @@ class QuizAttemptControllerIntegrationTest {
         }
     }
 
-    // ===================== GET /quizzes/attempts =====================
+    // ===================== GET /quizzes/attempts (phân trang) =====================
 
     @Nested
     class ListAll {
@@ -793,18 +803,27 @@ class QuizAttemptControllerIntegrationTest {
                     .andExpect(jsonPath("$.data.content[*].id", contains((int) second, (int) first)))
                     .andExpect(jsonPath("$.data.content[0].quiz.name").value("Quiz B"))
                     .andExpect(jsonPath("$.data.content[0].skill.id").value(readingId))
+                    .andExpect(jsonPath("$.data.content[0].skill.code").value("READING"))
+                    .andExpect(jsonPath("$.data.content[0].topic").value(nullValue()))
+                    .andExpect(jsonPath("$.data.content[0].customTopic").value("custom"))
+                    .andExpect(jsonPath("$.data.content[0].score").value(10.0))
                     .andExpect(jsonPath("$.data.content[0].answers").doesNotExist());
         }
 
         @Test
-        void paging() throws Exception {
-            for (int i = 0; i < 3; i++) {
-                submit(quizId, body(answer(q1, o2, null)));
-            }
+        void paging_includesOldAttempts() throws Exception {
+            long old = submit(quizId, body(answer(q1, o2, null)));
+            submit(quizId, body(answer(q1, o2, null)));
+            submit(quizId, body(answer(q1, o2, null)));
+            // Không giới hạn số ngày: lượt 200 ngày trước vẫn có, nằm cuối
+            jdbc.update("UPDATE quiz_attempts SET submitted_at = now() - interval '200 days' WHERE id = ?", old);
 
             mockMvc.perform(get("/api/v1/quizzes/attempts?page=1&size=2").with(as(userA)))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.data.content", hasSize(1)))
+                    .andExpect(jsonPath("$.data.content[*].id", contains((int) old)))
+                    .andExpect(jsonPath("$.data.page").value(1))
+                    .andExpect(jsonPath("$.data.size").value(2))
+                    .andExpect(jsonPath("$.data.totalElements").value(3))
                     .andExpect(jsonPath("$.data.totalPages").value(2));
         }
 
@@ -842,6 +861,109 @@ class QuizAttemptControllerIntegrationTest {
         }
     }
 
+    // ===================== GET /quizzes/attempts/recent (theo số ngày) =====================
+
+    @Nested
+    class ListRecent {
+        @Test
+        void returnsOnlyMyAttempts_newestFirst_withoutAnswers() throws Exception {
+            long quizB = insertQuiz(userA, "READY", "Quiz B");
+            long qb = insertQuestion(quizB, 1, "FILL_BLANK");
+            long first = submit(quizId, body(answer(q1, o2, null)));
+            long second = submit(quizB, body(answer(qb, null, "goes")));
+            insertAttemptOf(userB, quizId);
+
+            mockMvc.perform(get("/api/v1/quizzes/attempts/recent").with(as(userA)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data", hasSize(2)))
+                    .andExpect(jsonPath("$.data[*].id", contains((int) second, (int) first)))
+                    .andExpect(jsonPath("$.data[0].quiz.name").value("Quiz B"))
+                    .andExpect(jsonPath("$.data[0].skill.id").value(readingId))
+                    .andExpect(jsonPath("$.data[0].skill.code").value("READING"))
+                    .andExpect(jsonPath("$.data[0].topic").value(nullValue()))
+                    .andExpect(jsonPath("$.data[0].customTopic").value("custom"))
+                    // quiz B có 1 câu, trả lời đúng; quiz A có 3 câu, đúng 1
+                    .andExpect(jsonPath("$.data[0].score").value(10.0))
+                    .andExpect(jsonPath("$.data[1].correctCount").value(1))
+                    .andExpect(jsonPath("$.data[1].totalQuestions").value(3))
+                    .andExpect(jsonPath("$.data[1].score").value(3.3))
+                    .andExpect(jsonPath("$.data[0].answers").doesNotExist());
+        }
+
+        @Test
+        void filtersByDaysBack() throws Exception {
+            long recent = submit(quizId, body(answer(q1, o2, null)));
+            long tenDaysAgo = submit(quizId, body(answer(q1, o2, null)));
+            long fortyDaysAgo = submit(quizId, body(answer(q1, o2, null)));
+            jdbc.update("UPDATE quiz_attempts SET submitted_at = now() - interval '10 days' WHERE id = ?", tenDaysAgo);
+            jdbc.update(
+                    "UPDATE quiz_attempts SET submitted_at = now() - interval '40 days' WHERE id = ?", fortyDaysAgo);
+
+            mockMvc.perform(get("/api/v1/quizzes/attempts/recent?days=7").with(as(userA)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data[*].id", contains((int) recent)));
+            mockMvc.perform(get("/api/v1/quizzes/attempts/recent?days=30").with(as(userA)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data[*].id", contains((int) recent, (int) tenDaysAgo)));
+            // Mặc định 90 ngày
+            mockMvc.perform(get("/api/v1/quizzes/attempts/recent").with(as(userA)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data[*].id", contains((int) recent, (int) tenDaysAgo, (int) fortyDaysAgo)));
+        }
+
+        @Test
+        void calendarDayBoundary_firstDayMidnightIncluded_previousDayExcluded() throws Exception {
+            // days=30: lấy từ 0h ngày (hôm nay - 29) theo múi giờ app
+            Instant firstDayStart = LocalDate.now(clock)
+                    .minusDays(29)
+                    .atStartOfDay(clock.getZone())
+                    .toInstant();
+            long atMidnight = submit(quizId, body(answer(q1, o2, null)));
+            long dayBefore = submit(quizId, body(answer(q1, o2, null)));
+            setSubmittedAt(atMidnight, firstDayStart);
+            // 23:59 của ngày liền trước
+            setSubmittedAt(dayBefore, firstDayStart.minus(1, ChronoUnit.MINUTES));
+
+            mockMvc.perform(get("/api/v1/quizzes/attempts/recent?days=30").with(as(userA)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data[*].id", contains((int) atMidnight)));
+        }
+
+        @Test
+        void unauthenticated_returns401() throws Exception {
+            mockMvc.perform(get("/api/v1/quizzes/attempts/recent"))
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.code").value(ErrorCode.UNAUTHENTICATED.getCode()));
+        }
+
+        @Test
+        void noAttempts_returnsEmptyList() throws Exception {
+            insertAttemptOf(userB, quizId);
+
+            mockMvc.perform(get("/api/v1/quizzes/attempts/recent").with(as(userA)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data", hasSize(0)));
+        }
+
+        @Test
+        void daysOutOfRange_returns400() throws Exception {
+            for (String days : new String[] {"0", "91"}) {
+                mockMvc.perform(get("/api/v1/quizzes/attempts/recent?days=" + days)
+                                .with(as(userA)))
+                        .andExpect(status().isBadRequest())
+                        .andExpect(jsonPath("$.code").value(ErrorCode.INVALID_INPUT.getCode()))
+                        .andExpect(jsonPath("$.errors.days").value("ATTEMPT_DAYS_INVALID"));
+            }
+        }
+
+        @Test
+        void daysNotNumber_returns400() throws Exception {
+            mockMvc.perform(get("/api/v1/quizzes/attempts/recent?days=abc").with(as(userA)))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value(ErrorCode.INVALID_INPUT.getCode()));
+        }
+    }
+
     // ===================== GET /quizzes/{id}/attempts =====================
 
     @Nested
@@ -862,7 +984,8 @@ class QuizAttemptControllerIntegrationTest {
                     // Lịch sử lượt làm có đáp án
                     .andExpect(jsonPath("$.data.quiz.passages[0].questions[0].options[1].isCorrect")
                             .value(true))
-                    .andExpect(jsonPath("$.data.quiz.passages[0].questions[0].isComplete").value(true))
+                    .andExpect(jsonPath("$.data.quiz.passages[0].questions[0].isComplete")
+                            .value(true))
                     .andExpect(jsonPath("$.data.attempts[0].questions[1].question.correctText")
                             .value("goes"))
                     .andExpect(jsonPath("$.data.attempts[*].id", contains((int) second, (int) first)))
@@ -1028,6 +1151,14 @@ class QuizAttemptControllerIntegrationTest {
                 position,
                 "O" + position,
                 isCorrect);
+    }
+
+    void setSubmittedAt(long attemptId, Instant submittedAt) {
+        jdbc.update(
+                "UPDATE quiz_attempts SET submitted_at = ?, started_at = ? WHERE id = ?",
+                Timestamp.from(submittedAt),
+                Timestamp.from(submittedAt.minus(5, ChronoUnit.MINUTES)),
+                attemptId);
     }
 
     void insertAttemptOf(long userId, long quiz) {

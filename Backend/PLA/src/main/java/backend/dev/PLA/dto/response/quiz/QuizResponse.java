@@ -28,6 +28,4 @@ public class QuizResponse {
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     List<PassageResponse> passages;
-
-
 }

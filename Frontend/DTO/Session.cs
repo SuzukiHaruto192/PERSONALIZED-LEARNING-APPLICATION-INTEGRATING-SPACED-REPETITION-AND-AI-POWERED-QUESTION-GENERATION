@@ -7,11 +7,14 @@ namespace Frontend.DTO
     static class Session
     {
         public static string? Token { get; private set; }
+        // Refresh token để đổi lấy cặp token mới khi access token hết hạn (POST /api/v1/auth/refresh)
+        public static string? RefreshToken { get; private set; }
         public static string Username { get; private set; } = "";
 
-        public static void Start(string token)
+        public static void Start(string token, string? refreshToken = null)
         {
             Token = token;
+            RefreshToken = string.IsNullOrEmpty(refreshToken) ? null : refreshToken;
             APIClient.SetToken(token);
 
             Username = "";
@@ -33,6 +36,7 @@ namespace Frontend.DTO
         public static void End()
         {
             Token = null;
+            RefreshToken = null;
             Username = "";
             APIClient.SetToken(null);
         }

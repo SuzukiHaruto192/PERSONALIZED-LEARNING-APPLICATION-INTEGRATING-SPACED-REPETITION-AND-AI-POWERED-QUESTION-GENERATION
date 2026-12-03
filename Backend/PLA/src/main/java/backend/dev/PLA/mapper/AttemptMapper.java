@@ -5,10 +5,13 @@ import backend.dev.PLA.dto.response.quiz.AttemptQuestionResponse;
 import backend.dev.PLA.dto.response.quiz.AttemptResponse;
 import backend.dev.PLA.dto.response.quiz.QuestionResponse;
 import backend.dev.PLA.dto.response.quiz.RefResponse;
+import backend.dev.PLA.dto.response.quiz.SkillRefResponse;
 import backend.dev.PLA.entities.quiz.AttemptAnswer;
 import backend.dev.PLA.entities.quiz.Quiz;
 import backend.dev.PLA.entities.quiz.QuizAttempt;
 import backend.dev.PLA.entities.quiz.Skill;
+import backend.dev.PLA.entities.quiz.Topic;
+import backend.dev.PLA.services.quiz.TopicProgressService;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -16,19 +19,36 @@ import java.util.Objects;
 
 public class AttemptMapper {
 
-    /** Thông tin tổng quát của lượt làm (không có questions). quiz/skill nên được fetch sẵn. */
     public static AttemptResponse toAttemptResponse(QuizAttempt attempt) {
         Quiz quiz = attempt.getQuiz();
         Skill skill = quiz.getSkill();
+        Topic topic = quiz.getTopic();
         return AttemptResponse.builder()
                 .id(attempt.getId())
                 .quiz(new RefResponse(quiz.getId(), quiz.getTitle()))
-                .skill(skill == null ? null : new RefResponse(skill.getId().longValue(), skill.getName()))
+                .skill(
+                        skill == null
+                                ? null
+                                : new SkillRefResponse(skill.getId().longValue(), skill.getCode(), skill.getName()))
+                .topic(topic == null ? null : new RefResponse(topic.getId(), topic.getNameVi()))
+                .customTopic(quiz.getCustomTopic())
                 .startedAt(attempt.getStartedAt())
                 .submittedAt(attempt.getSubmittedAt())
+                .score(score(attempt.getCorrectCount(), attempt.getTotalQuestions()))
                 .correctCount(attempt.getCorrectCount())
                 .totalQuestions(attempt.getTotalQuestions())
                 .build();
+    }
+
+    /**
+     * Điểm thang 10, làm tròn 1 chữ số (HALF_UP), dùng chung công thức với TopicProgressService để khớp với điểm quy
+     * ra rating FSRS. null khi lượt chưa nộp hoặc quiz không có câu nào.
+     */
+    private static Double score(Integer correctCount, Integer totalQuestions) {
+        if (correctCount == null || totalQuestions == null || totalQuestions == 0) {
+            return null;
+        }
+        return TopicProgressService.calculateScore(correctCount, totalQuestions).doubleValue();
     }
 
     /**

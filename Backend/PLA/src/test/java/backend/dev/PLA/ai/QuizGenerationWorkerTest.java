@@ -19,6 +19,8 @@ import backend.dev.PLA.services.ai.QuizOutputValidator;
 import backend.dev.PLA.services.ai.QuizPromptService;
 import backend.dev.PLA.services.tts.QuizAudioService;
 import backend.dev.PLA.support.TestClocks;
+import com.google.genai.errors.ClientException;
+import com.google.genai.errors.ServerException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -122,14 +124,116 @@ class QuizGenerationWorkerTest {
 
     @Test
     void llmCallThrows_marksFailed_withoutRetry() {
-        // Lỗi phía Gemini (429, 5xx, timeout, sai key...) Spring AI ném ra dưới dạng RuntimeException
-        when(requestSpec.call()).thenThrow(new RuntimeException("429 RESOURCE_EXHAUSTED"));
+        // Lỗi không phải 5xx / 429 (sai key, model không tồn tại...) không tự hết: không thử lại
+        when(requestSpec.call()).thenThrow(new RuntimeException("401 API key not valid"));
 
         worker.generate(QUIZ_ID, PROMPT, QUESTION_COUNT, false);
 
         verify(chatClient, times(1)).prompt(); // không thử lại
         verify(saveService, never()).fill(anyLong(), any(), anyList());
         verify(saveService).markFailed(QUIZ_ID);
+    }
+
+    // Worker không chờ thật giữa các lần gọi lại, chỉ ghi lại thời gian chờ
+    private QuizGenerationWorker workerRecordingPauses(List<Long> pauses) {
+        BeanOutputConverter<GeneratedQuiz> converter = new BeanOutputConverter<>(GeneratedQuiz.class);
+        return new QuizGenerationWorker(
+                chatClient,
+                new QuizPromptService(converter, TestClocks.VN_MORNING),
+                new QuizOutputValidator(converter),
+                saveService,
+                audioService) {
+            @Override
+            protected void pause(long millis) {
+                pauses.add(millis);
+            }
+        };
+    }
+
+    // Lỗi 503 "high demand": Spring AI bọc ServerException của SDK trong RuntimeException
+    private static RuntimeException gemini503() {
+        return new RuntimeException("Failed to generate content", mock(ServerException.class));
+    }
+
+    @Test
+    void serverErrorThenSuccess_retriesWithBackoff_andFillsQuiz() {
+        ChatClient.CallResponseSpec response = mock(ChatClient.CallResponseSpec.class);
+        when(response.content()).thenReturn(validJson(QUESTION_COUNT));
+        when(requestSpec.call()).thenThrow(gemini503()).thenThrow(gemini503()).thenReturn(response);
+        List<Long> pauses = new ArrayList<>();
+
+        workerRecordingPauses(pauses).generate(QUIZ_ID, PROMPT, QUESTION_COUNT, false);
+
+        assertThat(pauses).containsExactly(2_000L, 5_000L);
+        verify(chatClient, times(3)).prompt();
+        verify(saveService).fill(eq(QUIZ_ID), any(), anyList());
+        verify(saveService, never()).markFailed(anyLong());
+    }
+
+    @Test
+    void serverErrorEveryTime_marksFailed_afterAllRetries() {
+        when(requestSpec.call()).thenThrow(gemini503());
+        List<Long> pauses = new ArrayList<>();
+
+        workerRecordingPauses(pauses).generate(QUIZ_ID, PROMPT, QUESTION_COUNT, false);
+
+        assertThat(pauses).containsExactly(2_000L, 5_000L, 10_000L);
+        verify(chatClient, times(4)).prompt(); // 1 lần đầu + 3 lần thử lại
+        verify(saveService, never()).fill(anyLong(), any(), anyList());
+        verify(saveService).markFailed(QUIZ_ID);
+    }
+
+    // Lỗi 429: Spring AI bọc ClientException của SDK (message bắt đầu bằng mã HTTP) trong RuntimeException
+    private static RuntimeException gemini429(String message) {
+        ClientException cause = mock(ClientException.class);
+        when(cause.getMessage()).thenReturn(message);
+        return new RuntimeException("Failed to generate content", cause);
+    }
+
+    @Test
+    void quotaExceededThenSuccess_retriesWithBackoff_andFillsQuiz() {
+        ChatClient.CallResponseSpec response = mock(ChatClient.CallResponseSpec.class);
+        when(response.content()).thenReturn(validJson(QUESTION_COUNT));
+        RuntimeException quota = gemini429("429 . You exceeded your current quota.");
+        when(requestSpec.call()).thenThrow(quota).thenThrow(quota).thenReturn(response);
+        List<Long> pauses = new ArrayList<>();
+
+        workerRecordingPauses(pauses).generate(QUIZ_ID, PROMPT, QUESTION_COUNT, false);
+
+        assertThat(pauses).containsExactly(5_000L, 10_000L);
+        verify(chatClient, times(3)).prompt();
+        verify(saveService).fill(eq(QUIZ_ID), any(), anyList());
+        verify(saveService, never()).markFailed(anyLong());
+    }
+
+    @Test
+    void quotaExceededEveryTime_retriesSixTimes_thenMarksFailed() {
+        when(requestSpec.call()).thenThrow(gemini429("429 . RESOURCE_EXHAUSTED"));
+        List<Long> pauses = new ArrayList<>();
+
+        workerRecordingPauses(pauses).generate(QUIZ_ID, PROMPT, QUESTION_COUNT, false);
+
+        assertThat(pauses).containsExactly(5_000L, 10_000L, 20_000L, 30_000L, 60_000L, 60_000L);
+        verify(chatClient, times(7)).prompt(); // 1 lần đầu + 6 lần thử lại
+        verify(saveService, never()).fill(anyLong(), any(), anyList());
+        verify(saveService).markFailed(QUIZ_ID);
+    }
+
+    @Test
+    void quotaExceeded_waitsForSuggestedRetryDelay_cappedAtMax() {
+        ChatClient.CallResponseSpec response = mock(ChatClient.CallResponseSpec.class);
+        when(response.content()).thenReturn(validJson(QUESTION_COUNT));
+        when(requestSpec.call())
+                .thenThrow(gemini429("429 . Quota exceeded. Please retry in 37.5s."))
+                .thenThrow(gemini429("429 . Quota exceeded. Please retry in 300s."))
+                .thenReturn(response);
+        List<Long> pauses = new ArrayList<>();
+
+        workerRecordingPauses(pauses).generate(QUIZ_ID, PROMPT, QUESTION_COUNT, false);
+
+        // Gợi ý 37.5s lâu hơn backoff 5s; gợi ý 300s bị giới hạn ở 90s
+        assertThat(pauses).containsExactly(37_500L, 90_000L);
+        verify(saveService).fill(eq(QUIZ_ID), any(), anyList());
     }
 
     @Test

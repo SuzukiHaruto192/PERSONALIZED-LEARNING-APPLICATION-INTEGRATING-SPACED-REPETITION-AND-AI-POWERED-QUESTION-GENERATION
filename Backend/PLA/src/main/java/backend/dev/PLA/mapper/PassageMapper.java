@@ -12,12 +12,14 @@ public class PassageMapper {
         passage.setAudioUrl(trimToNull(request.getAudioUrl()));
     }
 
-    public static PassageResponse toPassageResponse(Passage passage, long questionCount) {
+    public static PassageResponse toPassageResponse(Passage passage, long questionCount, boolean includeAnswers) {
+        boolean hasAudio = passage.getAudioUrl() != null && !passage.getAudioUrl().isBlank();
+        boolean hideTranscript = hasAudio && !includeAnswers;
         return PassageResponse.builder()
                 .id(passage.getId())
                 .quizId(passage.getQuiz().getId())
                 .position(passage.getPosition())
-                .content(passage.getContent())
+                .content(hideTranscript ? null : passage.getContent())
                 .audioUrl(passage.getAudioUrl())
                 .questionCount(questionCount)
                 .build();

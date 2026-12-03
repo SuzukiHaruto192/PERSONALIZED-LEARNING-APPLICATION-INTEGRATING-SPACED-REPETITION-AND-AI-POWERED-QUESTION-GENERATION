@@ -202,8 +202,7 @@ public class QuizService {
     private QuizResponse toDetailResponse(Quiz quiz, boolean includeAnswers) {
         Long quizId = quiz.getId();
         QuizResponse response = QuizMapper.toQuizResponse(quiz, questionRepository.countByQuizId(quizId));
-        response.setPassages(passageService.getPassageResponses(quizId));
-        response.setQuestions(questionService.getQuestionResponses(quizId, includeAnswers));
+        response.setPassages(passageService.getPassageResponses(quizId, includeAnswers));
         return response;
     }
 }

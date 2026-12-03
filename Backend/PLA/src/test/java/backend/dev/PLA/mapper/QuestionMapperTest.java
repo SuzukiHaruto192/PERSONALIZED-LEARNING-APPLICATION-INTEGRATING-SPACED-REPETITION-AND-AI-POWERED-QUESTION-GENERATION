@@ -38,7 +38,6 @@ class QuestionMapperTest {
 
             // Phần đề vẫn đủ, options sắp theo position
             assertEquals(15L, response.getId());
-            assertEquals(1L, response.getQuizId());
             assertEquals("What time does Tom get up?", response.getContent());
             assertEquals(
                     List.of("A", "B"),

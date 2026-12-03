@@ -78,7 +78,44 @@ class PassageControllerIntegrationTest {
                     .andExpect(jsonPath("$.data", hasSize(2)))
                     .andExpect(jsonPath("$.data[*].id", contains((int) first, (int) second)))
                     .andExpect(jsonPath("$.data[0].questionCount").value(0))
-                    .andExpect(jsonPath("$.data[1].questionCount").value(2));
+                    .andExpect(jsonPath("$.data[0].questions", hasSize(0)))
+                    .andExpect(jsonPath("$.data[1].questionCount").value(2))
+                    .andExpect(jsonPath("$.data[1].questions", hasSize(2)));
+        }
+
+        @Test
+        void questionsGroupedByPassage_orderedByPosition_withoutAnswers() throws Exception {
+            long quizId = insertQuiz(userA, "READY");
+            long first = insertPassage(quizId, 1);
+            long second = insertPassage(quizId, 2);
+            long q3 = insertQuestion(quizId, 3, second);
+            long q2 = insertQuestion(quizId, 2, first);
+            long q1 = insertQuestion(quizId, 1, first);
+            jdbc.update(
+                    "INSERT INTO options (question_id, position, content, is_correct) VALUES (?, 1, 'A', true)", q1);
+
+            mockMvc.perform(get("/api/v1/quizzes/{quizId}/passages", quizId).with(as(userA)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data[0].questions[*].id", contains((int) q1, (int) q2)))
+                    .andExpect(jsonPath("$.data[1].questions[*].id", contains((int) q3)))
+                    .andExpect(jsonPath("$.data[0].questions[0].options", hasSize(1)))
+                    // API lấy đề: không lộ đáp án
+                    .andExpect(jsonPath("$.data[0].questions[0].options[0].isCorrect").doesNotExist())
+                    .andExpect(jsonPath("$.data[0].questions[0].correctText").doesNotExist());
+        }
+
+        @Test
+        void listeningPassage_hidesTranscript_readingPassageKeepsContent() throws Exception {
+            long quizId = insertQuiz(userA, "READY");
+            long listening = insertPassage(quizId, 1);
+            jdbc.update("UPDATE passages SET audio_url = 'https://cdn/a.wav' WHERE id = ?", listening);
+            insertPassage(quizId, 2);
+
+            mockMvc.perform(get("/api/v1/quizzes/{quizId}/passages", quizId).with(as(userA)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data[0].audioUrl").value("https://cdn/a.wav"))
+                    .andExpect(jsonPath("$.data[0].content").doesNotExist())
+                    .andExpect(jsonPath("$.data[1].content").value("Original"));
         }
 
         @Test
@@ -115,6 +152,17 @@ class PassageControllerIntegrationTest {
                     .andExpect(jsonPath("$.data.quizId").value(quizId))
                     .andExpect(jsonPath("$.data.position").value(1))
                     .andExpect(jsonPath("$.data.questionCount").value(1));
+        }
+
+        @Test
+        void listeningPassage_hidesTranscript() throws Exception {
+            long passageId = insertPassage(insertQuiz(userA, "READY"), 1);
+            jdbc.update("UPDATE passages SET audio_url = 'https://cdn/a.wav' WHERE id = ?", passageId);
+
+            mockMvc.perform(get("/api/v1/passages/{id}", passageId).with(as(userA)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.audioUrl").value("https://cdn/a.wav"))
+                    .andExpect(jsonPath("$.data.content").doesNotExist());
         }
 
         @Test
@@ -240,7 +288,9 @@ class PassageControllerIntegrationTest {
                 .andExpect(jsonPath("$.data.passages", hasSize(3)))
                 .andExpect(jsonPath("$.data.passages[*].id", contains((int) first, (int) second, (int) third)))
                 .andExpect(jsonPath("$.data.passages[*].position", contains(1, 2, 3)))
-                .andExpect(jsonPath("$.data.passages[0].questionCount").value(1));
+                .andExpect(jsonPath("$.data.passages[0].questionCount").value(1))
+                .andExpect(jsonPath("$.data.passages[0].questions", hasSize(1)))
+                .andExpect(jsonPath("$.data.passages[1].questions", hasSize(0)));
     }
 
     @Test

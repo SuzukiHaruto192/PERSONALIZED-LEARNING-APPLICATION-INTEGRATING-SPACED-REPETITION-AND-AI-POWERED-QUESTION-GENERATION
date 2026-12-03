@@ -129,8 +129,8 @@ class QuestionControllerIntegrationTest {
             mockMvc.perform(get("/api/v1/questions/{id}", questionId).with(as(userA)))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.data.id").value(questionId))
-                    .andExpect(jsonPath("$.data.quizId").value(quizId))
-                    .andExpect(jsonPath("$.data.passageId").value(passageId))
+                    .andExpect(jsonPath("$.data.quizId").doesNotExist())
+                    .andExpect(jsonPath("$.data.passageId").doesNotExist())
                     .andExpect(jsonPath("$.data.options", hasSize(1)))
                     .andExpect(jsonPath("$.data.options[0].isCorrect").doesNotExist())
                     .andExpect(jsonPath("$.data.correctText").doesNotExist())
@@ -208,25 +208,27 @@ class QuestionControllerIntegrationTest {
         }
     }
 
-    // ===================== GET /quizzes/{id} kèm questions =====================
+    // ===================== GET /quizzes/{id}: câu hỏi nằm trong passages[].questions =====================
 
     @Test
-    void quizDetail_includesQuestionsAndOptionsOrderedByPosition() throws Exception {
+    void quizDetail_includesQuestionsInsidePassagesOrderedByPosition() throws Exception {
         long quizId = insertQuiz(userA, "READY");
-        long second = insertQuestion(quizId, 2, null);
-        long first = insertQuestion(quizId, 1, null);
+        long passageId = insertPassage(quizId, 1);
+        long second = insertQuestion(quizId, 2, passageId);
+        long first = insertQuestion(quizId, 1, passageId);
         insertOption(first, 2, "B", false);
         insertOption(first, 1, "A", true);
 
         mockMvc.perform(get("/api/v1/quizzes/{id}", quizId).with(as(userA)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.questionCount").value(2))
-                .andExpect(jsonPath("$.data.questions", hasSize(2)))
-                .andExpect(jsonPath("$.data.questions[*].id", contains((int) first, (int) second)))
-                .andExpect(jsonPath("$.data.questions[0].options[*].content", contains("A", "B")))
-                .andExpect(jsonPath("$.data.questions[0].options[*].isCorrect").isEmpty())
-                .andExpect(jsonPath("$.data.questions[0].correctText").doesNotExist())
-                .andExpect(jsonPath("$.data.questions[0].isComplete").doesNotExist());
+                .andExpect(jsonPath("$.data.questions").doesNotExist())
+                .andExpect(jsonPath("$.data.passages[0].questions", hasSize(2)))
+                .andExpect(jsonPath("$.data.passages[0].questions[*].id", contains((int) first, (int) second)))
+                .andExpect(jsonPath("$.data.passages[0].questions[0].options[*].content", contains("A", "B")))
+                .andExpect(jsonPath("$.data.passages[0].questions[0].options[*].isCorrect").isEmpty())
+                .andExpect(jsonPath("$.data.passages[0].questions[0].correctText").doesNotExist())
+                .andExpect(jsonPath("$.data.passages[0].questions[0].isComplete").doesNotExist());
     }
 
     @Test

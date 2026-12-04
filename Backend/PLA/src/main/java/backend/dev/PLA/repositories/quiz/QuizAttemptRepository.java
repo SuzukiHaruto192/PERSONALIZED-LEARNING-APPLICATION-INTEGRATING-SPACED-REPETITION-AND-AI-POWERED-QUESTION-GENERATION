@@ -31,6 +31,10 @@ public interface QuizAttemptRepository extends JpaRepository<QuizAttempt, Long> 
     List<QuizAttempt> findByQuizIdAndUserIdAndSubmittedAtIsNotNullOrderBySubmittedAtDescIdDesc(
             Long quizId, Long userId);
 
+    // Một lượt của user (lượt của user khác coi như không tồn tại). Nạp sẵn quiz/skill/topic
+    @EntityGraph(attributePaths = {"quiz", "quiz.skill", "quiz.topic"})
+    Optional<QuizAttempt> findByIdAndUserId(Long id, Long userId);
+
     @Query("SELECT a.quiz.id FROM QuizAttempt a WHERE a.id = :id AND a.user.id = :userId")
     Optional<Long> findQuizIdByIdAndUserId(@Param("id") Long id, @Param("userId") Long userId);
 

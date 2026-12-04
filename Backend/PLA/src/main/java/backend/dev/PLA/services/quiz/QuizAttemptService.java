@@ -122,6 +122,32 @@ public class QuizAttemptService {
     }
 
     /**
+     * Chi tiết một lượt làm của user hiện tại. Lượt đã nộp: kèm questions[] = cặp { question (kèm options và đáp án
+     * đúng), answer } cho mọi câu của quiz, cùng shape với response nộp bài. Lượt chưa nộp: báo lỗi
+     * ATTEMPT_NOT_SUBMITTED để không lộ đáp án khi đang làm.
+     */
+    @Transactional(readOnly = true)
+    public AttemptResponse getAttempt(Long userId, Long attemptId) {
+        // Lượt của người khác trả 404 như không tồn tại
+        QuizAttempt attempt = quizAttemptRepository
+                .findByIdAndUserId(attemptId, userId)
+                .orElseThrow(() -> new AppException(ErrorCode.ATTEMPT_NOT_FOUND));
+        quizAccessService.checkViewable(attempt.getQuiz(), userId);
+
+        if (attempt.getSubmittedAt() == null) {
+            throw new AppException(ErrorCode.ATTEMPT_NOT_SUBMITTED);
+        }
+
+        List<QuestionResponse> questions = questionRepository
+                .findDetailsByQuizId(attempt.getQuiz().getId())
+                .stream()
+                .map(question -> QuestionMapper.toQuestionResponse(question, true))
+                .toList();
+        List<AttemptAnswer> answers = attemptAnswerRepository.findByAttemptIds(List.of(attemptId));
+        return AttemptMapper.toAttemptHistoryResponse(attempt, questions, answers);
+    }
+
+    /**
      * Bắt đầu làm bài: tạo lượt làm với started_at = giờ server, submitted_at = NULL. Lượt chưa nộp không có trong
      * lịch sử và không khoá đáp án đúng của quiz.
      */

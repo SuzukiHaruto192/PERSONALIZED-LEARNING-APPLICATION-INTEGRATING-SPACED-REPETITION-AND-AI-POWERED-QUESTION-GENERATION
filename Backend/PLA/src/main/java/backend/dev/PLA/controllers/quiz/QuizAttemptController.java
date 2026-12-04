@@ -135,7 +135,7 @@ public class QuizAttemptController {
             summary = "Tất cả lịch sử làm bài của tôi",
             description =
                     "Phân trang, lượt nộp mới nhất trước. Mỗi lượt chỉ gồm thông tin tổng quát (không có answers); "
-                            + "xem chi tiết từng câu qua GET /api/v1/quizzes/{id}/attempts. Lấy theo số ngày gần "
+                            + "xem chi tiết từng câu qua GET /api/v1/quizzes/attempts/{attemptId}. Lấy theo số ngày gần "
                             + "nhất (không phân trang) dùng GET /api/v1/quizzes/attempts/recent.",
             responses = {
                 @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200"),
@@ -156,7 +156,7 @@ public class QuizAttemptController {
                     "Các lượt đã nộp trong `days` ngày lịch gần nhất, tính cả hôm nay theo múi giờ app (mặc định 90, "
                             + "tối đa 90; vd days=30 lấy từ 0h của ngày hôm nay - 29), "
                             + "không phân trang, lượt nộp mới nhất trước. Mỗi lượt chỉ gồm thông tin tổng quát "
-                            + "(không có answers); xem chi tiết từng câu qua GET /api/v1/quizzes/{id}/attempts.",
+                            + "(không có answers); xem chi tiết từng câu qua GET /api/v1/quizzes/attempts/{attemptId}.",
             responses = {
                 @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200"),
                 @io.swagger.v3.oas.annotations.responses.ApiResponse(
@@ -169,6 +169,29 @@ public class QuizAttemptController {
             @ParameterObject @Validated @ModelAttribute RecentAttemptRequest request) {
         return ResponseEntity.ok(
                 ApiResponse.success(quizAttemptService.getRecentAttempts(userDetail.getId(), request)));
+    }
+
+    @GetMapping("/attempts/{attemptId}")
+    @Operation(
+            summary = "Chi tiết một lượt làm bài của tôi",
+            description = "Lượt đã nộp: trả thông tin tổng quát kèm questions[] = cặp { question (kèm options và "
+                    + "đáp án đúng), answer } cho mọi câu của quiz, sắp theo position (cùng shape với response nộp "
+                    + "bài); answer = null là câu chưa trả lời. Lượt chưa nộp trả lỗi 409 ATTEMPT_NOT_SUBMITTED.",
+            responses = {
+                @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                        responseCode = "200",
+                        content = @Content(examples = @ExampleObject(value = ATTEMPT_RESPONSE_EXAMPLE))),
+                @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                        responseCode = "404",
+                        description =
+                                "ATTEMPT_NOT_FOUND (code 1133): không có lượt này hoặc lượt của user khác; QUIZ_NOT_FOUND: không còn quyền xem quiz"),
+                @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                        responseCode = "409",
+                        description = "ATTEMPT_NOT_SUBMITTED (code 1140): lượt làm chưa nộp")
+            })
+    public ResponseEntity<ApiResponse<AttemptResponse>> getAttempt(
+            @AuthenticationPrincipal CustomUserDetail userDetail, @PathVariable Long attemptId) {
+        return ResponseEntity.ok(ApiResponse.success(quizAttemptService.getAttempt(userDetail.getId(), attemptId)));
     }
 
     @GetMapping("/{id}/attempts")

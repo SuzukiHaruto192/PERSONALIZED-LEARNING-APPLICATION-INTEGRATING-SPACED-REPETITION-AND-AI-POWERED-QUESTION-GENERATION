@@ -182,6 +182,7 @@ public enum ErrorCode {
     ATTEMPT_IN_PROGRESS(
             1135, "Bạn đang có một lượt làm bài dở dang cho quiz này, vui lòng thử lại", HttpStatus.CONFLICT),
     ATTEMPT_DAYS_INVALID(1139, "days phải từ 1 đến 90", HttpStatus.BAD_REQUEST),
+    ATTEMPT_NOT_SUBMITTED(1140, "Lượt làm bài này chưa được nộp", HttpStatus.CONFLICT),
 
     // AI exception
     AI_GENERATION_FAILED(
@@ -200,7 +201,7 @@ public enum ErrorCode {
     TTS_FAILED(1138, "Không tạo được audio cho bài nghe, vui lòng thử lại sau", HttpStatus.SERVICE_UNAVAILABLE),
 
     // Refresh token
-    REFRESH_TOKEN_BLANK(1135, "refresh token không được để trống", HttpStatus.BAD_REQUEST),
+    REFRESH_TOKEN_BLANK(1141, "refresh token không được để trống", HttpStatus.BAD_REQUEST),
     ;
 
     private final int code;

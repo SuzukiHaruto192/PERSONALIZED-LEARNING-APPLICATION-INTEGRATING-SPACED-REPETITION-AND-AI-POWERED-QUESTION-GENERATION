@@ -1050,6 +1050,98 @@ class QuizAttemptControllerIntegrationTest {
         }
     }
 
+    // ===================== GET /quizzes/attempts/{attemptId} =====================
+
+    @Nested
+    class ById {
+        @Test
+        void submitted_returnsSummaryAndQuestionsWithAnswers() throws Exception {
+            submit(quizId, body(answer(q1, o1, null)));
+            long attempt = submit(quizId, body(answer(q1, o2, null), answer(q2, null, "goes")));
+
+            mockMvc.perform(get("/api/v1/quizzes/attempts/{attemptId}", attempt).with(as(userA)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.code").value(1000))
+                    .andExpect(jsonPath("$.data.id").value(attempt))
+                    .andExpect(jsonPath("$.data.quiz.id").value(quizId))
+                    .andExpect(jsonPath("$.data.quiz.name").value("Quiz A"))
+                    .andExpect(jsonPath("$.data.skill.code").value("READING"))
+                    .andExpect(jsonPath("$.data.customTopic").value("custom"))
+                    .andExpect(jsonPath("$.data.submittedAt").isNotEmpty())
+                    .andExpect(jsonPath("$.data.correctCount").value(2))
+                    .andExpect(jsonPath("$.data.totalQuestions").value(3))
+                    .andExpect(jsonPath("$.data.score").value(6.7))
+                    // Mọi câu của quiz theo position, kèm đáp án đúng; chỉ câu trả lời của lượt này
+                    .andExpect(jsonPath("$.data.questions[*].question.id", contains((int) q1, (int) q2, (int) q3)))
+                    .andExpect(jsonPath("$.data.questions[0].question.options[1].isCorrect")
+                            .value(true))
+                    .andExpect(
+                            jsonPath("$.data.questions[1].question.correctText").value("goes"))
+                    .andExpect(jsonPath("$.data.questions[0].answer.attemptId").value(attempt))
+                    .andExpect(jsonPath("$.data.questions[0].answer.selectedOptionId")
+                            .value(o2))
+                    .andExpect(jsonPath("$.data.questions[1].answer.answerText").value("goes"))
+                    .andExpect(jsonPath("$.data.questions[2].answer").value(nullValue()));
+        }
+
+        @Test
+        void inProgress_returns409() throws Exception {
+            long attempt = start(quizId, userA);
+
+            mockMvc.perform(get("/api/v1/quizzes/attempts/{attemptId}", attempt).with(as(userA)))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value(ErrorCode.ATTEMPT_NOT_SUBMITTED.getCode()))
+                    .andExpect(jsonPath("$.data").doesNotExist());
+        }
+
+        @Test
+        void inProgressOfOtherUser_returns404() throws Exception {
+            // Lượt của người khác luôn 404, kể cả chưa nộp (không lộ trạng thái)
+            long attempt = start(quizId, userA);
+
+            mockMvc.perform(get("/api/v1/quizzes/attempts/{attemptId}", attempt).with(as(userB)))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value(ErrorCode.ATTEMPT_NOT_FOUND.getCode()));
+        }
+
+        @Test
+        void recentPath_stillRoutesToRecent() throws Exception {
+            mockMvc.perform(get("/api/v1/quizzes/attempts/recent").with(as(userA)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data", hasSize(0)));
+        }
+
+        @Test
+        void attemptOfOtherUser_returns404() throws Exception {
+            long attempt = submit(quizId, body(answer(q1, o2, null)));
+
+            mockMvc.perform(get("/api/v1/quizzes/attempts/{attemptId}", attempt).with(as(userB)))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value(ErrorCode.ATTEMPT_NOT_FOUND.getCode()))
+                    .andExpect(jsonPath("$.data").doesNotExist());
+        }
+
+        @Test
+        void attemptNotFound_returns404() throws Exception {
+            mockMvc.perform(get("/api/v1/quizzes/attempts/{attemptId}", 9999).with(as(userA)))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value(ErrorCode.ATTEMPT_NOT_FOUND.getCode()));
+        }
+
+        @Test
+        void attemptIdNotNumber_returns400() throws Exception {
+            mockMvc.perform(get("/api/v1/quizzes/attempts/{attemptId}", "abc").with(as(userA)))
+                    .andExpect(status().isBadRequest());
+        }
+
+        @Test
+        void unauthenticated_returns401() throws Exception {
+            mockMvc.perform(get("/api/v1/quizzes/attempts/{attemptId}", 1))
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.code").value(ErrorCode.UNAUTHENTICATED.getCode()));
+        }
+    }
+
     // ===================== Helpers =====================
 
     // Bắt đầu + nộp bài bằng userA, trả id lượt làm

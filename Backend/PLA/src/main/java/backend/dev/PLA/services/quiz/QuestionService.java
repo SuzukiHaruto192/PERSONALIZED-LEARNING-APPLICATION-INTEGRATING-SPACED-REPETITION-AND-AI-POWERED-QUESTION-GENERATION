@@ -73,28 +73,32 @@ public class QuestionService {
                 request,
                 resolvePassage(quizId, request.getPassageId()),
                 resolveGrammarTopic(request.getGrammarTopicId()));
-        return QuestionMapper.toQuestionResponse(questionRepository.saveAndFlush(question));
+        // Chỉ GeneratedQuizSaveService gọi (lấy id), không trả ra API
+        return QuestionMapper.toQuestionResponse(questionRepository.saveAndFlush(question), true);
     }
 
     @Transactional(readOnly = true)
     public List<QuestionResponse> getQuestions(Long userId, Long quizId, Long passageId) {
         quizAccessService.findViewableQuiz(userId, quizId);
         if (passageId == null) {
-            return getQuestionResponses(quizId);
+            return getQuestionResponses(quizId, false);
         }
         if (!passageRepository.existsByIdAndQuizId(passageId, quizId)) {
             throw new AppException(ErrorCode.PASSAGE_NOT_IN_QUIZ);
         }
         return questionRepository.findDetailsByQuizIdAndPassageId(quizId, passageId).stream()
-                .map(QuestionMapper::toQuestionResponse)
+                .map(question -> QuestionMapper.toQuestionResponse(question, false))
                 .toList();
     }
 
-    /** Câu hỏi của quiz sắp theo position, kèm options. Không kiểm tra quyền: caller phải kiểm tra trước. */
+    /**
+     * Câu hỏi của quiz sắp theo position, kèm options. Không kiểm tra quyền: caller phải kiểm tra trước.
+     * includeAnswers xem QuestionMapper.toQuestionResponse.
+     */
     @Transactional(readOnly = true)
-    public List<QuestionResponse> getQuestionResponses(Long quizId) {
+    public List<QuestionResponse> getQuestionResponses(Long quizId, boolean includeAnswers) {
         return questionRepository.findDetailsByQuizId(quizId).stream()
-                .map(QuestionMapper::toQuestionResponse)
+                .map(question -> QuestionMapper.toQuestionResponse(question, includeAnswers))
                 .toList();
     }
 
@@ -103,8 +107,8 @@ public class QuestionService {
         Question question = questionRepository
                 .findDetailsById(questionId)
                 .orElseThrow(() -> new AppException(ErrorCode.QUESTION_NOT_FOUND));
-        quizAccessService.checkOwner(question.getQuiz(), userId);
-        return QuestionMapper.toQuestionResponse(question);
+        quizAccessService.checkViewable(question.getQuiz(), userId);
+        return QuestionMapper.toQuestionResponse(question, false);
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -114,7 +118,8 @@ public class QuestionService {
 
         boolean typeChanged = request.getType() != question.getType();
         boolean correctTextChanged = !Objects.equals(trimToNull(request.getCorrectText()), question.getCorrectText());
-        if ((typeChanged || correctTextChanged) && quizAttemptRepository.existsByQuizId(quizId)) {
+        if ((typeChanged || correctTextChanged)
+                && quizAttemptRepository.existsByQuizIdAndSubmittedAtIsNotNull(quizId)) {
             throw new AppException(ErrorCode.QUIZ_HAS_ATTEMPTS, HAS_ATTEMPTS_UPDATE_MESSAGE);
         }
         if (typeChanged
@@ -136,13 +141,15 @@ public class QuestionService {
                 request,
                 resolvePassage(quizId, request.getPassageId()),
                 resolveGrammarTopic(request.getGrammarTopicId()));
-        return QuestionMapper.toQuestionResponse(questionRepository.saveAndFlush(question));
+        // Không có endpoint gọi, chỉ dùng nội bộ
+        return QuestionMapper.toQuestionResponse(questionRepository.saveAndFlush(question), true);
     }
 
     @Transactional(rollbackFor = Exception.class)
     public void deleteQuestion(Long userId, Long questionId) {
         Question question = findWritableQuestion(userId, questionId);
-        if (quizAttemptRepository.existsByQuizId(question.getQuiz().getId())) {
+        if (quizAttemptRepository.existsByQuizIdAndSubmittedAtIsNotNull(
+                question.getQuiz().getId())) {
             throw new AppException(ErrorCode.QUIZ_HAS_ATTEMPTS);
         }
         // Không đánh lại position các câu còn lại

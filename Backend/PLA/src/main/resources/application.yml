@@ -14,7 +14,38 @@ spring:
     hibernate:
       # Schema do Flyway quản lý, Hibernate không được tự sửa
       ddl-auto: none
+  task:
+    execution:
+      # Giữ executor mặc định (applicationTaskExecutor) dù đã khai báo aiExecutor trong AiConfig;
+      # nếu không, Spring Boot bỏ executor mặc định và mọi @Async không tên dồn vào aiExecutor
+      mode: force
+  config:
+    import: optional:file:.env[.properties],optional:file:PLA/.env[.properties]   # đọc file .env khi chạy local
+  ai:
+    google:
+      genai:
+        api-key: ${GOOGLE_API_KEY}
+        chat:
+          model: ${GEMINI_MODEL}
 
 ldq:
   jwt:
-    token-validity-in-seconds: ${JWT_VALIDITY_SECONDS:86400}
+    token-validity-in-seconds: ${JWT_VALIDITY_SECONDS}
+    # Mặc định: refresh token sống 14 ngày, cả phiên tối đa 30 ngày, grace 30 giây cho request refresh song song
+    refresh-validity-in-seconds: ${JWT_REFRESH_VALIDITY_SECONDS:1209600}
+    refresh-absolute-max-seconds: ${JWT_REFRESH_MAX_SECONDS:2592000}
+    refresh-reuse-grace-seconds: ${JWT_REFRESH_GRACE_SECONDS:30}
+app:
+  # Múi giờ nghiệp vụ (TimeConfig): xác định "hôm nay" cho lịch ôn FSRS, thẻ / topic đến hạn
+  timezone: ${APP_TIMEZONE:Asia/Ho_Chi_Minh}
+  attempt:
+    # Lượt làm bài chưa nộp quá số ngày này sẽ bị job dọn lúc 3h sáng xoá (AbandonedAttemptCleanupJob)
+    abandon-after-days: ${ATTEMPT_ABANDON_AFTER_DAYS:7}
+  quiz:
+    # Quiz ở GENERATING quá số phút này bị StaleQuizGenerationCleanupJob đánh FAILED (worker chết / app restart).
+    # Phải lớn hơn hẳn thời gian sinh tối đa (3 lần gọi Gemini).
+    generation-timeout-minutes: ${QUIZ_GENERATION_TIMEOUT_MINUTES:15}
+  tts:
+    api-key: ${GEMINI_TTS_API_KEY}
+    model: ${GEMINI_TTS_MODEL}
+    voice: ${TTS_VOICE}

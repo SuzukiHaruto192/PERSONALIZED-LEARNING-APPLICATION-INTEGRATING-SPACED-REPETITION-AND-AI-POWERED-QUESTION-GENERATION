@@ -2,6 +2,7 @@ package backend.dev.PLA.controller;
 
 import static org.hamcrest.Matchers.hasSize;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
@@ -14,14 +15,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import backend.dev.PLA.dto.request.Quiz.TopicRequest;
+import backend.dev.PLA.dto.request.Quiz.UpdateTopicRequest;
 import backend.dev.PLA.dto.response.quiz.TopicResponse;
 import backend.dev.PLA.entities.user.User;
 import backend.dev.PLA.enums.CefrLevel;
+import backend.dev.PLA.enums.Role;
 import backend.dev.PLA.exceptions.AppException;
 import backend.dev.PLA.exceptions.ErrorCode;
 import backend.dev.PLA.security.CustomUserDetail;
 import backend.dev.PLA.services.quiz.TopicService;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
@@ -33,6 +35,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.databind.json.JsonMapper;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -43,16 +46,25 @@ public class TopicControllerTest {
     @MockitoBean
     private TopicService topicService;
 
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final JsonMapper objectMapper = new JsonMapper();
 
     private CustomUserDetail customUserDetail;
+    private CustomUserDetail normalUser;
     private TopicRequest request;
+    private UpdateTopicRequest updateRequest;
     private TopicResponse response;
 
     @BeforeEach
     void initData() {
-        customUserDetail = new CustomUserDetail(
-                User.builder().id(1L).username("test").password("123456").build());
+        // Các endpoint ghi chỉ dành cho ADMIN nên user mặc định trong test là admin.
+        customUserDetail = new CustomUserDetail(User.builder()
+                .id(1L)
+                .username("test")
+                .password("123456")
+                .role(Role.ADMIN)
+                .build());
+        normalUser = new CustomUserDetail(
+                User.builder().id(2L).username("normal").password("123456").build());
 
         request = TopicRequest.builder()
                 .idTopicGroup(5L)
@@ -64,10 +76,17 @@ public class TopicControllerTest {
                 .skillIds(Set.of((short) 1))
                 .build();
 
+        updateRequest = UpdateTopicRequest.builder()
+                .idTopicGroup(5L)
+                .slug("airport")
+                .nameVi("Sân bay")
+                .nameEn("Airport")
+                .level(CefrLevel.A2)
+                .sortBy(0)
+                .build();
+
         response = TopicResponse.builder()
                 .id(1L)
-                .groupId(5L)
-                .groupName("Du lịch")
                 .slug("airport")
                 .nameVi("Sân bay")
                 .nameEn("Airport")
@@ -81,7 +100,7 @@ public class TopicControllerTest {
 
     @Test
     void getTopics_success() throws Exception {
-        Mockito.when(topicService.getTopics()).thenReturn(List.of(response));
+        Mockito.when(topicService.getTopics(true)).thenReturn(List.of(response));
 
         mockMvc.perform(get("/api/v1/topics").with(user(customUserDetail)))
                 .andExpect(status().isOk())
@@ -94,26 +113,47 @@ public class TopicControllerTest {
     void getTopics_unauthenticated() throws Exception {
         mockMvc.perform(get("/api/v1/topics")).andExpect(status().isUnauthorized());
 
-        Mockito.verify(topicService, Mockito.never()).getTopics();
+        Mockito.verify(topicService, Mockito.never()).getTopics(anyBoolean());
     }
 
     // ===== GET /api/v1/topics/{id} =====
 
     @Test
     void getTopic_success() throws Exception {
-        Mockito.when(topicService.getTopicById(1L)).thenReturn(response);
+        Mockito.when(topicService.getTopicById(1L, true)).thenReturn(response);
 
         mockMvc.perform(get("/api/v1/topics/1").with(user(customUserDetail)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.id").value(1))
-                .andExpect(jsonPath("$.data.groupName").value("Du lịch"));
+                .andExpect(jsonPath("$.data.slug").value("airport"));
     }
 
     @Test
     void getTopic_notFound() throws Exception {
-        Mockito.when(topicService.getTopicById(99L)).thenThrow(new AppException(ErrorCode.TOPIC_NOT_FOUND));
+        Mockito.when(topicService.getTopicById(99L, true)).thenThrow(new AppException(ErrorCode.TOPIC_NOT_FOUND));
 
         mockMvc.perform(get("/api/v1/topics/99").with(user(customUserDetail)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value(ErrorCode.TOPIC_NOT_FOUND.getCode()));
+    }
+
+    // User thường chỉ được thấy topic đang bật, ADMIN (customUserDetail) thấy cả topic đã tắt
+    @Test
+    void getTopics_normalUser_onlyActive() throws Exception {
+        Mockito.when(topicService.getTopics(false)).thenReturn(List.of(response));
+
+        mockMvc.perform(get("/api/v1/topics").with(user(normalUser)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data", hasSize(1)));
+
+        Mockito.verify(topicService).getTopics(false);
+    }
+
+    @Test
+    void getTopic_normalUser_inactiveTopic_notFound() throws Exception {
+        Mockito.when(topicService.getTopicById(1L, false)).thenThrow(new AppException(ErrorCode.TOPIC_NOT_FOUND));
+
+        mockMvc.perform(get("/api/v1/topics/1").with(user(normalUser)))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value(ErrorCode.TOPIC_NOT_FOUND.getCode()));
     }
@@ -193,24 +233,25 @@ public class TopicControllerTest {
 
     @Test
     void updateTopic_success() throws Exception {
-        Mockito.when(topicService.updateTopic(eq(1L), any(TopicRequest.class))).thenReturn(response);
+        Mockito.when(topicService.updateTopic(eq(1L), any(UpdateTopicRequest.class)))
+                .thenReturn(response);
 
         mockMvc.perform(put("/api/v1/topics/1")
                         .with(user(customUserDetail))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(request)))
+                        .content(objectMapper.writeValueAsString(updateRequest)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.id").value(1));
     }
 
     @Test
     void updateTopic_negativeSortBy_badRequest() throws Exception {
-        request.setSortBy(-1);
+        updateRequest.setSortBy(-1);
 
         mockMvc.perform(put("/api/v1/topics/1")
                         .with(user(customUserDetail))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(request)))
+                        .content(objectMapper.writeValueAsString(updateRequest)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors.sortBy").exists());
 
@@ -219,13 +260,13 @@ public class TopicControllerTest {
 
     @Test
     void updateTopic_notFound() throws Exception {
-        Mockito.when(topicService.updateTopic(eq(99L), any(TopicRequest.class)))
+        Mockito.when(topicService.updateTopic(eq(99L), any(UpdateTopicRequest.class)))
                 .thenThrow(new AppException(ErrorCode.TOPIC_NOT_FOUND));
 
         mockMvc.perform(put("/api/v1/topics/99")
                         .with(user(customUserDetail))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(request)))
+                        .content(objectMapper.writeValueAsString(updateRequest)))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value(ErrorCode.TOPIC_NOT_FOUND.getCode()));
     }
@@ -294,5 +335,49 @@ public class TopicControllerTest {
         mockMvc.perform(delete("/api/v1/topics/1").with(user(customUserDetail)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(ErrorCode.TOPIC_IN_USE.getCode()));
+    }
+
+    // ===== Phân quyền: user thường không được ghi =====
+
+    @Test
+    void createTopic_notAdmin_forbidden() throws Exception {
+        mockMvc.perform(post("/api/v1/topics")
+                        .with(user(normalUser))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(ErrorCode.ACCESS_DENIED.getCode()));
+
+        Mockito.verifyNoInteractions(topicService);
+    }
+
+    @Test
+    void updateTopic_notAdmin_forbidden() throws Exception {
+        mockMvc.perform(put("/api/v1/topics/1")
+                        .with(user(normalUser))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(updateRequest)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(ErrorCode.ACCESS_DENIED.getCode()));
+
+        Mockito.verifyNoInteractions(topicService);
+    }
+
+    @Test
+    void updateTopicActive_notAdmin_forbidden() throws Exception {
+        mockMvc.perform(patch("/api/v1/topics/1/active").with(user(normalUser)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(ErrorCode.ACCESS_DENIED.getCode()));
+
+        Mockito.verifyNoInteractions(topicService);
+    }
+
+    @Test
+    void deleteTopic_notAdmin_forbidden() throws Exception {
+        mockMvc.perform(delete("/api/v1/topics/1").with(user(normalUser)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(ErrorCode.ACCESS_DENIED.getCode()));
+
+        Mockito.verifyNoInteractions(topicService);
     }
 }

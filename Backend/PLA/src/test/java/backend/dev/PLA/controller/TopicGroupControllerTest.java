@@ -2,6 +2,7 @@ package backend.dev.PLA.controller;
 
 import static org.hamcrest.Matchers.hasSize;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
@@ -17,13 +18,13 @@ import backend.dev.PLA.dto.request.Quiz.UpdateTopicGroupRequest;
 import backend.dev.PLA.dto.response.quiz.TopicGroupResponse;
 import backend.dev.PLA.dto.response.quiz.TopicResponse;
 import backend.dev.PLA.entities.user.User;
+import backend.dev.PLA.enums.Role;
 import backend.dev.PLA.enums.TopicGroupType;
 import backend.dev.PLA.exceptions.AppException;
 import backend.dev.PLA.exceptions.ErrorCode;
 import backend.dev.PLA.security.CustomUserDetail;
 import backend.dev.PLA.services.quiz.TopicGroupService;
 import backend.dev.PLA.services.quiz.TopicService;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -35,6 +36,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.databind.json.JsonMapper;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -48,40 +50,86 @@ public class TopicGroupControllerTest {
     @MockitoBean
     private TopicService topicService;
 
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final JsonMapper objectMapper = new JsonMapper();
 
     private CustomUserDetail customUserDetail;
+    private CustomUserDetail normalUser;
 
     @BeforeEach
     void initData() {
-        customUserDetail = new CustomUserDetail(
-                User.builder().id(1L).username("test").password("123456").build());
+        // Các endpoint ghi chỉ dành cho ADMIN nên user mặc định trong test là admin.
+        customUserDetail = new CustomUserDetail(User.builder()
+                .id(1L)
+                .username("test")
+                .password("123456")
+                .role(Role.ADMIN)
+                .build());
+        normalUser = new CustomUserDetail(
+                User.builder().id(2L).username("normal").password("123456").build());
+    }
+
+    // ===== GET /api/v1/topic-groups =====
+
+    @Test
+    void getTopicGroups_admin_returnsGroupsWithTopics() throws Exception {
+        TopicGroupResponse groupResponse = TopicGroupResponse.builder()
+                .id(5L)
+                .type(TopicGroupType.SITUATION)
+                .name("Du lịch")
+                .orderBy(1)
+                .topics(List.of(
+                        TopicResponse.builder().id(1L).slug("airport").build(),
+                        TopicResponse.builder().id(2L).slug("hotel").build()))
+                .build();
+        Mockito.when(topicGroupService.getTopicGroup(true)).thenReturn(List.of(groupResponse));
+
+        mockMvc.perform(get("/api/v1/topic-groups").with(user(customUserDetail)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data", hasSize(1)))
+                .andExpect(jsonPath("$.data[0].id").value(5))
+                .andExpect(jsonPath("$.data[0].name").value("Du lịch"))
+                .andExpect(jsonPath("$.data[0].topics", hasSize(2)))
+                .andExpect(jsonPath("$.data[0].topics[0].slug").value("airport"))
+                .andExpect(jsonPath("$.data[0].topics[1].slug").value("hotel"));
+    }
+
+    @Test
+    void getTopicGroups_normalUser_onlyActive() throws Exception {
+        Mockito.when(topicGroupService.getTopicGroup(false)).thenReturn(List.of());
+
+        mockMvc.perform(get("/api/v1/topic-groups").with(user(normalUser)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data", hasSize(0)));
+
+        Mockito.verify(topicGroupService).getTopicGroup(false);
+    }
+
+    @Test
+    void getTopicGroups_unauthenticated() throws Exception {
+        mockMvc.perform(get("/api/v1/topic-groups")).andExpect(status().isUnauthorized());
+
+        Mockito.verify(topicGroupService, Mockito.never()).getTopicGroup(anyBoolean());
     }
 
     // ===== GET /api/v1/topic-groups/{id}/topics =====
 
     @Test
     void getTopicsByGroup_success() throws Exception {
-        TopicResponse topic = TopicResponse.builder()
-                .id(1L)
-                .groupId(5L)
-                .groupName("Du lịch")
-                .slug("airport")
-                .nameVi("Sân bay")
-                .build();
-        Mockito.when(topicService.getTopicsByGroup(5L)).thenReturn(List.of(topic));
+        TopicResponse topic =
+                TopicResponse.builder().id(1L).slug("airport").nameVi("Sân bay").build();
+        Mockito.when(topicService.getTopicsByGroup(5L, true)).thenReturn(List.of(topic));
 
         mockMvc.perform(get("/api/v1/topic-groups/5/topics").with(user(customUserDetail)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data", hasSize(1)))
                 .andExpect(jsonPath("$.data[0].id").value(1))
-                .andExpect(jsonPath("$.data[0].groupId").value(5))
                 .andExpect(jsonPath("$.data[0].slug").value("airport"));
     }
 
     @Test
     void getTopicsByGroup_groupNotFound() throws Exception {
-        Mockito.when(topicService.getTopicsByGroup(99L)).thenThrow(new AppException(ErrorCode.TOPIC_GROUP_NOT_FOUND));
+        Mockito.when(topicService.getTopicsByGroup(99L, true))
+                .thenThrow(new AppException(ErrorCode.TOPIC_GROUP_NOT_FOUND));
 
         mockMvc.perform(get("/api/v1/topic-groups/99/topics").with(user(customUserDetail)))
                 .andExpect(status().isNotFound())
@@ -92,7 +140,18 @@ public class TopicGroupControllerTest {
     void getTopicsByGroup_unauthenticated() throws Exception {
         mockMvc.perform(get("/api/v1/topic-groups/5/topics")).andExpect(status().isUnauthorized());
 
-        Mockito.verify(topicService, Mockito.never()).getTopicsByGroup(anyLong());
+        Mockito.verify(topicService, Mockito.never()).getTopicsByGroup(anyLong(), anyBoolean());
+    }
+
+    @Test
+    void getTopicsByGroup_normalUser_onlyActive() throws Exception {
+        Mockito.when(topicService.getTopicsByGroup(5L, false)).thenReturn(List.of());
+
+        mockMvc.perform(get("/api/v1/topic-groups/5/topics").with(user(normalUser)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data", hasSize(0)));
+
+        Mockito.verify(topicService).getTopicsByGroup(5L, false);
     }
 
     // ===== PATCH /api/v1/topic-groups/{id} =====
@@ -182,7 +241,7 @@ public class TopicGroupControllerTest {
                         .with(user(customUserDetail))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
-                .andExpect(status().isOk())
+                .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.id").value(5))
                 .andExpect(jsonPath("$.data.name").value("Du lịch"));
 
@@ -238,5 +297,48 @@ public class TopicGroupControllerTest {
         mockMvc.perform(delete("/api/v1/topic-groups/5").with(user(customUserDetail)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(ErrorCode.TOPIC_GROUP_IN_USE.getCode()));
+    }
+
+    // ===== Phân quyền: user thường không được ghi =====
+
+    @Test
+    void createTopicGroup_notAdmin_forbidden() throws Exception {
+        TopicGroupRequest groupRequest = TopicGroupRequest.builder()
+                .type(TopicGroupType.SITUATION)
+                .name("Du lịch")
+                .icon("plane")
+                .sortOrder(1)
+                .build();
+        mockMvc.perform(post("/api/v1/topic-groups")
+                        .with(user(normalUser))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(groupRequest)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(ErrorCode.ACCESS_DENIED.getCode()));
+
+        Mockito.verifyNoInteractions(topicGroupService);
+    }
+
+    @Test
+    void updateTopicGroup_notAdmin_forbidden() throws Exception {
+        UpdateTopicGroupRequest updateRequest =
+                UpdateTopicGroupRequest.builder().icon("bus").build();
+        mockMvc.perform(patch("/api/v1/topic-groups/5")
+                        .with(user(normalUser))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(updateRequest)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(ErrorCode.ACCESS_DENIED.getCode()));
+
+        Mockito.verifyNoInteractions(topicGroupService);
+    }
+
+    @Test
+    void deleteTopicGroup_notAdmin_forbidden() throws Exception {
+        mockMvc.perform(delete("/api/v1/topic-groups/5").with(user(normalUser)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(ErrorCode.ACCESS_DENIED.getCode()));
+
+        Mockito.verifyNoInteractions(topicGroupService);
     }
 }

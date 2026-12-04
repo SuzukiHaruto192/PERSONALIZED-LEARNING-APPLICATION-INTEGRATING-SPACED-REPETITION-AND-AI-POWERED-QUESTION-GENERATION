@@ -1,11 +1,9 @@
 package backend.dev.PLA.dto;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import backend.dev.PLA.dto.request.question.OptionRequest;
 import backend.dev.PLA.dto.request.question.QuestionRequest;
-import backend.dev.PLA.dto.request.question.QuizRequest;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
@@ -21,41 +19,6 @@ class QuestionDtoValidationTest {
         return validator.validate(request).stream()
                 .map(ConstraintViolation::getMessage)
                 .collect(Collectors.toSet());
-    }
-
-    @Test
-    void quizRequest_acceptsTopicOrCustomTopic() {
-        assertTrue(messages(QuizRequest.builder()
-                        .skillId((short) 1)
-                        .topicId(1L)
-                        .title("quiz")
-                        .build())
-                .isEmpty());
-        assertTrue(messages(QuizRequest.builder()
-                        .skillId((short) 1)
-                        .customTopic("bong da")
-                        .title("quiz")
-                        .build())
-                .isEmpty());
-    }
-
-    @Test
-    void quizRequest_rejectsMissingFields() {
-        assertEquals(
-                Set.of("SKILL_BLANK", "QUIZ_TITLE_BLANK", "TOPIC_BLANK"),
-                messages(QuizRequest.builder().customTopic(" ").build()));
-    }
-
-    @Test
-    void quizRequest_rejectsDifficultyOutOfRange() {
-        assertEquals(
-                Set.of("QUIZ_DIFFICULTY_RANGE"),
-                messages(QuizRequest.builder()
-                        .skillId((short) 1)
-                        .topicId(1L)
-                        .title("quiz")
-                        .difficulty((short) 4)
-                        .build()));
     }
 
     @Test

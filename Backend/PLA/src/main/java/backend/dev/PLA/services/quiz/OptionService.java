@@ -46,7 +46,7 @@ public class OptionService {
             throw new AppException(ErrorCode.OPTION_NOT_ALLOWED);
         }
         // attempt_answers.selected_option_id trỏ tới options: không thêm / xoá / đổi đáp án đúng khi đã có lượt làm
-        if (quizAttemptRepository.existsByQuizId(quizId)) {
+        if (quizAttemptRepository.existsByQuizIdAndSubmittedAtIsNotNull(quizId)) {
             throw new AppException(ErrorCode.QUIZ_HAS_ATTEMPTS, HAS_ATTEMPTS_MESSAGE);
         }
         if (optionRepository.countByQuestionId(questionId) >= QuestionMapper.MAX_OPTIONS) {
@@ -77,7 +77,8 @@ public class OptionService {
                 .position(position)
                 .build();
         OptionMapper.updateOption(option, request);
-        return OptionMapper.toOptionResponse(optionRepository.saveAndFlush(option));
+        // Chỉ GeneratedQuizSaveService gọi, không trả ra API
+        return OptionMapper.toOptionResponse(optionRepository.saveAndFlush(option), true);
     }
 
     @Transactional(readOnly = true)
@@ -85,17 +86,17 @@ public class OptionService {
         Question question = questionRepository
                 .findById(questionId)
                 .orElseThrow(() -> new AppException(ErrorCode.QUESTION_NOT_FOUND));
-        quizAccessService.checkOwner(question.getQuiz(), userId);
+        quizAccessService.checkViewable(question.getQuiz(), userId);
         return optionRepository.findByQuestionIdOrderByPositionAsc(questionId).stream()
-                .map(OptionMapper::toOptionResponse)
+                .map(option -> OptionMapper.toOptionResponse(option, false))
                 .toList();
     }
 
     @Transactional(readOnly = true)
     public OptionResponse getOption(Long userId, Long optionId) {
         Option option = findOption(optionId);
-        quizAccessService.checkOwner(option.getQuestion().getQuiz(), userId);
-        return OptionMapper.toOptionResponse(option);
+        quizAccessService.checkViewable(option.getQuestion().getQuiz(), userId);
+        return OptionMapper.toOptionResponse(option, false);
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -106,7 +107,7 @@ public class OptionService {
         quizAccessService.findWritableQuiz(userId, quizId);
 
         boolean newCorrect = Boolean.TRUE.equals(request.getIsCorrect());
-        if (newCorrect != option.isCorrect() && quizAttemptRepository.existsByQuizId(quizId)) {
+        if (newCorrect != option.isCorrect() && quizAttemptRepository.existsByQuizIdAndSubmittedAtIsNotNull(quizId)) {
             throw new AppException(ErrorCode.QUIZ_HAS_ATTEMPTS, HAS_ATTEMPTS_MESSAGE);
         }
 
@@ -128,7 +129,8 @@ public class OptionService {
 
         option.setPosition(position);
         OptionMapper.updateOption(option, request);
-        return OptionMapper.toOptionResponse(optionRepository.saveAndFlush(option));
+        // Không có endpoint gọi, chỉ dùng nội bộ
+        return OptionMapper.toOptionResponse(optionRepository.saveAndFlush(option), true);
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -137,7 +139,7 @@ public class OptionService {
         Long quizId = option.getQuestion().getQuiz().getId();
         quizAccessService.findWritableQuiz(userId, quizId);
         // attempt_answers.selected_option_id không có ON DELETE: chặn trước khi database báo lỗi khoá ngoại
-        if (quizAttemptRepository.existsByQuizId(quizId)) {
+        if (quizAttemptRepository.existsByQuizIdAndSubmittedAtIsNotNull(quizId)) {
             throw new AppException(ErrorCode.QUIZ_HAS_ATTEMPTS, HAS_ATTEMPTS_MESSAGE);
         }
         // Không đánh lại position các đáp án còn lại

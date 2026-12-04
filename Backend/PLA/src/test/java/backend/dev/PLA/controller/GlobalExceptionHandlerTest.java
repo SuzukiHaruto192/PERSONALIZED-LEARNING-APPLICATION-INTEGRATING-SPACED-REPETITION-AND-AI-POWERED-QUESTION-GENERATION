@@ -1,6 +1,7 @@
 package backend.dev.PLA.controller;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -11,6 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import backend.dev.PLA.entities.user.User;
+import backend.dev.PLA.enums.Role;
 import backend.dev.PLA.exceptions.ErrorCode;
 import backend.dev.PLA.security.CustomUserDetail;
 import backend.dev.PLA.services.quiz.TopicService;
@@ -41,8 +43,13 @@ public class GlobalExceptionHandlerTest {
 
     @BeforeEach
     void initData() {
-        customUserDetail = new CustomUserDetail(
-                User.builder().id(1L).username("test").password("123456").build());
+        // ADMIN để vượt qua lớp phân quyền ghi danh mục (403 ở filter) và kiểm tra đúng lỗi MVC.
+        customUserDetail = new CustomUserDetail(User.builder()
+                .id(1L)
+                .username("test")
+                .password("123456")
+                .role(Role.ADMIN)
+                .build());
     }
 
     // ===== 400 - sai kiểu tham số =====
@@ -55,7 +62,7 @@ public class GlobalExceptionHandlerTest {
                 .andExpect(jsonPath("$.errors.id").exists())
                 .andExpect(jsonPath("$.path").value("/api/v1/topics/abc"));
 
-        Mockito.verify(topicService, Mockito.never()).getTopicById(anyLong());
+        Mockito.verify(topicService, Mockito.never()).getTopicById(anyLong(), anyBoolean());
     }
 
     // ===== 400 - body không đọc được =====
@@ -125,7 +132,7 @@ public class GlobalExceptionHandlerTest {
 
     @Test
     void unexpectedException_internalServerError() throws Exception {
-        Mockito.when(topicService.getTopics()).thenThrow(new IllegalStateException("boom"));
+        Mockito.when(topicService.getTopics(anyBoolean())).thenThrow(new IllegalStateException("boom"));
 
         mockMvc.perform(get("/api/v1/topics").with(user(customUserDetail)))
                 .andExpect(status().isInternalServerError())

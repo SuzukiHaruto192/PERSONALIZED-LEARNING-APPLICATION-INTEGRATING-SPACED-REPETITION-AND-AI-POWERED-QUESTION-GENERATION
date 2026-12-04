@@ -2,6 +2,7 @@ package backend.dev.PLA.controller;
 
 import static org.hamcrest.Matchers.hasSize;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyShort;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
@@ -17,12 +18,12 @@ import backend.dev.PLA.dto.response.quiz.SkillResponse;
 import backend.dev.PLA.dto.response.quiz.TopicGroupResponse;
 import backend.dev.PLA.dto.response.quiz.TopicResponse;
 import backend.dev.PLA.entities.user.User;
+import backend.dev.PLA.enums.Role;
 import backend.dev.PLA.enums.TopicGroupType;
 import backend.dev.PLA.exceptions.AppException;
 import backend.dev.PLA.exceptions.ErrorCode;
 import backend.dev.PLA.security.CustomUserDetail;
 import backend.dev.PLA.services.quiz.SkillService;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -33,6 +34,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.databind.json.JsonMapper;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -43,16 +45,24 @@ public class SkillControllerTest {
     @MockitoBean
     private SkillService skillService;
 
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final JsonMapper objectMapper = new JsonMapper();
 
     private CustomUserDetail customUserDetail;
+    private CustomUserDetail normalUser;
     private SkillRequest request;
     private SkillResponse response;
 
     @BeforeEach
     void initData() {
-        customUserDetail = new CustomUserDetail(
-                User.builder().id(1L).username("test").password("123456").build());
+        // Các endpoint ghi chỉ dành cho ADMIN nên user mặc định trong test là admin.
+        customUserDetail = new CustomUserDetail(User.builder()
+                .id(1L)
+                .username("test")
+                .password("123456")
+                .role(Role.ADMIN)
+                .build());
+        normalUser = new CustomUserDetail(
+                User.builder().id(2L).username("normal").password("123456").build());
 
         request = SkillRequest.builder()
                 .name("Ngữ pháp")
@@ -71,21 +81,40 @@ public class SkillControllerTest {
     // ===== GET /api/v1/skills =====
 
     @Test
-    void getSkills_success() throws Exception {
-        Mockito.when(skillService.getSkills()).thenReturn(List.of(response));
+    void getSkills_admin_returnsSkillGroupTopicTree() throws Exception {
+        response.setTopicGroups(List.of(TopicGroupResponse.builder()
+                .id(5L)
+                .type(TopicGroupType.SITUATION)
+                .name("Du lịch")
+                .topics(List.of(TopicResponse.builder().id(10L).slug("airport").build()))
+                .build()));
+        Mockito.when(skillService.getSkills(true)).thenReturn(List.of(response));
 
         mockMvc.perform(get("/api/v1/skills").with(user(customUserDetail)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data", hasSize(1)))
                 .andExpect(jsonPath("$.data[0].code").value("GRAMMAR"))
-                .andExpect(jsonPath("$.data[0].name").value("Ngữ pháp"));
+                .andExpect(jsonPath("$.data[0].name").value("Ngữ pháp"))
+                .andExpect(jsonPath("$.data[0].topicGroups[0].id").value(5))
+                .andExpect(jsonPath("$.data[0].topicGroups[0].topics[0].slug").value("airport"));
+    }
+
+    @Test
+    void getSkills_normalUser_onlyActive() throws Exception {
+        Mockito.when(skillService.getSkills(false)).thenReturn(List.of());
+
+        mockMvc.perform(get("/api/v1/skills").with(user(normalUser)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data", hasSize(0)));
+
+        Mockito.verify(skillService).getSkills(false);
     }
 
     @Test
     void getSkills_unauthenticated() throws Exception {
         mockMvc.perform(get("/api/v1/skills")).andExpect(status().isUnauthorized());
 
-        Mockito.verify(skillService, Mockito.never()).getSkills();
+        Mockito.verify(skillService, Mockito.never()).getSkills(anyBoolean());
     }
 
     // ===== GET /api/v1/skills/{id} =====
@@ -270,5 +299,40 @@ public class SkillControllerTest {
         mockMvc.perform(delete("/api/v1/skills/1").with(user(customUserDetail)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(ErrorCode.SKILL_IN_USE.getCode()));
+    }
+
+    // ===== Phân quyền: user thường không được ghi =====
+
+    @Test
+    void createSkill_notAdmin_forbidden() throws Exception {
+        mockMvc.perform(post("/api/v1/skills")
+                        .with(user(normalUser))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(ErrorCode.ACCESS_DENIED.getCode()));
+
+        Mockito.verifyNoInteractions(skillService);
+    }
+
+    @Test
+    void updateSkill_notAdmin_forbidden() throws Exception {
+        mockMvc.perform(put("/api/v1/skills/1")
+                        .with(user(normalUser))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(ErrorCode.ACCESS_DENIED.getCode()));
+
+        Mockito.verifyNoInteractions(skillService);
+    }
+
+    @Test
+    void deleteSkill_notAdmin_forbidden() throws Exception {
+        mockMvc.perform(delete("/api/v1/skills/1").with(user(normalUser)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(ErrorCode.ACCESS_DENIED.getCode()));
+
+        Mockito.verifyNoInteractions(skillService);
     }
 }

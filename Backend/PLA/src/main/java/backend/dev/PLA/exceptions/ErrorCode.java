@@ -57,6 +57,13 @@ public enum ErrorCode {
     FLASHCARD_ID_REQUIRED(1029, "id flashcard không được bỏ trống", HttpStatus.BAD_REQUEST),
     RATING_REQUIRED(1030, "rating không được để trống", HttpStatus.BAD_REQUEST),
     FLASHCARD_NOT_FOUND(1031, "Không tìm thấy flashcard!", HttpStatus.NOT_FOUND),
+    FRONT_CONTENT_SIZE(1117, "Mặt trước tối đa 255 kí tự", HttpStatus.BAD_REQUEST),
+    BACK_CONTENT_SIZE(1118, "Mặt sau tối đa 255 kí tự", HttpStatus.BAD_REQUEST),
+    FLASHCARD_EXAMPLE_SIZE(1119, "Ví dụ tối đa 1000 kí tự", HttpStatus.BAD_REQUEST),
+    FLASHCARD_DETAIL_NOT_FOUND(1120, "Thẻ không có trong deck này", HttpStatus.NOT_FOUND),
+    FLASHCARD_CONTENT_EXISTED(1121, "Bạn đã có thẻ với nội dung này", HttpStatus.BAD_REQUEST),
+    FLASHCARD_IDS_EMPTY(1124, "Danh sách thẻ không được để trống", HttpStatus.BAD_REQUEST),
+    FLASHCARD_IDS_TOO_MANY(1125, "Mỗi lần thêm tối đa 100 thẻ", HttpStatus.BAD_REQUEST),
     // validation Errors - quiz
     TOPIC_BLANK(1032, "Topic không được để trống ", HttpStatus.BAD_REQUEST),
     SKILL_BLANK(1033, "Skill không được để trống ", HttpStatus.BAD_REQUEST),
@@ -79,7 +86,6 @@ public enum ErrorCode {
     // Validate Errors - quiz, question, option theo schema mới
     QUIZ_TITLE_BLANK(1047, "title của quiz không được để trống", HttpStatus.BAD_REQUEST),
     CUSTOM_TOPIC_SIZE(1048, "chủ đề tự nhập tối đa 200 kí tự", HttpStatus.BAD_REQUEST),
-    QUIZ_DIFFICULTY_RANGE(1049, "độ khó của quiz phải từ 1 đến 3", HttpStatus.BAD_REQUEST),
     AUDIO_URL_SIZE(1050, "audio url tối đa 500 kí tự", HttpStatus.BAD_REQUEST),
     QUIZ_ID_BLANK(1051, "id của quiz không được null", HttpStatus.BAD_REQUEST),
     POSITION_BLANK(1052, "vị trí không được để trống", HttpStatus.BAD_REQUEST),
@@ -92,6 +98,7 @@ public enum ErrorCode {
     TOPIC_SLUG_EXISTED(1057, "slug của topic đã tồn tại", HttpStatus.BAD_REQUEST),
     TOPIC_IN_USE(1058, "Topic đang được sử dụng bởi quiz, không thể xóa", HttpStatus.BAD_REQUEST),
     TOPIC_GROUP_IN_USE(1059, "Topic group vẫn còn topic, không thể xóa", HttpStatus.BAD_REQUEST),
+    TOPIC_INACTIVE(1132, "Topic này đang tạm ngưng, không thể tạo quiz", HttpStatus.BAD_REQUEST),
 
     // Request errors (lỗi chuẩn Spring MVC)
     MALFORMED_REQUEST_BODY(
@@ -115,7 +122,6 @@ public enum ErrorCode {
     QUIZ_SKILL_INVALID(1071, "Skill không tồn tại", HttpStatus.BAD_REQUEST),
     QUIZ_SKILL_TOPIC_MISMATCH(1072, "Topic không thuộc skill đã chọn", HttpStatus.BAD_REQUEST),
     QUIZ_FORMAT_INVALID(1073, "Dạng bài không tồn tại hoặc không thuộc skill đã chọn", HttpStatus.BAD_REQUEST),
-    QUIZ_DIFFICULTY_BLANK(1074, "độ khó của quiz không được để trống", HttpStatus.BAD_REQUEST),
     QUIZ_DIFFICULTY_OUT_OF_RANGE(1075, "độ khó của quiz phải từ 1 đến 5", HttpStatus.BAD_REQUEST),
     QUIZ_SORT_INVALID(
             1076,
@@ -158,6 +164,43 @@ public enum ErrorCode {
     OPTION_POSITION_INVALID(1097, "position của đáp án phải từ 1 đến 32767", HttpStatus.BAD_REQUEST),
     OPTION_POSITION_DUPLICATED(1098, "position đã được dùng bởi đáp án khác của câu", HttpStatus.BAD_REQUEST),
     QUESTION_OPTION_LIMIT(1099, "Một câu hỏi tối đa 6 đáp án", HttpStatus.BAD_REQUEST),
+
+    // Attempt exception
+    QUIZ_NOT_READY(1103, "Quiz chưa sẵn sàng để làm bài (đang sinh hoặc sinh lỗi)", HttpStatus.CONFLICT),
+    QUIZ_HAS_NO_QUESTIONS(1104, "Quiz chưa có câu hỏi nào, không thể làm bài", HttpStatus.CONFLICT),
+    ATTEMPT_ANSWERS_EMPTY(1105, "Danh sách câu trả lời không được để trống", HttpStatus.BAD_REQUEST),
+    ATTEMPT_QUESTION_ID_BLANK(1106, "id câu hỏi trong câu trả lời không được null", HttpStatus.BAD_REQUEST),
+    ATTEMPT_ANSWER_TEXT_SIZE(1107, "câu trả lời tối đa 255 kí tự", HttpStatus.BAD_REQUEST),
+    ATTEMPT_QUESTION_NOT_IN_QUIZ(1108, "Câu hỏi không thuộc quiz này", HttpStatus.BAD_REQUEST),
+    ATTEMPT_QUESTION_DUPLICATED(1109, "Một câu hỏi chỉ được trả lời một lần trong lượt làm", HttpStatus.BAD_REQUEST),
+    ATTEMPT_OPTION_NOT_IN_QUESTION(1110, "Đáp án đã chọn không thuộc câu hỏi", HttpStatus.BAD_REQUEST),
+    ATTEMPT_ANSWER_TYPE_MISMATCH(
+            1111, "Câu SINGLE_CHOICE chỉ nhận optionId, câu FILL_BLANK chỉ nhận answerText", HttpStatus.BAD_REQUEST),
+    QUIZ_NO_ATTEMPTS(1131, "Bạn chưa có lượt làm bài nào cho quiz này", HttpStatus.NOT_FOUND),
+    ATTEMPT_NOT_FOUND(1133, "Không tìm thấy lượt làm bài!", HttpStatus.NOT_FOUND),
+    ATTEMPT_ALREADY_SUBMITTED(1134, "Lượt làm bài này đã được nộp", HttpStatus.CONFLICT),
+    ATTEMPT_IN_PROGRESS(
+            1135, "Bạn đang có một lượt làm bài dở dang cho quiz này, vui lòng thử lại", HttpStatus.CONFLICT),
+    ATTEMPT_DAYS_INVALID(1139, "days phải từ 1 đến 90", HttpStatus.BAD_REQUEST),
+
+    // AI exception
+    AI_GENERATION_FAILED(
+            1126, "AI không sinh được quiz đúng định dạng sau nhiều lần thử, vui lòng thử lại", HttpStatus.BAD_GATEWAY),
+    AI_QUIZ_SAVE_FAILED(1127, "Lưu quiz do AI sinh thất bại, vui lòng thử lại", HttpStatus.INTERNAL_SERVER_ERROR),
+    AI_SERVICE_UNAVAILABLE(
+            1128, "Dịch vụ AI tạm thời không phản hồi, vui lòng thử lại sau", HttpStatus.SERVICE_UNAVAILABLE),
+    QUIZ_QUESTION_COUNT_BLANK(1129, "số câu hỏi của quiz không được để trống", HttpStatus.BAD_REQUEST),
+    QUIZ_QUESTION_COUNT_OUT_OF_RANGE(1130, "số câu hỏi của quiz phải từ 20 đến 40", HttpStatus.BAD_REQUEST),
+    AI_SERVICE_BUSY(
+            1136, "Hệ thống đang sinh quá nhiều quiz cùng lúc, vui lòng thử lại sau", HttpStatus.SERVICE_UNAVAILABLE),
+    QUIZ_GENERATION_IN_PROGRESS(
+            1137,
+            "Bạn đang có một quiz đang được tạo, vui lòng đợi quiz đó hoàn tất rồi thử lại",
+            HttpStatus.TOO_MANY_REQUESTS),
+    TTS_FAILED(1138, "Không tạo được audio cho bài nghe, vui lòng thử lại sau", HttpStatus.SERVICE_UNAVAILABLE),
+
+    // Refresh token
+    REFRESH_TOKEN_BLANK(1135, "refresh token không được để trống", HttpStatus.BAD_REQUEST),
     ;
 
     private final int code;

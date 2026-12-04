@@ -71,8 +71,6 @@ class TopicMapperTest {
         TopicResponse response = TopicMapper.topicToTopicResponse(topic);
 
         assertEquals(1L, response.getId());
-        assertEquals(5L, response.getGroupId());
-        assertEquals("Du lịch", response.getGroupName());
         assertEquals("airport", response.getSlug());
         assertEquals("Sân bay", response.getNameVi());
         assertEquals("Airport", response.getNameEn());
@@ -82,16 +80,6 @@ class TopicMapperTest {
         assertEquals("desc", response.getDescription());
         assertEquals(2, response.getSortBy());
         assertEquals(false, response.getIsActive());
-    }
-
-    @Test
-    void topicToTopicResponse_nullGroup() {
-        Topic topic = Topic.builder().id(1L).slug("airport").nameVi("Sân bay").build();
-
-        TopicResponse response = TopicMapper.topicToTopicResponse(topic);
-
-        assertNull(response.getGroupId());
-        assertNull(response.getGroupName());
     }
 
     @Test

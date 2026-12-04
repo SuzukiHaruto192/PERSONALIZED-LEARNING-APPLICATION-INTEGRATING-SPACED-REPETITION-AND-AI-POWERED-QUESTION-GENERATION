@@ -15,6 +15,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import backend.dev.PLA.dto.request.Quiz.TopicRequest;
+import backend.dev.PLA.dto.request.Quiz.UpdateTopicRequest;
 import backend.dev.PLA.dto.response.quiz.TopicResponse;
 import backend.dev.PLA.entities.quiz.Skill;
 import backend.dev.PLA.entities.quiz.Topic;
@@ -58,6 +59,7 @@ public class TopicServiceTest {
     private Topic topic1;
     private Topic topic2;
     private TopicRequest request;
+    private UpdateTopicRequest updateRequest;
     private Skill grammar;
     private Skill vocab;
 
@@ -105,6 +107,18 @@ public class TopicServiceTest {
                 .sortBy(3)
                 .skillIds(Set.of((short) 1, (short) 2))
                 .build();
+
+        updateRequest = UpdateTopicRequest.builder()
+                .idTopicGroup(5L)
+                .slug("  train-station  ")
+                .nameVi("  Nhà ga  ")
+                .nameEn("  Train station ")
+                .keyword("train, ticket")
+                .icon("   ")
+                .level(CefrLevel.A2)
+                .description("Hội thoại ở nhà ga")
+                .sortBy(3)
+                .build();
     }
 
     private void stubSkillsFound() {
@@ -117,7 +131,7 @@ public class TopicServiceTest {
     void getTopics_returnsAll() {
         when(topicRepository.findAllByOrderBySortOrderAsc()).thenReturn(List.of(topic1, topic2));
 
-        List<TopicResponse> response = topicService.getTopics();
+        List<TopicResponse> response = topicService.getTopics(true);
 
         assertEquals(2, response.size());
         assertEquals("airport", response.get(0).getSlug());
@@ -128,7 +142,17 @@ public class TopicServiceTest {
     void getTopics_empty() {
         when(topicRepository.findAllByOrderBySortOrderAsc()).thenReturn(List.of());
 
-        assertTrue(topicService.getTopics().isEmpty());
+        assertTrue(topicService.getTopics(true).isEmpty());
+    }
+
+    @Test
+    void getTopics_normalUser_onlyActive() {
+        when(topicRepository.findAllActive()).thenReturn(List.of(topic1));
+
+        List<TopicResponse> response = topicService.getTopics(false);
+
+        assertEquals(1, response.size());
+        verify(topicRepository, never()).findAllByOrderBySortOrderAsc();
     }
 
     // ===== getTopicsByGroup =====
@@ -138,12 +162,10 @@ public class TopicServiceTest {
         when(topicGroupRepository.existsById(5L)).thenReturn(true);
         when(topicRepository.findByGroupIdOrderBySortOrderAsc(5L)).thenReturn(List.of(topic1, topic2));
 
-        List<TopicResponse> response = topicService.getTopicsByGroup(5L);
+        List<TopicResponse> response = topicService.getTopicsByGroup(5L, true);
 
         assertEquals(2, response.size());
         assertEquals(1L, response.get(0).getId());
-        assertEquals(5L, response.get(0).getGroupId());
-        assertEquals("Du lịch", response.get(0).getGroupName());
     }
 
     @Test
@@ -151,14 +173,26 @@ public class TopicServiceTest {
         when(topicGroupRepository.existsById(5L)).thenReturn(true);
         when(topicRepository.findByGroupIdOrderBySortOrderAsc(5L)).thenReturn(List.of());
 
-        assertTrue(topicService.getTopicsByGroup(5L).isEmpty());
+        assertTrue(topicService.getTopicsByGroup(5L, true).isEmpty());
+    }
+
+    @Test
+    void getTopicsByGroup_normalUser_onlyActive() {
+        when(topicGroupRepository.existsById(5L)).thenReturn(true);
+        when(topicRepository.findActiveByGroupId(5L)).thenReturn(List.of(topic2));
+
+        List<TopicResponse> response = topicService.getTopicsByGroup(5L, false);
+
+        assertEquals(
+                List.of("hotel"), response.stream().map(TopicResponse::getSlug).toList());
+        verify(topicRepository, never()).findByGroupIdOrderBySortOrderAsc(anyLong());
     }
 
     @Test
     void getTopicsByGroup_groupNotFound() {
         when(topicGroupRepository.existsById(99L)).thenReturn(false);
 
-        AppException ex = assertThrows(AppException.class, () -> topicService.getTopicsByGroup(99L));
+        AppException ex = assertThrows(AppException.class, () -> topicService.getTopicsByGroup(99L, true));
 
         assertEquals(ErrorCode.TOPIC_GROUP_NOT_FOUND, ex.getErrorCode());
         verify(topicRepository, never()).findByGroupIdOrderBySortOrderAsc(anyLong());
@@ -170,11 +204,10 @@ public class TopicServiceTest {
     void getTopicById_success() {
         when(topicRepository.findById(1L)).thenReturn(Optional.of(topic1));
 
-        TopicResponse response = topicService.getTopicById(1L);
+        TopicResponse response = topicService.getTopicById(1L, true);
 
         assertEquals(1L, response.getId());
         assertEquals("airport", response.getSlug());
-        assertEquals(5L, response.getGroupId());
         assertTrue(response.getIsActive());
     }
 
@@ -182,9 +215,27 @@ public class TopicServiceTest {
     void getTopicById_notFound() {
         when(topicRepository.findById(99L)).thenReturn(Optional.empty());
 
-        AppException ex = assertThrows(AppException.class, () -> topicService.getTopicById(99L));
+        AppException ex = assertThrows(AppException.class, () -> topicService.getTopicById(99L, true));
 
         assertEquals(ErrorCode.TOPIC_NOT_FOUND, ex.getErrorCode());
+    }
+
+    @Test
+    void getTopicById_normalUser_inactiveTopic_notFound() {
+        // findActiveById không trả topic đang tắt → user thường nhận TOPIC_NOT_FOUND
+        when(topicRepository.findActiveById(1L)).thenReturn(Optional.empty());
+
+        AppException ex = assertThrows(AppException.class, () -> topicService.getTopicById(1L, false));
+
+        assertEquals(ErrorCode.TOPIC_NOT_FOUND, ex.getErrorCode());
+        verify(topicRepository, never()).findById(anyLong());
+    }
+
+    @Test
+    void getTopicById_normalUser_activeTopic_success() {
+        when(topicRepository.findActiveById(1L)).thenReturn(Optional.of(topic1));
+
+        assertEquals(1L, topicService.getTopicById(1L, false).getId());
     }
 
     // ===== createTopic =====
@@ -216,14 +267,9 @@ public class TopicServiceTest {
         assertEquals(Set.of(grammar, vocab), saved.getSkills());
 
         assertEquals(10L, response.getId());
-        assertEquals(5L, response.getGroupId());
-        assertEquals("Du lịch", response.getGroupName());
         assertEquals("train-station", response.getSlug());
         assertEquals("train, ticket", response.getKeyword());
         assertEquals(3, response.getSortBy());
-        assertEquals(
-                List.of((short) 1, (short) 2),
-                response.getSkills().stream().map(sk -> sk.getId()).toList());
     }
 
     @Test
@@ -289,18 +335,16 @@ public class TopicServiceTest {
 
     @Test
     void updateTopic_success_changesGroupAndFields() {
-        request.setIdTopicGroup(6L);
+        updateRequest.setIdTopicGroup(6L);
         when(topicRepository.findById(1L)).thenReturn(Optional.of(topic1));
         when(topicGroupRepository.findById(6L)).thenReturn(Optional.of(otherGroup));
         when(topicRepository.existsBySlugAndIdNot("train-station", 1L)).thenReturn(false);
-        stubSkillsFound();
         when(topicRepository.saveAndFlush(topic1)).thenReturn(topic1);
 
-        TopicResponse response = topicService.updateTopic(1L, request);
+        TopicResponse response = topicService.updateTopic(1L, updateRequest);
 
+        assertSame(otherGroup, topic1.getGroup());
         assertEquals(1L, response.getId());
-        assertEquals(6L, response.getGroupId());
-        assertEquals("Ẩm thực", response.getGroupName());
         assertEquals("train-station", response.getSlug());
         assertEquals("Nhà ga", response.getNameVi());
         assertEquals(CefrLevel.A2, response.getLevel());
@@ -308,45 +352,28 @@ public class TopicServiceTest {
     }
 
     @Test
-    void updateTopic_replacesSkills() {
+    void updateTopic_keepsExistingSkills() {
         topic1.getSkills().add(grammar);
-        request.setSkillIds(Set.of((short) 2));
         when(topicRepository.findById(1L)).thenReturn(Optional.of(topic1));
         when(topicGroupRepository.findById(5L)).thenReturn(Optional.of(group));
         when(topicRepository.existsBySlugAndIdNot("train-station", 1L)).thenReturn(false);
-        when(skillRepository.findAllById(Set.of((short) 2))).thenReturn(List.of(vocab));
         when(topicRepository.saveAndFlush(topic1)).thenReturn(topic1);
 
-        TopicResponse response = topicService.updateTopic(1L, request);
+        topicService.updateTopic(1L, updateRequest);
 
-        assertEquals(Set.of(vocab), topic1.getSkills());
-        assertEquals(1, response.getSkills().size());
-        assertEquals("VOCAB", response.getSkills().get(0).getCode());
-    }
-
-    @Test
-    void updateTopic_skillNotFound() {
-        when(topicRepository.findById(1L)).thenReturn(Optional.of(topic1));
-        when(topicGroupRepository.findById(5L)).thenReturn(Optional.of(group));
-        when(topicRepository.existsBySlugAndIdNot("train-station", 1L)).thenReturn(false);
-        when(skillRepository.findAllById(Set.of((short) 1, (short) 2))).thenReturn(List.of());
-
-        AppException ex = assertThrows(AppException.class, () -> topicService.updateTopic(1L, request));
-
-        assertEquals(ErrorCode.SKILL_NOT_FOUND, ex.getErrorCode());
-        verify(topicRepository, never()).saveAndFlush(any());
+        assertEquals(Set.of(grammar), topic1.getSkills());
+        verify(skillRepository, never()).findAllById(any());
     }
 
     @Test
     void updateTopic_keepSameSlug_success() {
-        request.setSlug("airport");
+        updateRequest.setSlug("airport");
         when(topicRepository.findById(1L)).thenReturn(Optional.of(topic1));
         when(topicGroupRepository.findById(5L)).thenReturn(Optional.of(group));
         when(topicRepository.existsBySlugAndIdNot("airport", 1L)).thenReturn(false);
-        stubSkillsFound();
         when(topicRepository.saveAndFlush(topic1)).thenReturn(topic1);
 
-        TopicResponse response = topicService.updateTopic(1L, request);
+        TopicResponse response = topicService.updateTopic(1L, updateRequest);
 
         assertEquals("airport", response.getSlug());
     }
@@ -355,7 +382,7 @@ public class TopicServiceTest {
     void updateTopic_topicNotFound() {
         when(topicRepository.findById(99L)).thenReturn(Optional.empty());
 
-        AppException ex = assertThrows(AppException.class, () -> topicService.updateTopic(99L, request));
+        AppException ex = assertThrows(AppException.class, () -> topicService.updateTopic(99L, updateRequest));
 
         assertEquals(ErrorCode.TOPIC_NOT_FOUND, ex.getErrorCode());
         verify(topicRepository, never()).saveAndFlush(any());
@@ -366,7 +393,7 @@ public class TopicServiceTest {
         when(topicRepository.findById(1L)).thenReturn(Optional.of(topic1));
         when(topicGroupRepository.findById(5L)).thenReturn(Optional.empty());
 
-        AppException ex = assertThrows(AppException.class, () -> topicService.updateTopic(1L, request));
+        AppException ex = assertThrows(AppException.class, () -> topicService.updateTopic(1L, updateRequest));
 
         assertEquals(ErrorCode.TOPIC_GROUP_NOT_FOUND, ex.getErrorCode());
         verify(topicRepository, never()).saveAndFlush(any());
@@ -374,12 +401,12 @@ public class TopicServiceTest {
 
     @Test
     void updateTopic_slugUsedByOtherTopic() {
-        request.setSlug("hotel");
+        updateRequest.setSlug("hotel");
         when(topicRepository.findById(1L)).thenReturn(Optional.of(topic1));
         when(topicGroupRepository.findById(5L)).thenReturn(Optional.of(group));
         when(topicRepository.existsBySlugAndIdNot("hotel", 1L)).thenReturn(true);
 
-        AppException ex = assertThrows(AppException.class, () -> topicService.updateTopic(1L, request));
+        AppException ex = assertThrows(AppException.class, () -> topicService.updateTopic(1L, updateRequest));
 
         assertEquals(ErrorCode.TOPIC_SLUG_EXISTED, ex.getErrorCode());
         assertEquals("airport", topic1.getSlug());
@@ -391,10 +418,9 @@ public class TopicServiceTest {
         when(topicRepository.findById(1L)).thenReturn(Optional.of(topic1));
         when(topicGroupRepository.findById(5L)).thenReturn(Optional.of(group));
         when(topicRepository.existsBySlugAndIdNot("train-station", 1L)).thenReturn(false);
-        stubSkillsFound();
         when(topicRepository.saveAndFlush(topic1)).thenThrow(new DataIntegrityViolationException("uk"));
 
-        AppException ex = assertThrows(AppException.class, () -> topicService.updateTopic(1L, request));
+        AppException ex = assertThrows(AppException.class, () -> topicService.updateTopic(1L, updateRequest));
 
         assertEquals(ErrorCode.TOPIC_SLUG_EXISTED, ex.getErrorCode());
     }

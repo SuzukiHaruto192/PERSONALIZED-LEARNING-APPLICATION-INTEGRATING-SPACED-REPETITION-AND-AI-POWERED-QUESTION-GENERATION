@@ -1,12 +1,13 @@
 package backend.dev.PLA.services.auth;
 
 import backend.dev.PLA.dto.request.auth.LoginRequest;
+import backend.dev.PLA.dto.request.auth.RefreshTokenRequest;
 import backend.dev.PLA.dto.response.ApiResponse;
+import backend.dev.PLA.dto.response.auth.AuthResponse;
 import backend.dev.PLA.entities.auth.TokenExpired;
-import backend.dev.PLA.exceptions.AppException;
-import backend.dev.PLA.exceptions.ErrorCode;
 import backend.dev.PLA.repositories.auth.TokenExpiredRepository;
 import backend.dev.PLA.repositories.user.UserRepository;
+import backend.dev.PLA.security.CustomUserDetail;
 import backend.dev.PLA.security.JwtService;
 import com.nimbusds.jose.JOSEException;
 import java.text.ParseException;
@@ -30,16 +31,30 @@ public class AuthenticationService {
     AuthenticationManager authenticationManager;
     JwtService jwtService;
     TokenExpiredRepository tokenExpiredRepository;
+    RefreshTokenService refreshTokenService;
 
-    public ApiResponse<String> getToken(LoginRequest loginRequest) {
+    public ApiResponse<AuthResponse> getToken(LoginRequest loginRequest, String userAgent) {
         Authentication authentication = authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(loginRequest.getUsername(), loginRequest.getPassword()));
 
-        String token = jwtService.createAccessToken(authentication);
+        String accessToken = jwtService.createAccessToken(authentication);
+        CustomUserDetail principal = (CustomUserDetail) authentication.getPrincipal();
+        String refreshToken =
+                refreshTokenService.createForLogin(userRepository.getReferenceById(principal.getId()), userAgent);
 
-        return ApiResponse.<String>builder()
+        return ApiResponse.<AuthResponse>builder()
                 .message("login successfully!")
-                .data(token)
+                .data(AuthResponse.builder()
+                        .accessToken(accessToken)
+                        .refreshToken(refreshToken)
+                        .build())
+                .build();
+    }
+
+    public ApiResponse<AuthResponse> refresh(RefreshTokenRequest request, String userAgent) {
+        return ApiResponse.<AuthResponse>builder()
+                .message("refresh successfully!")
+                .data(refreshTokenService.rotate(request.getRefreshToken(), userAgent))
                 .build();
     }
 
@@ -54,11 +69,11 @@ public class AuthenticationService {
     }
 
     @Transactional
-    public void logout(Jwt jwt) {
+    public void logout(Jwt jwt, String refreshToken) {
         String jti = jwt.getId();
-        if (tokenExpiredRepository.existsById(jti)) {
-            throw new AppException(ErrorCode.UNAUTHENTICATED);
-        }
         tokenExpiredRepository.save(new TokenExpired(jti, jwt.getExpiresAt()));
+        if (refreshToken != null && !refreshToken.isBlank()) {
+            refreshTokenService.revokeFamilyOf(refreshToken);
+        }
     }
 }

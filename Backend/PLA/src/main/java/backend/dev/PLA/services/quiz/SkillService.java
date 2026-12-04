@@ -10,9 +10,9 @@ import backend.dev.PLA.exceptions.AppException;
 import backend.dev.PLA.exceptions.ErrorCode;
 import backend.dev.PLA.mapper.SkillMapper;
 import backend.dev.PLA.mapper.TopicGroupMapper;
-import backend.dev.PLA.mapper.TopicMapper;
 import backend.dev.PLA.repositories.quiz.SkillRepository;
 import backend.dev.PLA.repositories.quiz.TopicRepository;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -31,28 +31,43 @@ public class SkillService {
     SkillRepository skillRepository;
     TopicRepository topicRepository;
 
+    // Cùng thứ tự với findActiveBySkillIdWithGroup: group (sortOrder, id) rồi topic (sortOrder, id)
+    private static final Comparator<Topic> GROUP_THEN_TOPIC_ORDER = Comparator.comparing(
+                    (Topic t) -> t.getGroup().getSortOrder())
+            .thenComparing(t -> t.getGroup().getId())
+            .thenComparing(Topic::getSortOrder)
+            .thenComparing(Topic::getId);
+
+    /**
+     * Trả mọi skill kèm cây topic group -> topic của skill đó. includeInactive = true (admin) lấy cả topic đang tắt;
+     * user thường chỉ thấy topic đang bật. Skill chưa có topic trả topicGroups rỗng.
+     */
     @Transactional(readOnly = true)
-    public List<SkillResponse> getSkills() {
-        return skillRepository.findAll().stream()
-                .map(SkillMapper::toSkillResponse)
+    public List<SkillResponse> getSkills(boolean includeInactive) {
+        // Không lọc is_active trong JOIN FETCH (skill.topics sẽ bị nạp thiếu), nên lọc ở đây
+        return skillRepository.findAllByOrderByIdAsc().stream()
+                .map(skill -> toSkillResponseWithTopics(
+                        skill,
+                        skill.getTopics().stream()
+                                .filter(t -> includeInactive || t.isActive())
+                                .sorted(GROUP_THEN_TOPIC_ORDER)
+                                .toList()))
                 .toList();
     }
 
     @Transactional(readOnly = true)
     public SkillResponse getSkillById(Short id) {
         Skill skill = getSkill(id);
+        return toSkillResponseWithTopics(skill, topicRepository.findActiveBySkillIdWithGroup(id));
+    }
 
-        Map<TopicGroup, List<Topic>> topicsByGroup = topicRepository.findBySkillIdWithGroup(id).stream()
+    // topics đã được lọc và sắp xếp sẵn; gom theo group, giữ nguyên thứ tự
+    private SkillResponse toSkillResponseWithTopics(Skill skill, List<Topic> topics) {
+        Map<TopicGroup, List<Topic>> topicsByGroup = topics.stream()
                 .collect(Collectors.groupingBy(Topic::getGroup, LinkedHashMap::new, Collectors.toList()));
 
         List<TopicGroupResponse> topicGroups = topicsByGroup.entrySet().stream()
-                .map(entry -> {
-                    TopicGroupResponse groupResponse = TopicGroupMapper.topicGroupToTopicGroupResponse(entry.getKey());
-                    groupResponse.setTopics(entry.getValue().stream()
-                            .map(TopicMapper::topicToNestedTopicResponse)
-                            .toList());
-                    return groupResponse;
-                })
+                .map(entry -> TopicGroupMapper.topicGroupToTopicGroupResponse(entry.getKey(), entry.getValue()))
                 .toList();
 
         SkillResponse response = SkillMapper.toSkillResponse(skill);

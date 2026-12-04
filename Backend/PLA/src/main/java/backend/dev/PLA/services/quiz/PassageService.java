@@ -2,14 +2,18 @@ package backend.dev.PLA.services.quiz;
 
 import backend.dev.PLA.dto.request.Quiz.PassageRequest;
 import backend.dev.PLA.dto.response.quiz.PassageResponse;
+import backend.dev.PLA.dto.response.quiz.QuestionResponse;
 import backend.dev.PLA.entities.quiz.Passage;
+import backend.dev.PLA.entities.quiz.Question;
 import backend.dev.PLA.entities.quiz.Quiz;
 import backend.dev.PLA.exceptions.AppException;
 import backend.dev.PLA.exceptions.ErrorCode;
 import backend.dev.PLA.mapper.PassageMapper;
+import backend.dev.PLA.mapper.QuestionMapper;
 import backend.dev.PLA.repositories.quiz.PassageRepository;
 import backend.dev.PLA.repositories.quiz.QuestionRepository;
 import backend.dev.PLA.repositories.quiz.QuizAttemptRepository;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -47,62 +51,58 @@ public class PassageService {
 
         Passage passage = Passage.builder().quiz(quiz).position(position).build();
         PassageMapper.updatePassage(passage, request);
-        return PassageMapper.toPassageResponse(passageRepository.saveAndFlush(passage), 0);
+        return PassageMapper.toPassageResponse(passageRepository.saveAndFlush(passage), 0, false);
     }
 
     @Transactional(readOnly = true)
     public List<PassageResponse> getPassages(Long userId, Long quizId) {
         quizAccessService.findViewableQuiz(userId, quizId);
-        return getPassageResponses(quizId);
+        return getPassageResponses(quizId, false);
     }
 
-    /** Passage của quiz sắp theo position, kèm số câu hỏi. Không kiểm tra quyền: caller phải kiểm tra trước. */
+    /**
+     * Passage của quiz sắp theo position, kèm danh sách câu hỏi con (sắp theo position, có options) và questionCount.
+     * includeAnswers xem QuestionMapper.toQuestionResponse. Không kiểm tra quyền: caller phải kiểm tra trước.
+     */
     @Transactional(readOnly = true)
-    public List<PassageResponse> getPassageResponses(Long quizId) {
+    public List<PassageResponse> getPassageResponses(Long quizId, boolean includeAnswers) {
         List<Passage> passages = passageRepository.findByQuizIdOrderByPositionAsc(quizId);
         if (passages.isEmpty()) {
             return List.of();
         }
-        Map<Long, Long> questionCounts = new HashMap<>();
-        List<Long> ids = passages.stream().map(Passage::getId).toList();
-        for (Object[] row : questionRepository.countByPassageIds(ids)) {
-            questionCounts.put((Long) row[0], (Long) row[1]);
+        // Một query lấy mọi câu hỏi của quiz kèm options rồi gom theo passage, giữ nguyên thứ tự position
+        Map<Long, List<QuestionResponse>> questionsByPassage = new HashMap<>();
+        for (Question question : questionRepository.findDetailsByQuizId(quizId)) {
+            if (question.getPassage() == null) {
+                continue;
+            }
+            questionsByPassage
+                    .computeIfAbsent(question.getPassage().getId(), k -> new ArrayList<>())
+                    .add(QuestionMapper.toQuestionResponse(question, includeAnswers));
         }
         return passages.stream()
-                .map(p -> PassageMapper.toPassageResponse(p, questionCounts.getOrDefault(p.getId(), 0L)))
+                .map(p -> {
+                    List<QuestionResponse> questions = questionsByPassage.getOrDefault(p.getId(), List.of());
+                    PassageResponse response = PassageMapper.toPassageResponse(p, questions.size(), includeAnswers);
+                    response.setQuestions(questions);
+                    return response;
+                })
                 .toList();
     }
 
     @Transactional(readOnly = true)
-    public PassageResponse getPassage(Long userId, Long passageId) {
+    public PassageResponse getPassage(Long userId, Long passageId, boolean includeAnswers) {
         Passage passage =
                 passageRepository.findById(passageId).orElseThrow(() -> new AppException(ErrorCode.PASSAGE_NOT_FOUND));
-        quizAccessService.checkOwner(passage.getQuiz(), userId);
-        return PassageMapper.toPassageResponse(passage, questionRepository.countByPassageId(passageId));
-    }
-
-    @Transactional(rollbackFor = Exception.class)
-    public PassageResponse updatePassage(Long userId, Long passageId, PassageRequest request) {
-        Passage passage = findWritablePassage(userId, passageId);
-        Long quizId = passage.getQuiz().getId();
-
-        // position bỏ trống thì giữ nguyên vị trí cũ
-        if (request.getPosition() != null) {
-            short position = request.getPosition().shortValue();
-            if (passageRepository.existsByQuizIdAndPositionAndIdNot(quizId, position, passageId)) {
-                throw new AppException(ErrorCode.PASSAGE_POSITION_DUPLICATED);
-            }
-            passage.setPosition(position);
-        }
-        PassageMapper.updatePassage(passage, request);
-        return PassageMapper.toPassageResponse(
-                passageRepository.saveAndFlush(passage), questionRepository.countByPassageId(passageId));
+        quizAccessService.checkViewable(passage.getQuiz(), userId);
+        return PassageMapper.toPassageResponse(passage, questionRepository.countByPassageId(passageId), includeAnswers);
     }
 
     @Transactional(rollbackFor = Exception.class)
     public void deletePassage(Long userId, Long passageId) {
         Passage passage = findWritablePassage(userId, passageId);
-        if (quizAttemptRepository.existsByQuizId(passage.getQuiz().getId())) {
+        if (quizAttemptRepository.existsByQuizIdAndSubmittedAtIsNotNull(
+                passage.getQuiz().getId())) {
             throw new AppException(ErrorCode.QUIZ_HAS_ATTEMPTS);
         }
         if (questionRepository.existsByPassageId(passageId)) {

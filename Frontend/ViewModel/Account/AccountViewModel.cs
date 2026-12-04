@@ -62,10 +62,10 @@ namespace Frontend.ViewModel.Account
         public string TargetScoreDisplay => _original?.TargetScore is decimal s ? FormatScore(s) : "Chưa có";
 
         #region Tiến độ: điểm hiện tại (từ kết quả bài làm) so với mục tiêu
-        public const double MaxScore = 9;
+        public const double MaxScore = 10;
 
         // Điểm trung bình từ các bộ đề đã làm.
-        // TODO: Backend chưa có API thống kê kết quả bài làm, khi có thì gán giá trị ở LoadAsync.
+        // Lấy từ currentScore của Backend (tính từ kết quả các bộ đề đã làm), null = chưa làm bài nào.
         private decimal? _achievedScore;
         public decimal? AchievedScore
         {
@@ -258,6 +258,7 @@ namespace Frontend.ViewModel.Account
                 if (result.IsSuccess && result.Data != null)
                 {
                     _original = result.Data;
+                    AchievedScore = result.Data.CurrentScore;
                     ResetInputs();
                     return;
                 }
@@ -517,7 +518,7 @@ namespace Frontend.ViewModel.Account
         {
             string value = TargetScoreText.Trim();
             if (!IsScoreChanged()) TargetScoreError = "";
-            else if (value == "") TargetScoreError = "Không thể xóa điểm mục tiêu, hãy nhập một giá trị từ 0.0 đến 9.0";
+            else if (value == "") TargetScoreError = "Không thể xóa điểm mục tiêu, hãy nhập một giá trị từ 0.0 đến 10.0";
             else if (!TryParseScore(value, out decimal score)) TargetScoreError = "Điểm phải là một số, ví dụ 8.5";
             else if (score < 0) TargetScoreError = ServerErrorMessages.Translate("TARGET_SCORE_MIN");
             else if (score > (decimal)MaxScore) TargetScoreError = ServerErrorMessages.Translate("TARGET_SCORE_MAX");

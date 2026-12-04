@@ -8,6 +8,7 @@
         xmlns:vmfc="clr-namespace:Frontend.ViewModel.LearnWithFlashcard"
         xmlns:vmai="clr-namespace:Frontend.ViewModel.LearnWithAI"
         xmlns:vmacc="clr-namespace:Frontend.ViewModel.Account"
+        xmlns:vmplan="clr-namespace:Frontend.ViewModel.StudyPlans"
         xmlns:local="clr-namespace:Frontend"
         mc:Ignorable="d"
         Height="700" Width="1200"
@@ -34,6 +35,10 @@
 
         <DataTemplate DataType="{x:Type vmacc:AccountViewModel}">
             <view:AccountUserControl/>
+        </DataTemplate>
+
+        <DataTemplate DataType="{x:Type vmplan:StudyPlanViewModel}">
+            <view:StudyPlanUserControl/>
         </DataTemplate>
 
         <!-- Tab điều hướng: dùng RadioButton để tự nhớ mục đang chọn -->
@@ -181,7 +186,8 @@
                         </StackPanel>
                     </RadioButton>
 
-                    <RadioButton Style="{StaticResource NavButton}">
+                    <RadioButton Style="{StaticResource NavButton}" Command="{Binding ShowStudyPlanCommand}"
+                                 IsChecked="{Binding IsStudyPlanActive, Mode=OneWay}">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xEC92;" Margin="0,2,8,0" FontSize="16"/>
                             <TextBlock Text="Lịch học của tôi"/>

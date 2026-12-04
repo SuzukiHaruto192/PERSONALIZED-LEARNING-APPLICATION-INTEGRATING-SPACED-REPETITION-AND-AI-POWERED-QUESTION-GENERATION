@@ -1,6 +1,7 @@
 ﻿using System.Windows.Input;
 using Frontend.DTO;
 using Frontend.ViewModel.Account;
+using Frontend.ViewModel.StudyPlans;
 using Frontend.ViewModel.LearnWithAI;
 using Frontend.ViewModel.LearnWithFlashcard;   // chỉ cần nếu bạn chọn cách 2 ở câu trước
 
@@ -14,6 +15,7 @@ namespace Frontend.ViewModel
         private readonly StatisticsViewModel _statisticsVM = new();
         private readonly LearnWithFlashcardViewModel _learnWithFlashcardVM= new();
         private readonly AccountViewModel _accountVM = new();
+        private readonly StudyPlanViewModel _studyPlanVM = new();
         #endregion
 
         #region Commands
@@ -22,6 +24,7 @@ namespace Frontend.ViewModel
         public ICommand ShowStatisticsCommand { get; }
         public ICommand ShowLearnWithFlashcardCommand { get; }
         public ICommand ShowAccountCommand { get; }
+        public ICommand ShowStudyPlanCommand { get; }
         #endregion
 
         #region Trạng thái sáng của các tab
@@ -29,6 +32,7 @@ namespace Frontend.ViewModel
         public bool IsStatisticsActive => CurrentView == _statisticsVM;
         public bool IsLearnWithFlashcardActive => CurrentView == _learnWithFlashcardVM;
         public bool IsAccountActive => CurrentView == _accountVM;
+        public bool IsStudyPlanActive => CurrentView == _studyPlanVM;
         #endregion
 
         // Chữ cái đầu của username hiện trên nút tài khoản
@@ -49,6 +53,7 @@ namespace Frontend.ViewModel
                     OnPropertyChanged(nameof(IsStatisticsActive));
                     OnPropertyChanged(nameof(IsLearnWithFlashcardActive));
                     OnPropertyChanged(nameof(IsAccountActive));
+                    OnPropertyChanged(nameof(IsStudyPlanActive));
                 }
             }
         }
@@ -64,6 +69,8 @@ namespace Frontend.ViewModel
                 CurrentView = _accountVM;
                 await _accountVM.LoadAsync();   // mỗi lần mở trang thì lấy dữ liệu mới nhất
             });
+
+            ShowStudyPlanCommand = new RelayCommand(_ => CurrentView = _studyPlanVM);
 
             _accountVM.LoggedOut += () => LoggedOut?.Invoke();
 

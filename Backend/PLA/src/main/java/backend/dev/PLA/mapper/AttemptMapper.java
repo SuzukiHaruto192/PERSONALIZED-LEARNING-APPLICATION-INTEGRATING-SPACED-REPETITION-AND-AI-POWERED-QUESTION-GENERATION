@@ -1,8 +1,10 @@
 package backend.dev.PLA.mapper;
 
 import backend.dev.PLA.dto.response.quiz.AttemptAnswerResponse;
+import backend.dev.PLA.dto.response.quiz.AttemptPassageResponse;
 import backend.dev.PLA.dto.response.quiz.AttemptQuestionResponse;
 import backend.dev.PLA.dto.response.quiz.AttemptResponse;
+import backend.dev.PLA.dto.response.quiz.PassageResponse;
 import backend.dev.PLA.dto.response.quiz.QuestionResponse;
 import backend.dev.PLA.dto.response.quiz.RefResponse;
 import backend.dev.PLA.dto.response.quiz.SkillRefResponse;
@@ -57,6 +59,39 @@ public class AttemptMapper {
      */
     public static AttemptResponse toAttemptHistoryResponse(
             QuizAttempt attempt, List<QuestionResponse> questions, List<AttemptAnswer> answers) {
+        Map<Long, AttemptAnswerResponse> answerByQuestion = answersByQuestion(attempt, answers);
+        AttemptResponse response = toAttemptResponse(attempt);
+        response.setQuestions(pairWithAnswers(questions, answerByQuestion));
+        return response;
+    }
+
+    /**
+     * Response chi tiết một lượt: câu hỏi lồng trong passage (passage và câu hỏi đã sắp theo position, kèm options),
+     * mỗi câu ghép với câu trả lời của lượt làm theo questionId. Câu không có câu trả lời thì answer = null.
+     */
+    public static AttemptResponse toAttemptDetailResponse(
+            QuizAttempt attempt, List<PassageResponse> passages, List<AttemptAnswer> answers) {
+        Map<Long, AttemptAnswerResponse> answerByQuestion = answersByQuestion(attempt, answers);
+        AttemptResponse response = toAttemptResponse(attempt);
+        response.setPassages(passages.stream()
+                .map(passage -> {
+                    List<QuestionResponse> questions =
+                            passage.getQuestions() == null ? List.of() : passage.getQuestions();
+                    return AttemptPassageResponse.builder()
+                            .id(passage.getId())
+                            .position(passage.getPosition())
+                            .content(passage.getContent())
+                            .audioUrl(passage.getAudioUrl())
+                            .questionCount(passage.getQuestionCount())
+                            .questions(pairWithAnswers(questions, answerByQuestion))
+                            .build();
+                })
+                .toList());
+        return response;
+    }
+
+    private static Map<Long, AttemptAnswerResponse> answersByQuestion(
+            QuizAttempt attempt, List<AttemptAnswer> answers) {
         Map<Long, AttemptAnswerResponse> answerByQuestion = new HashMap<>();
         for (AttemptAnswer answer : answers) {
             if (!Objects.equals(answer.getId().getAttemptId(), attempt.getId())) {
@@ -64,11 +99,14 @@ public class AttemptMapper {
             }
             answerByQuestion.put(answer.getId().getQuestionId(), toAttemptAnswerResponse(answer));
         }
-        AttemptResponse response = toAttemptResponse(attempt);
-        response.setQuestions(questions.stream()
+        return answerByQuestion;
+    }
+
+    private static List<AttemptQuestionResponse> pairWithAnswers(
+            List<QuestionResponse> questions, Map<Long, AttemptAnswerResponse> answerByQuestion) {
+        return questions.stream()
                 .map(question -> new AttemptQuestionResponse(question, answerByQuestion.get(question.getId())))
-                .toList());
-        return response;
+                .toList();
     }
 
     public static AttemptAnswerResponse toAttemptAnswerResponse(AttemptAnswer answer) {

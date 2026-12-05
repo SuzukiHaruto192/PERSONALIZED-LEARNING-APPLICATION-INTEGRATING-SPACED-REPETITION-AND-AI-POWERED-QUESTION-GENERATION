@@ -27,6 +27,11 @@ public class AttemptResponse {
     Integer totalQuestions;
     Double score;
 
+    // Response nộp bài và lịch sử theo quiz: danh sách câu phẳng
     @JsonInclude(JsonInclude.Include.NON_NULL)
     List<AttemptQuestionResponse> questions;
+
+    // Chi tiết một lượt (GET /quizzes/attempts/{attemptId}): câu hỏi lồng trong passage
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    List<AttemptPassageResponse> passages;
 }

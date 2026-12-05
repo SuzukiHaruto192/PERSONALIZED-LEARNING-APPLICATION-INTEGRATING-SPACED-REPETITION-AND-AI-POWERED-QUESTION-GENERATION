@@ -6,6 +6,7 @@ import backend.dev.PLA.dto.request.Quiz.AttemptSearchRequest;
 import backend.dev.PLA.dto.request.Quiz.RecentAttemptRequest;
 import backend.dev.PLA.dto.response.PageResponse;
 import backend.dev.PLA.dto.response.quiz.AttemptResponse;
+import backend.dev.PLA.dto.response.quiz.PassageResponse;
 import backend.dev.PLA.dto.response.quiz.QuestionResponse;
 import backend.dev.PLA.dto.response.quiz.QuizAttemptHistoryResponse;
 import backend.dev.PLA.dto.response.quiz.QuizResponse;
@@ -61,6 +62,7 @@ public class QuizAttemptService {
     UserRepository userRepository;
     QuizAccessService quizAccessService;
     QuizService quizService;
+    PassageService passageService;
     TopicProgressService topicProgressService;
     Clock clock;
 
@@ -122,8 +124,8 @@ public class QuizAttemptService {
     }
 
     /**
-     * Chi tiết một lượt làm của user hiện tại. Lượt đã nộp: kèm questions[] = cặp { question (kèm options và đáp án
-     * đúng), answer } cho mọi câu của quiz, cùng shape với response nộp bài. Lượt chưa nộp: báo lỗi
+     * Chi tiết một lượt làm của user hiện tại. Lượt đã nộp: kèm passages[] (sắp theo position, có transcript), mỗi
+     * passage có questions[] = cặp { question (kèm options và đáp án đúng), answer }. Lượt chưa nộp: báo lỗi
      * ATTEMPT_NOT_SUBMITTED để không lộ đáp án khi đang làm.
      */
     @Transactional(readOnly = true)
@@ -138,13 +140,10 @@ public class QuizAttemptService {
             throw new AppException(ErrorCode.ATTEMPT_NOT_SUBMITTED);
         }
 
-        List<QuestionResponse> questions = questionRepository
-                .findDetailsByQuizId(attempt.getQuiz().getId())
-                .stream()
-                .map(question -> QuestionMapper.toQuestionResponse(question, true))
-                .toList();
+        List<PassageResponse> passages =
+                passageService.getPassageResponses(attempt.getQuiz().getId(), true);
         List<AttemptAnswer> answers = attemptAnswerRepository.findByAttemptIds(List.of(attemptId));
-        return AttemptMapper.toAttemptHistoryResponse(attempt, questions, answers);
+        return AttemptMapper.toAttemptDetailResponse(attempt, passages, answers);
     }
 
     /**

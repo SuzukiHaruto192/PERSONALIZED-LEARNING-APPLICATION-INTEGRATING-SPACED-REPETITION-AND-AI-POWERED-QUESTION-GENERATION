@@ -12,14 +12,17 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import backend.dev.PLA.dto.request.Quiz.SkillRequest;
+import backend.dev.PLA.dto.response.quiz.QuizFormatResponse;
 import backend.dev.PLA.dto.response.quiz.SkillResponse;
 import backend.dev.PLA.dto.response.quiz.TopicGroupResponse;
+import backend.dev.PLA.entities.quiz.QuizFormat;
 import backend.dev.PLA.entities.quiz.Skill;
 import backend.dev.PLA.entities.quiz.Topic;
 import backend.dev.PLA.entities.quiz.TopicGroup;
 import backend.dev.PLA.enums.TopicGroupType;
 import backend.dev.PLA.exceptions.AppException;
 import backend.dev.PLA.exceptions.ErrorCode;
+import backend.dev.PLA.repositories.quiz.QuizFormatRepository;
 import backend.dev.PLA.repositories.quiz.SkillRepository;
 import backend.dev.PLA.repositories.quiz.TopicRepository;
 import backend.dev.PLA.services.quiz.SkillService;
@@ -41,6 +44,9 @@ public class SkillServiceTest {
 
     @Mock
     TopicRepository topicRepository;
+
+    @Mock
+    QuizFormatRepository quizFormatRepository;
 
     @InjectMocks
     SkillService skillService;
@@ -407,5 +413,58 @@ public class SkillServiceTest {
         AppException ex = assertThrows(AppException.class, () -> skillService.deleteSkill((short) 1));
 
         assertEquals(ErrorCode.SKILL_IN_USE, ex.getErrorCode());
+    }
+
+    // ===== getFormats =====
+
+    @Test
+    void getFormats_success_mapsInRepositoryOrder() {
+        Skill reading = Skill.builder().id((short) 3).code("READING").build();
+        when(skillRepository.existsById((short) 3)).thenReturn(true);
+        when(quizFormatRepository.findBySkillIdOrderBySortOrderAscIdAsc((short) 3))
+                .thenReturn(List.of(
+                        QuizFormat.builder()
+                                .id((short) 4)
+                                .skill(reading)
+                                .code("MESSAGE")
+                                .name("Tin nhắn")
+                                .sortOrder(1)
+                                .build(),
+                        QuizFormat.builder()
+                                .id((short) 5)
+                                .skill(reading)
+                                .code("EMAIL")
+                                .name("Email")
+                                .sortOrder(2)
+                                .build()));
+
+        List<QuizFormatResponse> formats = skillService.getFormats((short) 3);
+
+        assertEquals(2, formats.size());
+        assertEquals((short) 4, formats.get(0).getId());
+        assertEquals((short) 3, formats.get(0).getSkillId());
+        assertEquals("MESSAGE", formats.get(0).getCode());
+        assertEquals("Tin nhắn", formats.get(0).getName());
+        assertEquals(1, formats.get(0).getSortOrder());
+        assertEquals("EMAIL", formats.get(1).getCode());
+    }
+
+    @Test
+    void getFormats_skillWithoutFormats_returnsEmpty() {
+        when(skillRepository.existsById((short) 1)).thenReturn(true);
+        when(quizFormatRepository.findBySkillIdOrderBySortOrderAscIdAsc((short) 1))
+                .thenReturn(List.of());
+
+        assertTrue(skillService.getFormats((short) 1).isEmpty());
+    }
+
+    @Test
+    void getFormats_skillNotFound() {
+        when(skillRepository.existsById((short) 99)).thenReturn(false);
+
+        AppException ex = assertThrows(AppException.class, () -> skillService.getFormats((short) 99));
+
+        assertEquals(ErrorCode.SKILL_NOT_FOUND, ex.getErrorCode());
+        verify(quizFormatRepository, never()).findBySkillIdOrderBySortOrderAscIdAsc(anyShort());
     }
 }

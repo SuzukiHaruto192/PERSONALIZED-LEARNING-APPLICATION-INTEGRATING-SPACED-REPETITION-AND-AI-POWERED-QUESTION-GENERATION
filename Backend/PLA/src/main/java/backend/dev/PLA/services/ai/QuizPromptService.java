@@ -183,7 +183,7 @@ public class QuizPromptService {
             appendTag(sb, "estimated_cefr", scoreToCefr(current.doubleValue()));
         }
         if (in.getTargetScore() != null) {
-            appendTag(sb, "target_score", in.getTargetScore() + " / 9.0");
+            appendTag(sb, "target_score", in.getTargetScore() + " / 10.0");
         }
         return wrapTag("learner_level", sb);
     }

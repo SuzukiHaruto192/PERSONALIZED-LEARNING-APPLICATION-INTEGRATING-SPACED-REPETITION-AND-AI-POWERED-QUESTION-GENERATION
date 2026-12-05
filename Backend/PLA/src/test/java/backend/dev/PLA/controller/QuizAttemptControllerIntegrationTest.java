@@ -1055,7 +1055,7 @@ class QuizAttemptControllerIntegrationTest {
     @Nested
     class ById {
         @Test
-        void submitted_returnsSummaryAndQuestionsWithAnswers() throws Exception {
+        void submitted_returnsSummaryAndPassagesWithQuestionsAndAnswers() throws Exception {
             submit(quizId, body(answer(q1, o1, null)));
             long attempt = submit(quizId, body(answer(q1, o2, null), answer(q2, null, "goes")));
 
@@ -1071,17 +1071,49 @@ class QuizAttemptControllerIntegrationTest {
                     .andExpect(jsonPath("$.data.correctCount").value(2))
                     .andExpect(jsonPath("$.data.totalQuestions").value(3))
                     .andExpect(jsonPath("$.data.score").value(6.7))
-                    // Mọi câu của quiz theo position, kèm đáp án đúng; chỉ câu trả lời của lượt này
-                    .andExpect(jsonPath("$.data.questions[*].question.id", contains((int) q1, (int) q2, (int) q3)))
-                    .andExpect(jsonPath("$.data.questions[0].question.options[1].isCorrect")
+                    // Không có danh sách câu phẳng; câu hỏi lồng trong passage
+                    .andExpect(jsonPath("$.data.questions").doesNotExist())
+                    .andExpect(jsonPath("$.data.passages", hasSize(1)))
+                    .andExpect(jsonPath("$.data.passages[0].position").value(1))
+                    .andExpect(jsonPath("$.data.passages[0].content").value("Passage"))
+                    .andExpect(jsonPath("$.data.passages[0].questionCount").value(3))
+                    // Mọi câu của passage theo position, kèm đáp án đúng; chỉ câu trả lời của lượt này
+                    .andExpect(jsonPath(
+                            "$.data.passages[0].questions[*].question.id", contains((int) q1, (int) q2, (int) q3)))
+                    .andExpect(jsonPath("$.data.passages[0].questions[0].question.options[1].isCorrect")
                             .value(true))
-                    .andExpect(
-                            jsonPath("$.data.questions[1].question.correctText").value("goes"))
-                    .andExpect(jsonPath("$.data.questions[0].answer.attemptId").value(attempt))
-                    .andExpect(jsonPath("$.data.questions[0].answer.selectedOptionId")
+                    .andExpect(jsonPath("$.data.passages[0].questions[1].question.correctText")
+                            .value("goes"))
+                    .andExpect(jsonPath("$.data.passages[0].questions[0].answer.attemptId")
+                            .value(attempt))
+                    .andExpect(jsonPath("$.data.passages[0].questions[0].answer.selectedOptionId")
                             .value(o2))
-                    .andExpect(jsonPath("$.data.questions[1].answer.answerText").value("goes"))
-                    .andExpect(jsonPath("$.data.questions[2].answer").value(nullValue()));
+                    .andExpect(jsonPath("$.data.passages[0].questions[1].answer.answerText")
+                            .value("goes"))
+                    .andExpect(jsonPath("$.data.passages[0].questions[2].answer").value(nullValue()));
+        }
+
+        @Test
+        void listeningPassage_showsTranscriptAndGroupsQuestionsByPassage() throws Exception {
+            // Passage 2 là Listening (có audio): xem lại lượt đã nộp vẫn trả transcript
+            long passage2 = jdbc.queryForObject(
+                    "INSERT INTO passages (quiz_id, position, content, audio_url) "
+                            + "VALUES (?, 2, 'Transcript', 'https://example.com/a.mp3') RETURNING id",
+                    Long.class,
+                    quizId);
+            jdbc.update("UPDATE questions SET passage_id = ? WHERE id = ?", passage2, q3);
+            long attempt = submit(quizId, body(answer(q1, o2, null)));
+
+            mockMvc.perform(get("/api/v1/quizzes/attempts/{attemptId}", attempt).with(as(userA)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.passages", hasSize(2)))
+                    .andExpect(jsonPath("$.data.passages[0].questions[*].question.id", contains((int) q1, (int) q2)))
+                    .andExpect(jsonPath("$.data.passages[0].questionCount").value(2))
+                    .andExpect(jsonPath("$.data.passages[1].id").value(passage2))
+                    .andExpect(jsonPath("$.data.passages[1].content").value("Transcript"))
+                    .andExpect(jsonPath("$.data.passages[1].audioUrl").value("https://example.com/a.mp3"))
+                    .andExpect(jsonPath("$.data.passages[1].questions[*].question.id", contains((int) q3)))
+                    .andExpect(jsonPath("$.data.passages[1].questions[0].answer").value(nullValue()));
         }
 
         @Test

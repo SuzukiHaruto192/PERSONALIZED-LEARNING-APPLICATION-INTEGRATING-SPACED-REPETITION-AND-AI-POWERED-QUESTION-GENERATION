@@ -19,7 +19,7 @@
             ["CURRENT_SCORE_MIN"] = "Điểm hiện tại tối thiểu là 0.0",
             ["CURRENT_SCORE_MAX"] = "Điểm hiện tại tối đa là 9.0",
             ["TARGET_SCORE_MIN"] = "Điểm mục tiêu tối thiểu là 0.0",
-            ["TARGET_SCORE_MAX"] = "Điểm mục tiêu tối đa là 9.0",
+            ["TARGET_SCORE_MAX"] = "Điểm mục tiêu tối đa là 10.0",
         };
 
         public static string Translate(string value)

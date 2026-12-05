@@ -94,6 +94,70 @@ public class QuizAttemptController {
             }
             """;
 
+    static final String ATTEMPT_DETAIL_RESPONSE_EXAMPLE = """
+            {
+              "code": 1000,
+              "data": {
+                "id": 3,
+                "quiz": { "id": 1, "name": "Present Simple - Daily routines" },
+                "skill": { "id": 2, "code": "READING", "name": "Reading" },
+                "topic": { "id": 5, "name": "Thói quen hằng ngày" },
+                "customTopic": null,
+                "startedAt": "2026-11-18T08:00:00Z",
+                "submittedAt": "2026-11-18T08:12:30Z",
+                "correctCount": 2,
+                "totalQuestions": 3,
+                "score": 6.7,
+                "passages": [
+                  {
+                    "id": 7, "position": 1, "content": "Every morning, Anna goes to school by bus...",
+                    "audioUrl": null, "questionCount": 2,
+                    "questions": [
+                      {
+                        "question": {
+                          "id": 15, "position": 1, "type": "SINGLE_CHOICE",
+                          "content": "She ___ to school every day.", "correctText": null,
+                          "explanation": "Chủ ngữ ngôi thứ 3 số ít nên động từ thêm -es",
+                          "options": [
+                            { "id": 30, "position": 1, "content": "go", "isCorrect": false },
+                            { "id": 31, "position": 2, "content": "goes", "isCorrect": true }
+                          ],
+                          "isComplete": true
+                        },
+                        "answer": { "attemptId": 3, "questionId": 15, "selectedOptionId": 31, "answerText": null, "isCorrect": true }
+                      },
+                      {
+                        "question": {
+                          "id": 16, "position": 2, "type": "FILL_BLANK",
+                          "content": "He ___ (go) home at 6.", "correctText": "goes", "options": [], "isComplete": true
+                        },
+                        "answer": { "attemptId": 3, "questionId": 16, "selectedOptionId": null, "answerText": "goes", "isCorrect": true }
+                      }
+                    ]
+                  },
+                  {
+                    "id": 8, "position": 2, "content": "Transcript của đoạn nghe", "audioUrl": "https://example.com/a.mp3",
+                    "questionCount": 1,
+                    "questions": [
+                      {
+                        "question": {
+                          "id": 17, "position": 3, "type": "SINGLE_CHOICE", "content": "They ___ coffee.",
+                          "options": [
+                            { "id": 34, "position": 1, "content": "drinks", "isCorrect": false },
+                            { "id": 35, "position": 2, "content": "drink", "isCorrect": true }
+                          ],
+                          "isComplete": true
+                        },
+                        "answer": null
+                      }
+                    ]
+                  }
+                ]
+              },
+              "timestamp": "2026-11-18T08:00:00Z"
+            }
+            """;
+
     static final String START_RESPONSE_EXAMPLE = """
             {
               "code": 1000,
@@ -174,13 +238,15 @@ public class QuizAttemptController {
     @GetMapping("/attempts/{attemptId}")
     @Operation(
             summary = "Chi tiết một lượt làm bài của tôi",
-            description = "Lượt đã nộp: trả thông tin tổng quát kèm questions[] = cặp { question (kèm options và "
-                    + "đáp án đúng), answer } cho mọi câu của quiz, sắp theo position (cùng shape với response nộp "
-                    + "bài); answer = null là câu chưa trả lời. Lượt chưa nộp trả lỗi 409 ATTEMPT_NOT_SUBMITTED.",
+            description = "Lượt đã nộp: trả thông tin tổng quát kèm passages[] sắp theo position (luôn có content, "
+                    + "kể cả transcript của passage Listening); mỗi passage có questions[] = cặp { question (kèm "
+                    + "options và đáp án đúng), answer } cho các câu thuộc passage, sắp theo position; answer = null "
+                    + "là câu chưa trả lời. Không có questions[] phẳng ở cấp ngoài. Lượt chưa nộp trả lỗi 409 "
+                    + "ATTEMPT_NOT_SUBMITTED.",
             responses = {
                 @io.swagger.v3.oas.annotations.responses.ApiResponse(
                         responseCode = "200",
-                        content = @Content(examples = @ExampleObject(value = ATTEMPT_RESPONSE_EXAMPLE))),
+                        content = @Content(examples = @ExampleObject(value = ATTEMPT_DETAIL_RESPONSE_EXAMPLE))),
                 @io.swagger.v3.oas.annotations.responses.ApiResponse(
                         responseCode = "404",
                         description =

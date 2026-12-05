@@ -1,5 +1,6 @@
 package backend.dev.PLA.dto.request.Quiz;
 
+import backend.dev.PLA.annotation.MeaningfulCustomTopic;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -38,7 +39,11 @@ public class QuizRequest {
     Long topicId;
 
     @Size(max = 200, message = "CUSTOM_TOPIC_SIZE")
-    @Schema(nullable = true, description = "Chủ đề tự nhập khi không có topicId")
+    @MeaningfulCustomTopic
+    @Schema(
+            nullable = true,
+            description = "Chủ đề tự nhập khi không có topicId. Chuỗi vô nghĩa / không phù hợp bị từ chối"
+                    + " (CUSTOM_TOPIC_INVALID)")
     String customTopic;
 
     @Schema(example = "3", nullable = true, description = "Phải thuộc skill đã chọn")

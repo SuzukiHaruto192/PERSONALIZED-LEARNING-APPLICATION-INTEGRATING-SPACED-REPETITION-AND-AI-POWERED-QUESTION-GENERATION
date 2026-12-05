@@ -51,4 +51,27 @@ class QuizRequestValidationTest {
                 Set.of("QUIZ_QUESTION_COUNT_BLANK"),
                 createMessages(valid().questionCount(null).build()));
     }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"aaaaa", "1234", "sdfghjkl", "http://x.com"})
+    void gibberishCustomTopic_isInvalid(String customTopic) {
+        assertEquals(
+                Set.of("CUSTOM_TOPIC_INVALID"),
+                createMessages(valid().topicId(null).customTopic(customTopic).build()));
+    }
+
+    @Test
+    void customTopicOver200_reportsOnlySizeError() {
+        assertEquals(
+                Set.of("CUSTOM_TOPIC_SIZE"),
+                createMessages(
+                        valid().topicId(null).customTopic("a".repeat(201)).build()));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Du lịch Đà Lạt", "IELTS Writing Task 2"})
+    void meaningfulCustomTopic_isValid(String customTopic) {
+        assertTrue(createMessages(valid().topicId(null).customTopic(customTopic).build())
+                .isEmpty());
+    }
 }

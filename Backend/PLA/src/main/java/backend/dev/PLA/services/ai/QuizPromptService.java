@@ -272,10 +272,13 @@ public class QuizPromptService {
                 "Không có 2 câu hỏi trùng nội dung trong cả quiz (kể cả khác passage); mỗi câu kiểm tra một ý khác"
                         + " nhau.");
         boolean custom = in.getTopicName() == null;
-        appendTag(sb, "rule", custom
-                ? "Toàn bộ passage và câu hỏi phải xoay quanh đúng nội dung của <custom_topic>: từ vựng, tình huống và"
-                + " bối cảnh đều thuộc chủ đề đó. Không chuyển sang chủ đề khác dù <title> hay <description> gợi ý khác."
-                : "Mọi passage phải lấy bối cảnh của <topic>.");
+        appendTag(
+                sb,
+                "rule",
+                custom
+                        ? "Toàn bộ passage và câu hỏi phải xoay quanh đúng nội dung của <custom_topic>: từ vựng, tình huống và"
+                                + " bối cảnh đều thuộc chủ đề đó. Không chuyển sang chủ đề khác dù <title> hay <description> gợi ý khác."
+                        : "Mọi passage phải lấy bối cảnh của <topic>.");
         appendTag(sb, "rule", "Thứ tự ưu tiên khi xung đột: chủ đề > <description> > <title>; <title> chỉ để đặt tên.");
         appendTag(sb, "rule", "Chỉ trả về JSON, không markdown, không lời dẫn.");
         return wrapTag("output_rules", sb);

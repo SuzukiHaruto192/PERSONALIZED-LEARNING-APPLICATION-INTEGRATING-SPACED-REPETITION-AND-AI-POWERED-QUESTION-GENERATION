@@ -113,7 +113,7 @@ public class QuizController {
             value = tên ErrorCode, mỗi field chỉ giữ lỗi đầu tiên):
             - title: QUIZ_TITLE_BLANK, QUIZ_TITLE_SIZE (key titleSizeValid, quá 200 ký tự sau trim)
             - skillId: SKILL_BLANK
-            - customTopic: CUSTOM_TOPIC_SIZE
+            - customTopic: CUSTOM_TOPIC_SIZE, CUSTOM_TOPIC_INVALID (chuỗi vô nghĩa: dưới 2 ký tự, không có chữ cái,             ký tự lặp ≥ 4 lần, chứa URL, chữ cái < 50%, cụm ≥ 6 chữ cái không nguyên âm)
             - questionCount: QUIZ_QUESTION_COUNT_BLANK, QUIZ_QUESTION_COUNT_OUT_OF_RANGE (ngoài 20-40)
             - exactlyOneTopic: QUIZ_TOPIC_EXACTLY_ONE (có cả hoặc thiếu cả topicId và customTopic)
 
@@ -121,6 +121,7 @@ public class QuizController {
             - 1071 QUIZ_SKILL_INVALID: skill không tồn tại
             - 1072 QUIZ_SKILL_TOPIC_MISMATCH: cặp (skillId, topicId) không có trong skill_topics
             - 1073 QUIZ_FORMAT_INVALID: format không tồn tại hoặc không thuộc skill
+            - 1142 CUSTOM_TOPIC_INVALID: AI đánh giá customTopic không phù hợp (vô nghĩa, 18+, bạo lực, thù ghét,             phạm pháp, ra lệnh cho AI); message có thể kèm lý do. Dịch vụ AI lỗi thì bỏ qua bước này.
 
             Body không phải JSON hợp lệ hoặc sai kiểu field: code = 1060 (MALFORMED_REQUEST_BODY).
             """;

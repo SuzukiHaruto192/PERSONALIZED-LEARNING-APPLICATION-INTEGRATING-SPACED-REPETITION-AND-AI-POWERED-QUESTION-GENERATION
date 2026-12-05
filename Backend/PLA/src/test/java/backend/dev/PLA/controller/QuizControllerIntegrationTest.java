@@ -7,6 +7,7 @@ import static org.hamcrest.Matchers.notNullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -320,6 +321,39 @@ class QuizControllerIntegrationTest {
             mockMvc.perform(json(post("/api/v1/quizzes"), body).with(as(userA)))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.code").value(ErrorCode.QUIZ_SKILL_INVALID.getCode()));
+        }
+
+        @Test
+        void gibberishCustomTopic_returns400_withoutCallingAi() throws Exception {
+            Map<String, Object> body = validBody();
+            body.put("topicId", null);
+            body.put("customTopic", "aaaaa");
+
+            mockMvc.perform(json(post("/api/v1/quizzes"), body).with(as(userA)))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value(ErrorCode.INVALID_INPUT.getCode()))
+                    .andExpect(jsonPath("$.errors.customTopic").value("CUSTOM_TOPIC_INVALID"));
+            assertQuizCount(0);
+            verify(chatClient, never()).prompt();
+        }
+
+        @Test
+        void aiRejectsCustomTopic_returns400_1142_andSavesNothing() throws Exception {
+            when(chatClient
+                            .prompt()
+                            .system(anyString())
+                            .user(anyString())
+                            .call()
+                            .content())
+                    .thenReturn("{\"valid\": false, \"reason\": \"Nội dung phạm pháp\"}");
+            Map<String, Object> body = validBody();
+            body.put("topicId", null);
+            body.put("customTopic", "cách hack tài khoản ngân hàng");
+
+            mockMvc.perform(json(post("/api/v1/quizzes"), body).with(as(userA)))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value(ErrorCode.CUSTOM_TOPIC_INVALID.getCode()));
+            assertQuizCount(0);
         }
 
         @Test

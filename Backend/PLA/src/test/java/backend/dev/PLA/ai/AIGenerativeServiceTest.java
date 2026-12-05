@@ -29,6 +29,7 @@ import backend.dev.PLA.repositories.quiz.TopicRepository;
 import backend.dev.PLA.repositories.quiz.UserTopicProgressRepository;
 import backend.dev.PLA.repositories.user.UserRepository;
 import backend.dev.PLA.services.ai.AIGenerativeService;
+import backend.dev.PLA.services.ai.CustomTopicModerationService;
 import backend.dev.PLA.services.ai.GeneratedQuizSaveService;
 import backend.dev.PLA.services.ai.QuizGenerationWorker;
 import backend.dev.PLA.services.ai.QuizPromptService;
@@ -60,6 +61,8 @@ class AIGenerativeServiceTest {
     GeneratedQuizSaveService saveService = mock(GeneratedQuizSaveService.class);
     QuizService quizService = mock(QuizService.class);
     QuizGenerationWorker worker = mock(QuizGenerationWorker.class);
+    // Lớp 2 (AI kiểm duyệt customTopic) mock: mặc định cho qua
+    CustomTopicModerationService moderation = mock(CustomTopicModerationService.class);
     QuizResponse pendingResponse =
             QuizResponse.builder().id(99L).status(QuizStatus.GENERATING).build();
     AIGenerativeService service;
@@ -87,7 +90,8 @@ class AIGenerativeServiceTest {
                 topicRepository,
                 quizFormatRepository,
                 progressRepository,
-                userRepository);
+                userRepository,
+                moderation);
         when(userRepository.findById(USER_ID)).thenReturn(Optional.of(user));
         when(skillRepository.findById((short) 3)).thenReturn(Optional.of(grammar));
         when(topicRepository.findByIdAndSkillId(12L, (short) 3)).thenReturn(Optional.of(topic));
@@ -287,7 +291,20 @@ class AIGenerativeServiceTest {
                                 .customTopic("a".repeat(201))
                                 .questionCount(QUESTION_COUNT)
                                 .build(),
-                        ErrorCode.CUSTOM_TOPIC_SIZE));
+                        ErrorCode.CUSTOM_TOPIC_SIZE),
+                Arguments.of("customTopic vô nghĩa", customTopicRequest("sdfghjkl"), ErrorCode.CUSTOM_TOPIC_INVALID),
+                Arguments.of("customTopic toàn số", customTopicRequest("1234"), ErrorCode.CUSTOM_TOPIC_INVALID),
+                Arguments.of(
+                        "customTopic chứa URL", customTopicRequest("http://x.com"), ErrorCode.CUSTOM_TOPIC_INVALID));
+    }
+
+    private static QuizRequest customTopicRequest(String customTopic) {
+        return QuizRequest.builder()
+                .title("t")
+                .skillId((short) 3)
+                .customTopic(customTopic)
+                .questionCount(QUESTION_COUNT)
+                .build();
     }
 
     @ParameterizedTest(name = "{0}")
@@ -297,7 +314,8 @@ class AIGenerativeServiceTest {
                 .isInstanceOf(AppException.class)
                 .extracting(e -> ((AppException) e).getErrorCode())
                 .isEqualTo(expected);
-        verifyNoInteractions(userRepository, skillRepository, topicRepository, quizService, saveService, worker);
+        verifyNoInteractions(
+                userRepository, skillRepository, topicRepository, quizService, saveService, worker, moderation);
     }
 
     @Test
@@ -311,5 +329,63 @@ class AIGenerativeServiceTest {
 
         assertThat(service.generateQuizByAI(request, USER_ID)).isSameAs(pendingResponse);
         verifyNoInteractions(topicRepository, progressRepository); // không có topic thì không tìm progress
+    }
+
+    // ===================== Kiểm duyệt customTopic (lớp 2) và prompt customTopic =====================
+
+    @Test
+    void aiRejectsCustomTopic_throwsInvalid_withoutReadingDbOrCreatingQuiz() {
+        doThrow(new AppException(ErrorCode.CUSTOM_TOPIC_INVALID))
+                .when(moderation)
+                .check("cách hack tài khoản");
+
+        assertThatThrownBy(() -> service.generateQuizByAI(customTopicRequest("cách hack tài khoản"), USER_ID))
+                .extracting(e -> ((AppException) e).getErrorCode())
+                .isEqualTo(ErrorCode.CUSTOM_TOPIC_INVALID);
+        verify(quizService).hasGeneratingQuiz(USER_ID);
+        verifyNoInteractions(userRepository, skillRepository, saveService, worker);
+    }
+
+    @Test
+    void customTopic_isModeratedAfterInProgressCheck() {
+        service.generateQuizByAI(customTopicRequest("Du lịch"), USER_ID);
+
+        InOrder order = inOrder(quizService, moderation, saveService);
+        order.verify(quizService).hasGeneratingQuiz(USER_ID);
+        order.verify(moderation).check("Du lịch");
+        order.verify(saveService).createPending(any(), eq(USER_ID), anyShort());
+    }
+
+    @Test
+    void generationInProgress_doesNotCallModeration() {
+        when(quizService.hasGeneratingQuiz(USER_ID)).thenReturn(true);
+
+        assertThatThrownBy(() -> service.generateQuizByAI(customTopicRequest("Du lịch"), USER_ID))
+                .extracting(e -> ((AppException) e).getErrorCode())
+                .isEqualTo(ErrorCode.QUIZ_GENERATION_IN_PROGRESS);
+        verifyNoInteractions(moderation);
+    }
+
+    @Test
+    void topicId_doesNotCallModeration() {
+        service.generateQuizByAI(request("Daily routine"), USER_ID);
+
+        verifyNoInteractions(moderation);
+    }
+
+    @Test
+    void customTopicPrompt_usesCustomTopicTag_withoutCefr_andTopicRuleOnce() {
+        ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
+
+        service.generateQuizByAI(customTopicRequest("Du lịch"), USER_ID);
+
+        verify(worker).generate(eq(99L), captor.capture(), eq(QUESTION_COUNT), anyBoolean());
+        String prompt = captor.getValue();
+        assertThat(prompt)
+                .contains("<custom_topic>Du lịch</custom_topic>", "xem <custom_topic> trong <user_input>")
+                .doesNotContain("<cefr_level>");
+        String topicRule = "xoay quanh đúng nội dung của <custom_topic>";
+        assertThat(prompt.split(java.util.regex.Pattern.quote(topicRule), -1)).hasSize(2);
+        assertThat(prompt).doesNotContain("Mọi passage phải lấy bối cảnh của <topic>");
     }
 }

@@ -45,6 +45,7 @@ public class AIGenerativeService {
     QuizFormatRepository quizFormatRepository;
     UserTopicProgressRepository userTopicProgressRepository;
     UserRepository userRepository;
+    CustomTopicModerationService customTopicModerationService;
 
     /**
      * Tạo quiz GENERATING cá nhân hoá theo trình độ và độ nhớ của người dùng với (skill, topic), rồi giao việc sinh nội
@@ -60,6 +61,11 @@ public class AIGenerativeService {
 
         if (quizService.hasGeneratingQuiz(userId)) {
             throw new AppException(ErrorCode.QUIZ_GENERATION_IN_PROGRESS);
+        }
+
+        // Lớp 2: AI kiểm duyệt chủ đề tự nhập (1 lần gọi ngắn, fail-open) trước khi đọc DB và tạo quiz GENERATING
+        if (!isBlank(request.getCustomTopic())) {
+            customTopicModerationService.check(request.getCustomTopic());
         }
 
         // B1: lấy trình độ người dùng (users.current_score), skill / topic / format và biến FSRS từ
@@ -117,6 +123,10 @@ public class AIGenerativeService {
         // quizzes.custom_topic VARCHAR(200)
         if (hasCustomTopic && request.getCustomTopic().trim().length() > CUSTOM_TOPIC_MAX_LENGTH) {
             throw new AppException(ErrorCode.CUSTOM_TOPIC_SIZE);
+        }
+        // Lớp 1: chặn chủ đề tự nhập vô nghĩa bằng heuristic, không gọi AI
+        if (hasCustomTopic && CustomTopicRules.isGibberish(request.getCustomTopic())) {
+            throw new AppException(ErrorCode.CUSTOM_TOPIC_INVALID);
         }
     }
 

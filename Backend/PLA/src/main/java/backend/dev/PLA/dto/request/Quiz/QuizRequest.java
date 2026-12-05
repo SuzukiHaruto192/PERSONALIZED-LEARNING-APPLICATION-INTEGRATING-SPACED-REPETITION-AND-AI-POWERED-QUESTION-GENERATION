@@ -44,21 +44,18 @@ public class QuizRequest {
     @Schema(example = "3", nullable = true, description = "Phải thuộc skill đã chọn")
     Short formatId;
 
-    // Khoảng 20-40 trùng AiQuizRules.MIN_QUESTION_COUNT / MAX_QUESTION_COUNT
     @NotNull(message = "QUIZ_QUESTION_COUNT_BLANK")
     @Min(value = 20, message = "QUIZ_QUESTION_COUNT_OUT_OF_RANGE")
     @Max(value = 40, message = "QUIZ_QUESTION_COUNT_OUT_OF_RANGE")
     @Schema(example = "20", minimum = "20", maximum = "40", description = "Số câu hỏi AI sinh ra")
     Integer questionCount;
 
-    // title 1-200 ký tự sau khi trim (@NotBlank đã chặn trường hợp rỗng)
     @JsonIgnore
     @AssertTrue(message = "QUIZ_TITLE_SIZE")
     public boolean isTitleSizeValid() {
         return title == null || title.trim().length() <= 200;
     }
 
-    // Tương ứng chk_quiz_topic, chặt hơn: đúng một trong hai
     @JsonIgnore
     @AssertTrue(message = "QUIZ_TOPIC_EXACTLY_ONE")
     public boolean isExactlyOneTopic() {

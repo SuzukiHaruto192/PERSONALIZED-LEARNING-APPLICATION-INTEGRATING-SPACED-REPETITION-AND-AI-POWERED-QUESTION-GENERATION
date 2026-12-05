@@ -158,8 +158,12 @@ public class QuizPromptService {
                 "difficulty",
                 in.getDifficulty() + " (thang 1 dễ nhất - 5 khó nhất, đã tính từ trình độ và độ nhớ của người học)");
         appendTag(sb, "question_count", in.getQuestionCount());
-        appendTag(sb, "topic", in.getTopicName());
-        appendTag(sb, "cefr_level", in.getTopicCefrLevel());
+        if (in.getTopicName() != null) {
+            appendTag(sb, "topic", in.getTopicName());
+            appendTag(sb, "cefr_level", in.getTopicCefrLevel());
+        } else {
+            appendTag(sb, "topic", "Chủ đề do người dùng tự nhập, xem <custom_topic> trong <user_input>.");
+        }
         return wrapTag("quiz_spec", sb);
     }
 
@@ -251,11 +255,7 @@ public class QuizPromptService {
                                 + " đoạn văn đó."
                         : "passage.content là hướng dẫn hoặc ngữ cảnh ngắn cho nhóm câu hỏi"
                                 + " (vd \"Choose the correct form of the verb.\"), không phải bài đọc dài.");
-        appendTag(
-                sb,
-                "rule",
-                "Mọi passage phải lấy bối cảnh của <topic>; <title> chỉ dùng để người dùng đặt tên , không thay"
-                        + " đổi chủ đề.");
+
         appendTag(
                 sb,
                 "rule",
@@ -271,6 +271,12 @@ public class QuizPromptService {
                 "rule",
                 "Không có 2 câu hỏi trùng nội dung trong cả quiz (kể cả khác passage); mỗi câu kiểm tra một ý khác"
                         + " nhau.");
+        boolean custom = in.getTopicName() == null;
+        appendTag(sb, "rule", custom
+                ? "Toàn bộ passage và câu hỏi phải xoay quanh đúng nội dung của <custom_topic>: từ vựng, tình huống và"
+                + " bối cảnh đều thuộc chủ đề đó. Không chuyển sang chủ đề khác dù <title> hay <description> gợi ý khác."
+                : "Mọi passage phải lấy bối cảnh của <topic>.");
+        appendTag(sb, "rule", "Thứ tự ưu tiên khi xung đột: chủ đề > <description> > <title>; <title> chỉ để đặt tên.");
         appendTag(sb, "rule", "Chỉ trả về JSON, không markdown, không lời dẫn.");
         return wrapTag("output_rules", sb);
     }

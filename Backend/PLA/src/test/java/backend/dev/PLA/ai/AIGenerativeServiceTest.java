@@ -388,4 +388,21 @@ class AIGenerativeServiceTest {
         assertThat(prompt.split(java.util.regex.Pattern.quote(topicRule), -1)).hasSize(2);
         assertThat(prompt).doesNotContain("Mọi passage phải lấy bối cảnh của <topic>");
     }
+
+    @Test
+    void prompt_requiresDetailedExplanation() {
+        ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
+
+        service.generateQuizByAI(request("Daily routine"), USER_ID);
+
+        verify(worker).generate(eq(99L), captor.capture(), eq(QUESTION_COUNT), anyBoolean());
+        // Luật trong <output_rules> và mô tả field explanation trong JSON schema
+        assertThat(captor.getValue())
+                .contains(
+                        "vì sao TỪNG đáp án nhiễu sai",
+                        "quy tắc ngữ pháp hoặc nghĩa / cách dùng từ vựng liên quan",
+                        // Thứ tự đáp án bị xáo khi lưu nên không được gọi đáp án bằng A/B/C
+                        "KHÔNG dùng chữ cái hay số thứ tự (A/B/C")
+                .doesNotContain("Giải thích ngắn");
+    }
 }

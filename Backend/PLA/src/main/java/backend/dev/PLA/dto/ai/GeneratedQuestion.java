@@ -29,7 +29,11 @@ public class GeneratedQuestion {
             + " ký tự. SINGLE_CHOICE để null")
     String correctText;
 
-    @JsonPropertyDescription("Giải thích ngắn bằng tiếng Việt")
+    @JsonPropertyDescription("Giải thích chi tiết bằng tiếng Việt, bắt buộc có: (1) vì sao đáp án đúng là đúng;"
+            + " (2) SINGLE_CHOICE: vì sao TỪNG đáp án nhiễu sai, nêu rõ từng đáp án; FILL_BLANK: các cách điền sai"
+            + " thường gặp và vì sao sai; (3) quy tắc ngữ pháp hoặc nghĩa / cách dùng từ vựng liên quan, kèm ví dụ"
+            + " ngắn nếu cần. Nhắc tới đáp án bằng nguyên nội dung của nó (vd: \"goes\" sai vì...), không dùng"
+            + " A/B/C hay số thứ tự vì thứ tự đáp án bị xáo khi hiển thị")
     String explanation;
 
     @JsonPropertyDescription("Chỉ dùng cho SINGLE_CHOICE: " + MIN_OPTIONS + "-" + MAX_OPTIONS

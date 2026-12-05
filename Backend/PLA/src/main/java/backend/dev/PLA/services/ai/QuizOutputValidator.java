@@ -109,6 +109,11 @@ public class QuizOutputValidator {
             String first = seenQuestions.putIfAbsent(normalize(q.getContent()), path);
             if (first != null) errors.add(path + " trùng nội dung với " + first + ".");
         }
+        if (q.getExplanation() == null || q.getExplanation().strip().length() < EXPLANATION_MIN_LENGTH) {
+            errors.add(path + ".explanation thiếu hoặc quá ngắn (tối thiểu " + EXPLANATION_MIN_LENGTH
+                    + " ký tự): phải giải thích vì sao đáp án đúng, vì sao từng đáp án sai và quy tắc ngữ pháp / từ"
+                    + " vựng liên quan.");
+        }
         if (q.getType() == null) {
             errors.add(path + ".type phải là SINGLE_CHOICE hoặc FILL_BLANK.");
             return;

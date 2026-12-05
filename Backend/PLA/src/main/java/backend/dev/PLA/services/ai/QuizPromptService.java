@@ -269,6 +269,14 @@ public class QuizPromptService {
         appendTag(
                 sb,
                 "rule",
+                "explanation (tiếng Việt) bắt buộc gồm: vì sao đáp án đúng là đúng; với SINGLE_CHOICE, vì sao TỪNG"
+                        + " đáp án nhiễu sai (nêu rõ từng đáp án); với FILL_BLANK, các cách điền sai thường gặp và vì"
+                        + " sao sai; quy tắc ngữ pháp hoặc nghĩa / cách dùng từ vựng liên quan. Khi nhắc tới đáp"
+                        + " án, trích nguyên nội dung đáp án (vd: \"goes\" sai vì...), KHÔNG dùng chữ cái hay số"
+                        + " thứ tự (A/B/C, \"đáp án 1\") vì thứ tự đáp án sẽ bị xáo khi hiển thị.");
+        appendTag(
+                sb,
+                "rule",
                 "Không có 2 câu hỏi trùng nội dung trong cả quiz (kể cả khác passage); mỗi câu kiểm tra một ý khác"
                         + " nhau.");
         boolean custom = in.getTopicName() == null;

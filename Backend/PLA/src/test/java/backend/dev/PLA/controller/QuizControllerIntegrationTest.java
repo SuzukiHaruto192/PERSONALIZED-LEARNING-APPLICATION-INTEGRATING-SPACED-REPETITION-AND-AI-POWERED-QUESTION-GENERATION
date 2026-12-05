@@ -366,7 +366,7 @@ class QuizControllerIntegrationTest {
     static String aiQuizJson() {
         String question = """
                 {"type":"SINGLE_CHOICE","content":"What time does Tom get up?","correctText":null,
-                 "explanation":"Đoạn văn nói 6 giờ","options":[
+                 "explanation":"Đoạn văn nói Tom dậy lúc 6 giờ sáng mỗi ngày nên At 6 a.m. đúng; At 7 a.m. và At 8 a.m. sai vì không có trong bài.","options":[
                    {"content":"At 6 a.m.","isCorrect":true},{"content":"At 7 a.m.","isCorrect":false},
                    {"content":"At 8 a.m.","isCorrect":false}]}""";
         // đánh số để 20 câu không trùng nội dung

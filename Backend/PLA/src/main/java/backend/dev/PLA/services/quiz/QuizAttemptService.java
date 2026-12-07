@@ -20,7 +20,6 @@ import backend.dev.PLA.enums.QuizStatus;
 import backend.dev.PLA.exceptions.AppException;
 import backend.dev.PLA.exceptions.ErrorCode;
 import backend.dev.PLA.mapper.AttemptMapper;
-import backend.dev.PLA.mapper.QuestionMapper;
 import backend.dev.PLA.repositories.quiz.AttemptAnswerRepository;
 import backend.dev.PLA.repositories.quiz.QuestionRepository;
 import backend.dev.PLA.repositories.quiz.QuizAttemptRepository;
@@ -243,10 +242,9 @@ public class QuizAttemptService {
         topicProgressService.recordAttempt(
                 userId, quiz, correctCount, attempt.getTotalQuestions(), attempt.getSubmittedAt());
 
-        List<QuestionResponse> questionResponses = questions.stream()
-                .map(question -> QuestionMapper.toQuestionResponse(question, true))
-                .toList();
-        return AttemptMapper.toAttemptHistoryResponse(attempt, questionResponses, attempt.getAttemptAnswers());
+        // Cùng dạng với GET /attempts/{attemptId}: passages[] (kèm transcript) bọc questions[] = { question, answer }
+        List<PassageResponse> passages = passageService.getPassageResponses(quizId, true);
+        return AttemptMapper.toAttemptDetailResponse(attempt, passages, attempt.getAttemptAnswers());
     }
 
     // ===== Helpers =====

@@ -40,60 +40,6 @@ public class QuizAttemptController {
             }
             """;
 
-    static final String ATTEMPT_RESPONSE_EXAMPLE = """
-            {
-              "code": 1000,
-              "data": {
-                "id": 3,
-                "quiz": { "id": 1, "name": "Present Simple - Daily routines" },
-                "skill": { "id": 2, "code": "READING", "name": "Reading" },
-                "topic": { "id": 5, "name": "Thói quen hằng ngày" },
-                "customTopic": null,
-                "startedAt": "2026-11-18T08:00:00Z",
-                "submittedAt": "2026-11-18T08:12:30Z",
-                "correctCount": 2,
-                "totalQuestions": 3,
-                "score": 6.7,
-                "questions": [
-                  {
-                    "question": {
-                      "id": 15, "quizId": 1, "passageId": null, "position": 1, "type": "SINGLE_CHOICE",
-                      "content": "She ___ to school every day.", "correctText": null,
-                      "explanation": "Chủ ngữ ngôi thứ 3 số ít nên động từ thêm -es", "grammarTopic": null,
-                      "options": [
-                        { "id": 30, "questionId": 15, "position": 1, "content": "go", "isCorrect": false },
-                        { "id": 31, "questionId": 15, "position": 2, "content": "goes", "isCorrect": true }
-                      ],
-                      "isComplete": true
-                    },
-                    "answer": { "attemptId": 3, "questionId": 15, "selectedOptionId": 31, "answerText": null, "isCorrect": true }
-                  },
-                  {
-                    "question": {
-                      "id": 16, "quizId": 1, "passageId": null, "position": 2, "type": "FILL_BLANK",
-                      "content": "He ___ (go) home at 6.", "correctText": "goes", "explanation": null,
-                      "grammarTopic": null, "options": [], "isComplete": true
-                    },
-                    "answer": { "attemptId": 3, "questionId": 16, "selectedOptionId": null, "answerText": "goes", "isCorrect": true }
-                  },
-                  {
-                    "question": {
-                      "id": 17, "quizId": 1, "passageId": null, "position": 3, "type": "SINGLE_CHOICE",
-                      "content": "They ___ coffee.", "correctText": null, "explanation": null, "grammarTopic": null,
-                      "options": [
-                        { "id": 34, "questionId": 17, "position": 1, "content": "drinks", "isCorrect": false },
-                        { "id": 35, "questionId": 17, "position": 2, "content": "drink", "isCorrect": true }
-                      ],
-                      "isComplete": true
-                    },
-                    "answer": null
-                  }
-                ]
-              },
-              "timestamp": "2026-11-18T08:00:00Z"
-            }
-            """;
-
     static final String ATTEMPT_DETAIL_RESPONSE_EXAMPLE = """
             {
               "code": 1000,
@@ -310,9 +256,9 @@ public class QuizAttemptController {
                     + "userId từ body); submittedAt = giờ server lúc nộp. Mỗi lượt chỉ nộp được một lần. "
                     + "SINGLE_CHOICE gửi optionId, FILL_BLANK gửi answerText (so không phân biệt hoa thường / khoảng "
                     + "trắng thừa), bỏ trống cả hai = bỏ qua câu. totalQuestions là tổng số câu của quiz. "
-                    + "Response có questions[] = cặp { question (kèm options và đáp án đúng), answer } cho mọi câu "
-                    + "của quiz, sắp theo position (cùng shape với GET /api/v1/quizzes/{id}/attempts); "
-                    + "answer = null là câu không gửi lên. "
+                    + "Response có passages[] (sắp theo position, kèm transcript), mỗi passage có questions[] = cặp "
+                    + "{ question (kèm options và đáp án đúng), answer } sắp theo position (cùng shape với GET "
+                    + "/api/v1/quizzes/attempts/{attemptId}); answer = null là câu không gửi lên. "
                     + "Sau khi quiz có lượt làm thì không sửa được đáp án đúng / loại câu / xoá câu hỏi. "
                     + "Nếu quiz có topic_id: cập nhật lịch ôn FSRS (user_topic_progress) của cặp (skill, topic) "
                     + "của quiz cho user nộp bài. Điểm thang 10 = correctCount × 10 / totalQuestions, làm tròn 1 chữ "
@@ -326,7 +272,7 @@ public class QuizAttemptController {
             responses = {
                 @io.swagger.v3.oas.annotations.responses.ApiResponse(
                         responseCode = "200",
-                        content = @Content(examples = @ExampleObject(value = ATTEMPT_RESPONSE_EXAMPLE))),
+                        content = @Content(examples = @ExampleObject(value = ATTEMPT_DETAIL_RESPONSE_EXAMPLE))),
                 @io.swagger.v3.oas.annotations.responses.ApiResponse(
                         responseCode = "400",
                         description = SUBMIT_BAD_REQUEST_DESCRIPTION),

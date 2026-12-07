@@ -510,21 +510,26 @@ class QuizAttemptControllerIntegrationTest {
                     .andExpect(jsonPath("$.data.totalQuestions").value(3))
                     .andExpect(jsonPath("$.data.submittedAt").isNotEmpty())
                     .andExpect(jsonPath("$.data.answers").doesNotExist())
-                    // Mọi câu của quiz theo position, kèm options + đáp án đúng; q3 không gửi lên → answer = null
-                    .andExpect(jsonPath("$.data.questions[*].question.id", contains((int) q1, (int) q2, (int) q3)))
-                    .andExpect(jsonPath("$.data.questions[0].question.options[*].id", contains((int) o1, (int) o2)))
-                    .andExpect(jsonPath("$.data.questions[0].question.options[1].isCorrect")
+                    // passages[] (kèm transcript) bọc mọi câu theo position, kèm options + đáp án đúng;
+                    // q3 không gửi lên → answer = null
+                    .andExpect(jsonPath("$.data.questions").doesNotExist())
+                    .andExpect(jsonPath("$.data.passages", hasSize(1)))
+                    .andExpect(jsonPath("$.data.passages[0].content").value("Passage"))
+                    .andExpect(jsonPath("$.data.passages[0].questionCount").value(3))
+                    .andExpect(jsonPath("$.data.passages[0].questions[*].question.id", contains((int) q1, (int) q2, (int) q3)))
+                    .andExpect(jsonPath("$.data.passages[0].questions[0].question.options[*].id", contains((int) o1, (int) o2)))
+                    .andExpect(jsonPath("$.data.passages[0].questions[0].question.options[1].isCorrect")
                             .value(true))
                     .andExpect(
-                            jsonPath("$.data.questions[1].question.correctText").value("goes"))
-                    .andExpect(jsonPath("$.data.questions[0].answer.selectedOptionId")
+                            jsonPath("$.data.passages[0].questions[1].question.correctText").value("goes"))
+                    .andExpect(jsonPath("$.data.passages[0].questions[0].answer.selectedOptionId")
                             .value(o2))
-                    .andExpect(jsonPath("$.data.questions[0].answer.questionId").value(q1))
-                    .andExpect(jsonPath("$.data.questions[0].answer.attemptId").isNumber())
-                    .andExpect(jsonPath("$.data.questions[1].answer.answerText").value("GOES"))
-                    .andExpect(jsonPath("$.data.questions[0].answer.isCorrect").value(true))
-                    .andExpect(jsonPath("$.data.questions[1].answer.isCorrect").value(true))
-                    .andExpect(jsonPath("$.data.questions[2].answer").value(nullValue()));
+                    .andExpect(jsonPath("$.data.passages[0].questions[0].answer.questionId").value(q1))
+                    .andExpect(jsonPath("$.data.passages[0].questions[0].answer.attemptId").isNumber())
+                    .andExpect(jsonPath("$.data.passages[0].questions[1].answer.answerText").value("GOES"))
+                    .andExpect(jsonPath("$.data.passages[0].questions[0].answer.isCorrect").value(true))
+                    .andExpect(jsonPath("$.data.passages[0].questions[1].answer.isCorrect").value(true))
+                    .andExpect(jsonPath("$.data.passages[0].questions[2].answer").value(nullValue()));
 
             assertEquals(1, count("quiz_attempts"));
             assertEquals(2, count("attempt_answers"));
@@ -602,8 +607,8 @@ class QuizAttemptControllerIntegrationTest {
                             .with(as(userA)))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.data.correctCount").value(0))
-                    .andExpect(jsonPath("$.data.questions", hasSize(3)))
-                    .andExpect(jsonPath("$.data.questions[*].answer.isCorrect", contains(false, false, false)));
+                    .andExpect(jsonPath("$.data.passages[0].questions", hasSize(3)))
+                    .andExpect(jsonPath("$.data.passages[0].questions[*].answer.isCorrect", contains(false, false, false)));
         }
 
         @Test
@@ -659,9 +664,9 @@ class QuizAttemptControllerIntegrationTest {
                             .with(as(userA)))
                     .andExpect(status().isOk())
                     .andExpect(
-                            jsonPath("$.data.questions[*].answer.questionId", contains((int) q1, (int) q2, (int) q3)))
-                    .andExpect(jsonPath("$.data.questions[*].answer.isCorrect", contains(false, true, true)))
-                    .andExpect(jsonPath("$.data.questions[1].answer.answerText").value("Goes    ON"))
+                            jsonPath("$.data.passages[0].questions[*].answer.questionId", contains((int) q1, (int) q2, (int) q3)))
+                    .andExpect(jsonPath("$.data.passages[0].questions[*].answer.isCorrect", contains(false, true, true)))
+                    .andExpect(jsonPath("$.data.passages[0].questions[1].answer.answerText").value("Goes    ON"))
                     .andExpect(jsonPath("$.data.correctCount").value(2));
 
             assertEquals(

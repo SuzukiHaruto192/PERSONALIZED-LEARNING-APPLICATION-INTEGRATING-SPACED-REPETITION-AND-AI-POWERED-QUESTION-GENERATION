@@ -105,10 +105,9 @@ class QuizControllerIntegrationTest {
         void validQuiz_returns202Generating_thenPollingSeesReadyQuizOwnedByCurrentUser() throws Exception {
             when(chatClient.prompt().messages(anyList()).call().content()).thenReturn(aiQuizJson());
             Map<String, Object> body = validBody();
-            // field không có trong QuizRequest: client gửi thì bị bỏ qua (difficulty do server tự tính)
+            // field không có trong QuizRequest: client gửi thì bị bỏ qua
             body.put("status", "READY");
             body.put("createdBy", userB);
-            body.put("difficulty", 5);
 
             String response = mockMvc.perform(
                             json(post("/api/v1/quizzes"), body).with(as(userA)))
@@ -118,8 +117,8 @@ class QuizControllerIntegrationTest {
                     .andExpect(jsonPath("$.data.status").value("GENERATING"))
                     .andExpect(jsonPath("$.data.createdBy").value(userA))
                     .andExpect(jsonPath("$.data.title").value("Present Simple - Daily routines"))
-                    // user chưa có current_score và chưa luyện topic → mức 2, bỏ qua 5 trong body
-                    .andExpect(jsonPath("$.data.difficulty").value(2))
+                    // user chưa có current_score và chưa luyện topic → giữ đúng mức chọn 3
+                    .andExpect(jsonPath("$.data.difficulty").value(3))
                     .andExpect(jsonPath("$.data.questionCount").value(0))
                     .andReturn()
                     .getResponse()
@@ -136,7 +135,7 @@ class QuizControllerIntegrationTest {
                     // title do người dùng nhập, description do AI sinh
                     .andExpect(jsonPath("$.data.title").value("Present Simple - Daily routines"))
                     .andExpect(jsonPath("$.data.description").value("Đọc hiểu về thói quen buổi sáng"))
-                    .andExpect(jsonPath("$.data.difficulty").value(2))
+                    .andExpect(jsonPath("$.data.difficulty").value(3))
                     .andExpect(jsonPath("$.data.skill.id").value(readingId))
                     .andExpect(jsonPath("$.data.topic.id").value(readingTopicId))
                     .andExpect(jsonPath("$.data.format.id").value(readingFormatId))
@@ -285,6 +284,31 @@ class QuizControllerIntegrationTest {
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.errors.questionCount").value("QUIZ_QUESTION_COUNT_OUT_OF_RANGE"));
             verify(chatClient, never()).prompt();
+        }
+
+        @Test
+        void missingDifficulty_returns400_withoutCallingAi() throws Exception {
+            Map<String, Object> body = validBody();
+            body.remove("difficulty");
+
+            mockMvc.perform(json(post("/api/v1/quizzes"), body).with(as(userA)))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value(ErrorCode.INVALID_INPUT.getCode()))
+                    .andExpect(jsonPath("$.errors.difficulty").value("QUIZ_DIFFICULTY_BLANK"));
+            verify(chatClient, never()).prompt();
+            assertQuizCount(0);
+        }
+
+        @Test
+        void difficultyOutOfRange_returns400_withoutCallingAi() throws Exception {
+            Map<String, Object> body = validBody();
+            body.put("difficulty", 6);
+
+            mockMvc.perform(json(post("/api/v1/quizzes"), body).with(as(userA)))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errors.difficulty").value("QUIZ_DIFFICULTY_OUT_OF_RANGE"));
+            verify(chatClient, never()).prompt();
+            assertQuizCount(0);
         }
 
         @Test
@@ -627,6 +651,7 @@ class QuizControllerIntegrationTest {
         body.put("customTopic", null);
         body.put("formatId", readingFormatId);
         body.put("questionCount", 20);
+        body.put("difficulty", 3);
         return body;
     }
 

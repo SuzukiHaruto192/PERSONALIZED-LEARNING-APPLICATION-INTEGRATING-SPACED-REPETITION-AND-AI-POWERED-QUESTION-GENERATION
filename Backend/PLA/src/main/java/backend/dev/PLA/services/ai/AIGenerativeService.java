@@ -69,14 +69,14 @@ public class AIGenerativeService {
         }
 
         // B1: lấy trình độ người dùng (users.current_score), skill / topic / format và biến FSRS từ
-        // user_topic_progress. Độ khó KHÔNG lấy từ request mà tính từ hai nguồn này.
+        // user_topic_progress. Độ khó lấy mức người dùng chọn, hai nguồn này chỉ chỉnh ±1.
         User user = userRepository.findById(userId).orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
         Skill skill = findSkill(request.getSkillId());
         Topic topic = findTopic(request.getTopicId(), skill.getId());
         QuizFormat format = findFormat(request.getFormatId(), skill.getId());
         UserTopicProgress progress = findProgress(userId, skill, topic);
 
-        short difficulty = QuizPromptService.computeDifficulty(user.getCurrentScore(), progress);
+        short difficulty = QuizPromptService.computeDifficulty(user.getCurrentScore(), progress, request.getDifficulty());
         boolean needsPassage = AiQuizRules.needsPassage(skill.getCode());
 
         // B2 + B3: prompt sinh quiz + ràng buộc định dạng đầu ra
@@ -102,7 +102,7 @@ public class AIGenerativeService {
 
     /**
      * Cùng quy tắc với annotation trong QuizRequest (service không chạy @Valid nên kiểm tra lại ở đây, phòng khi
-     * được gọi không qua controller). Bỏ qua difficulty vì độ khó do hệ thống tính. questionCount chỉ kiểm tra
+     * được gọi không qua controller). questionCount chỉ kiểm tra
      * bằng annotation ở controller.
      */
     private void validateRequest(QuizRequest request) {
@@ -127,6 +127,12 @@ public class AIGenerativeService {
         // Lớp 1: chặn chủ đề tự nhập vô nghĩa bằng heuristic, không gọi AI
         if (hasCustomTopic && CustomTopicRules.isGibberish(request.getCustomTopic())) {
             throw new AppException(ErrorCode.CUSTOM_TOPIC_INVALID);
+        }
+        if (request.getDifficulty() == null) {
+            throw new AppException(ErrorCode.QUIZ_DIFFICULTY_BLANK);
+        }
+        if (request.getDifficulty() < 1 || request.getDifficulty() > 5) {
+            throw new AppException(ErrorCode.QUIZ_DIFFICULTY_OUT_OF_RANGE);
         }
     }
 

@@ -123,6 +123,7 @@ public enum ErrorCode {
     QUIZ_SKILL_TOPIC_MISMATCH(1072, "Topic không thuộc skill đã chọn", HttpStatus.BAD_REQUEST),
     QUIZ_FORMAT_INVALID(1073, "Dạng bài không tồn tại hoặc không thuộc skill đã chọn", HttpStatus.BAD_REQUEST),
     QUIZ_DIFFICULTY_OUT_OF_RANGE(1075, "độ khó của quiz phải từ 1 đến 5", HttpStatus.BAD_REQUEST),
+    QUIZ_DIFFICULTY_BLANK(1143, "độ khó của quiz không được để trống", HttpStatus.BAD_REQUEST),
     QUIZ_SORT_INVALID(
             1076,
             "sort không hợp lệ, dạng field,asc|desc với field là createdAt, title, difficulty",

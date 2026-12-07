@@ -14,7 +14,8 @@ import lombok.*;
 import lombok.experimental.FieldDefaults;
 
 /**
- * Body của POST /api/v1/quizzes (sinh quiz bằng AI). Không có difficulty: server tự tính từ trình độ + FSRS. Các field server tự gán (id, status, createdBy, createdAt) không có ở đây,
+ * Body của POST /api/v1/quizzes (sinh quiz bằng AI). difficulty do người dùng chọn, server chỉnh nhẹ theo trình độ +
+ * FSRS. Các field server tự gán (id, status, createdBy, createdAt) không có ở đây,
  * client có gửi thì bị bỏ qua.
  */
 @Data
@@ -45,6 +46,17 @@ public class QuizRequest {
             description = "Chủ đề tự nhập khi không có topicId. Chuỗi vô nghĩa / không phù hợp bị từ chối"
                     + " (CUSTOM_TOPIC_INVALID)")
     String customTopic;
+
+    @NotNull(message = "QUIZ_DIFFICULTY_BLANK")
+    @Min(value = 1, message = "QUIZ_DIFFICULTY_OUT_OF_RANGE")
+    @Max(value = 5, message = "QUIZ_DIFFICULTY_OUT_OF_RANGE")
+    @Schema(
+            example = "3",
+            minimum = "1",
+            maximum = "5",
+            description = "Độ khó người dùng chọn: 1 (dễ) - 5 (khó). Server chỉnh ±1 theo current_score (<5.0 giảm,"
+                    + " >8.0 tăng) và ±1 theo tiến độ ôn FSRS của topic, kẹp trong 1-5")
+    Short difficulty;
 
     @Schema(example = "3", nullable = true, description = "Phải thuộc skill đã chọn")
     Short formatId;

@@ -16,6 +16,11 @@ public final class AiQuizRules {
     public static final int MIN_OPTIONS = 3;
     public static final int MAX_OPTIONS = 4;
     public static final int USER_TEXT_MAX_LENGTH = 500;
+    /**
+     * Độ dài tối thiểu của explanation (sau strip). Đủ để chặn câu cụt kiểu "Đáp án đúng là goes." khi prompt bắt giải
+     * thích đáp án đúng, từng đáp án sai và quy tắc liên quan.
+     */
+    public static final int EXPLANATION_MIN_LENGTH = 60;
     /** Ký hiệu chỗ trống bắt buộc trong content của câu FILL_BLANK. */
     public static final String BLANK_MARKER = "___";
 

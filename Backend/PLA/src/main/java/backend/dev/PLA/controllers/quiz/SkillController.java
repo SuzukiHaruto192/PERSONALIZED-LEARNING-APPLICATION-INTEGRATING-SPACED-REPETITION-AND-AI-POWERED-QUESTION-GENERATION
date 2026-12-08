@@ -2,6 +2,7 @@ package backend.dev.PLA.controllers.quiz;
 
 import backend.dev.PLA.dto.request.Quiz.SkillRequest;
 import backend.dev.PLA.dto.response.ApiResponse;
+import backend.dev.PLA.dto.response.quiz.QuizFormatResponse;
 import backend.dev.PLA.dto.response.quiz.SkillResponse;
 import backend.dev.PLA.security.CustomUserDetail;
 import backend.dev.PLA.services.quiz.SkillService;
@@ -45,6 +46,18 @@ public class SkillController {
     public ResponseEntity<ApiResponse<SkillResponse>> getSkill(@PathVariable Short id) {
         return ResponseEntity.ok(ApiResponse.<SkillResponse>builder()
                 .data(skillService.getSkillById(id))
+                .build());
+    }
+
+    @GetMapping("/{id}/formats")
+    @Operation(
+            summary = "Lấy danh sách dạng bài (quiz format) của skill",
+            description = "Trả các dạng bài của skill (vd READING: Tin nhắn, Email, Truyện ngắn, Bài báo), sắp theo "
+                    + "sortOrder. Dùng id làm formatId khi sinh quiz. Skill không có dạng bài (vd GRAMMAR) trả mảng "
+                    + "rỗng. Trả 404 SKILL_NOT_FOUND (code 1064) nếu skill không tồn tại")
+    public ResponseEntity<ApiResponse<List<QuizFormatResponse>>> getFormats(@PathVariable Short id) {
+        return ResponseEntity.ok(ApiResponse.<List<QuizFormatResponse>>builder()
+                .data(skillService.getFormats(id))
                 .build());
     }
 

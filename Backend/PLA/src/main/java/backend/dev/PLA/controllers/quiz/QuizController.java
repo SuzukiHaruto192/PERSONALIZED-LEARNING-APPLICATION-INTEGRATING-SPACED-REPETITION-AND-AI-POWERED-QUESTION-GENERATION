@@ -36,7 +36,8 @@ public class QuizController {
               "topicId": 12,
               "customTopic": null,
               "formatId": 3,
-              "questionCount": 20
+              "questionCount": 20,
+              "difficulty": 3
             }
             """;
 
@@ -113,14 +114,16 @@ public class QuizController {
             value = tên ErrorCode, mỗi field chỉ giữ lỗi đầu tiên):
             - title: QUIZ_TITLE_BLANK, QUIZ_TITLE_SIZE (key titleSizeValid, quá 200 ký tự sau trim)
             - skillId: SKILL_BLANK
-            - customTopic: CUSTOM_TOPIC_SIZE
+            - customTopic: CUSTOM_TOPIC_SIZE, CUSTOM_TOPIC_INVALID (chuỗi vô nghĩa: dưới 2 ký tự, không có chữ cái,             ký tự lặp ≥ 4 lần, chứa URL, chữ cái < 50%, cụm ≥ 6 chữ cái không nguyên âm)
             - questionCount: QUIZ_QUESTION_COUNT_BLANK, QUIZ_QUESTION_COUNT_OUT_OF_RANGE (ngoài 20-40)
+            - difficulty: QUIZ_DIFFICULTY_BLANK, QUIZ_DIFFICULTY_OUT_OF_RANGE (ngoài 1-5)
             - exactlyOneTopic: QUIZ_TOPIC_EXACTLY_ONE (có cả hoặc thiếu cả topicId và customTopic)
 
             2. Lỗi nghiệp vụ: không có `errors`, phân biệt bằng `code`:
             - 1071 QUIZ_SKILL_INVALID: skill không tồn tại
             - 1072 QUIZ_SKILL_TOPIC_MISMATCH: cặp (skillId, topicId) không có trong skill_topics
             - 1073 QUIZ_FORMAT_INVALID: format không tồn tại hoặc không thuộc skill
+            - 1142 CUSTOM_TOPIC_INVALID: AI đánh giá customTopic không phù hợp (vô nghĩa, 18+, bạo lực, thù ghét,             phạm pháp, ra lệnh cho AI); message có thể kèm lý do. Dịch vụ AI lỗi thì bỏ qua bước này.
 
             Body không phải JSON hợp lệ hoặc sai kiểu field: code = 1060 (MALFORMED_REQUEST_BODY).
             """;
@@ -189,7 +192,8 @@ public class QuizController {
                     "Kiểm tra request, tạo quiz rỗng status GENERATING rồi trả ngay 202 kèm quiz đó (có id, chưa có"
                             + " passages / questions). Gemini sinh passages, câu hỏi và đáp án ở nền theo skill /"
                             + " topic / format, cá nhân hoá theo trình độ (users.current_score) và độ nhớ"
-                            + " (user_topic_progress). difficulty do server tự tính, không nhận từ body.\n\n"
+                            + " (user_topic_progress). difficulty (1-5, bắt buộc) là mức người dùng chọn, server chỉnh"
+                            + " ±1 theo current_score và ±1 theo FSRS, kẹp trong 1-5.\n\n"
                             + "Client polling GET /api/v1/quizzes/{id} (khoảng 2-3 giây/lần) tới khi status là:\n"
                             + "- READY: đã có đủ passages, questions, options (ẩn đáp án), làm bài được.\n"
                             + "- FAILED: AI trả sai định dạng sau nhiều lần thử, không gọi được Gemini, hoặc quá"

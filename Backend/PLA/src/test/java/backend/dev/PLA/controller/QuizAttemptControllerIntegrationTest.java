@@ -510,21 +510,34 @@ class QuizAttemptControllerIntegrationTest {
                     .andExpect(jsonPath("$.data.totalQuestions").value(3))
                     .andExpect(jsonPath("$.data.submittedAt").isNotEmpty())
                     .andExpect(jsonPath("$.data.answers").doesNotExist())
-                    // Mọi câu của quiz theo position, kèm options + đáp án đúng; q3 không gửi lên → answer = null
-                    .andExpect(jsonPath("$.data.questions[*].question.id", contains((int) q1, (int) q2, (int) q3)))
-                    .andExpect(jsonPath("$.data.questions[0].question.options[*].id", contains((int) o1, (int) o2)))
-                    .andExpect(jsonPath("$.data.questions[0].question.options[1].isCorrect")
+                    // passages[] (kèm transcript) bọc mọi câu theo position, kèm options + đáp án đúng;
+                    // q3 không gửi lên → answer = null
+                    .andExpect(jsonPath("$.data.questions").doesNotExist())
+                    .andExpect(jsonPath("$.data.passages", hasSize(1)))
+                    .andExpect(jsonPath("$.data.passages[0].content").value("Passage"))
+                    .andExpect(jsonPath("$.data.passages[0].questionCount").value(3))
+                    .andExpect(jsonPath(
+                            "$.data.passages[0].questions[*].question.id", contains((int) q1, (int) q2, (int) q3)))
+                    .andExpect(jsonPath(
+                            "$.data.passages[0].questions[0].question.options[*].id", contains((int) o1, (int) o2)))
+                    .andExpect(jsonPath("$.data.passages[0].questions[0].question.options[1].isCorrect")
+                            .value(true))
+                    .andExpect(jsonPath("$.data.passages[0].questions[1].question.correctText")
+                            .value("goes"))
+                    .andExpect(jsonPath("$.data.passages[0].questions[0].answer.selectedOptionId")
+                            .value(o2))
+                    .andExpect(jsonPath("$.data.passages[0].questions[0].answer.questionId")
+                            .value(q1))
+                    .andExpect(jsonPath("$.data.passages[0].questions[0].answer.attemptId")
+                            .isNumber())
+                    .andExpect(jsonPath("$.data.passages[0].questions[1].answer.answerText")
+                            .value("GOES"))
+                    .andExpect(jsonPath("$.data.passages[0].questions[0].answer.isCorrect")
+                            .value(true))
+                    .andExpect(jsonPath("$.data.passages[0].questions[1].answer.isCorrect")
                             .value(true))
                     .andExpect(
-                            jsonPath("$.data.questions[1].question.correctText").value("goes"))
-                    .andExpect(jsonPath("$.data.questions[0].answer.selectedOptionId")
-                            .value(o2))
-                    .andExpect(jsonPath("$.data.questions[0].answer.questionId").value(q1))
-                    .andExpect(jsonPath("$.data.questions[0].answer.attemptId").isNumber())
-                    .andExpect(jsonPath("$.data.questions[1].answer.answerText").value("GOES"))
-                    .andExpect(jsonPath("$.data.questions[0].answer.isCorrect").value(true))
-                    .andExpect(jsonPath("$.data.questions[1].answer.isCorrect").value(true))
-                    .andExpect(jsonPath("$.data.questions[2].answer").value(nullValue()));
+                            jsonPath("$.data.passages[0].questions[2].answer").value(nullValue()));
 
             assertEquals(1, count("quiz_attempts"));
             assertEquals(2, count("attempt_answers"));
@@ -602,8 +615,9 @@ class QuizAttemptControllerIntegrationTest {
                             .with(as(userA)))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.data.correctCount").value(0))
-                    .andExpect(jsonPath("$.data.questions", hasSize(3)))
-                    .andExpect(jsonPath("$.data.questions[*].answer.isCorrect", contains(false, false, false)));
+                    .andExpect(jsonPath("$.data.passages[0].questions", hasSize(3)))
+                    .andExpect(jsonPath(
+                            "$.data.passages[0].questions[*].answer.isCorrect", contains(false, false, false)));
         }
 
         @Test
@@ -658,10 +672,13 @@ class QuizAttemptControllerIntegrationTest {
                                             answer(q1, o1, null)))
                             .with(as(userA)))
                     .andExpect(status().isOk())
+                    .andExpect(jsonPath(
+                            "$.data.passages[0].questions[*].answer.questionId",
+                            contains((int) q1, (int) q2, (int) q3)))
                     .andExpect(
-                            jsonPath("$.data.questions[*].answer.questionId", contains((int) q1, (int) q2, (int) q3)))
-                    .andExpect(jsonPath("$.data.questions[*].answer.isCorrect", contains(false, true, true)))
-                    .andExpect(jsonPath("$.data.questions[1].answer.answerText").value("Goes    ON"))
+                            jsonPath("$.data.passages[0].questions[*].answer.isCorrect", contains(false, true, true)))
+                    .andExpect(jsonPath("$.data.passages[0].questions[1].answer.answerText")
+                            .value("Goes    ON"))
                     .andExpect(jsonPath("$.data.correctCount").value(2));
 
             assertEquals(
@@ -782,6 +799,187 @@ class QuizAttemptControllerIntegrationTest {
                     .andExpect(jsonPath("$.code").value(errorCode.getCode()));
             assertEquals(0, countSubmitted());
             assertEquals(0, count("attempt_answers"));
+        }
+    }
+
+    // ===================== PUT /quizzes/attempts/{attemptId}/draft (lưu tạm đáp án) =====================
+
+    @Nested
+    class Draft {
+        @Test
+        void savesDraft_andStartReturnsItWhenResuming() throws Exception {
+            long attempt = start(quizId, userA);
+
+            mockMvc.perform(draftReq(
+                                    attempt,
+                                    body(answer(q1, o2, null), answer(q2, null, "  goes "), answer(q3, null, null)))
+                            .with(as(userA)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.code").value(1000))
+                    .andExpect(jsonPath("$.data.id").value(attempt))
+                    .andExpect(jsonPath("$.data.submittedAt").value(nullValue()))
+                    // q3 bỏ trống không được lưu; answerText được trim
+                    .andExpect(jsonPath("$.data.draftAnswers", hasSize(2)))
+                    .andExpect(jsonPath("$.data.draftAnswers[0].questionId").value(q1))
+                    .andExpect(jsonPath("$.data.draftAnswers[0].optionId").value(o2))
+                    .andExpect(jsonPath("$.data.draftAnswers[1].questionId").value(q2))
+                    .andExpect(jsonPath("$.data.draftAnswers[1].answerText").value("goes"))
+                    // Không lộ kết quả chấm / đáp án đúng
+                    .andExpect(jsonPath("$.data.correctCount").value(nullValue()))
+                    .andExpect(jsonPath("$.data.passages").doesNotExist());
+
+            assertNotNull(draftColumn(attempt));
+            assertEquals(0, count("attempt_answers"));
+
+            // Quay lại làm tiếp: POST start trả đúng lượt cũ kèm nháp
+            mockMvc.perform(post("/api/v1/quizzes/{id}/attempts", quizId).with(as(userA)))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.data.id").value(attempt))
+                    .andExpect(jsonPath("$.data.draftAnswers[*].questionId", contains((int) q1, (int) q2)));
+        }
+
+        @Test
+        void newAttempt_hasEmptyDraft() throws Exception {
+            mockMvc.perform(post("/api/v1/quizzes/{id}/attempts", quizId).with(as(userA)))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.data.draftAnswers", hasSize(0)));
+        }
+
+        @Test
+        void secondSave_overwritesDraft() throws Exception {
+            long attempt = start(quizId, userA);
+            mockMvc.perform(draftReq(attempt, body(answer(q1, o2, null), answer(q2, null, "goes")))
+                            .with(as(userA)))
+                    .andExpect(status().isOk());
+
+            mockMvc.perform(draftReq(attempt, body(answer(q1, o1, null))).with(as(userA)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.draftAnswers", hasSize(1)))
+                    .andExpect(jsonPath("$.data.draftAnswers[0].optionId").value(o1));
+
+            mockMvc.perform(post("/api/v1/quizzes/{id}/attempts", quizId).with(as(userA)))
+                    .andExpect(jsonPath("$.data.draftAnswers", hasSize(1)))
+                    .andExpect(jsonPath("$.data.draftAnswers[0].optionId").value(o1));
+        }
+
+        @Test
+        void emptyAnswers_clearsDraft() throws Exception {
+            long attempt = start(quizId, userA);
+            mockMvc.perform(draftReq(attempt, body(answer(q1, o2, null))).with(as(userA)))
+                    .andExpect(status().isOk());
+
+            mockMvc.perform(draftReq(attempt, body()).with(as(userA)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.draftAnswers", hasSize(0)));
+
+            assertNull(draftColumn(attempt));
+        }
+
+        @Test
+        void submit_clearsDraft() throws Exception {
+            long attempt = start(quizId, userA);
+            mockMvc.perform(draftReq(attempt, body(answer(q1, o2, null))).with(as(userA)))
+                    .andExpect(status().isOk());
+
+            mockMvc.perform(submitReq(attempt, body(answer(q1, o2, null))).with(as(userA)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.draftAnswers").doesNotExist());
+
+            assertNull(draftColumn(attempt));
+        }
+
+        @Test
+        void submittedAttempt_returns409() throws Exception {
+            long attempt = start(quizId, userA);
+            mockMvc.perform(submitReq(attempt, body(answer(q1, o2, null))).with(as(userA)))
+                    .andExpect(status().isOk());
+
+            mockMvc.perform(draftReq(attempt, body(answer(q1, o1, null))).with(as(userA)))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value(ErrorCode.ATTEMPT_ALREADY_SUBMITTED.getCode()));
+            assertNull(draftColumn(attempt));
+        }
+
+        @Test
+        void attemptOfOtherUser_returns404() throws Exception {
+            long attempt = start(quizId, userA);
+
+            mockMvc.perform(draftReq(attempt, body(answer(q1, o2, null))).with(as(userB)))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value(ErrorCode.ATTEMPT_NOT_FOUND.getCode()));
+            assertNull(draftColumn(attempt));
+        }
+
+        @Test
+        void attemptNotFound_returns404() throws Exception {
+            mockMvc.perform(draftReq(9999, body(answer(q1, o2, null))).with(as(userA)))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value(ErrorCode.ATTEMPT_NOT_FOUND.getCode()));
+        }
+
+        @Test
+        void quizBecameNotReady_returns409() throws Exception {
+            long attempt = start(quizId, userA);
+            jdbc.update("UPDATE quizzes SET status = 'FAILED' WHERE id = ?", quizId);
+
+            mockMvc.perform(draftReq(attempt, body(answer(q1, o2, null))).with(as(userA)))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value(ErrorCode.QUIZ_NOT_READY.getCode()));
+        }
+
+        @Test
+        void unauthenticated_returns401() throws Exception {
+            mockMvc.perform(draftReq(1, body(answer(q1, o2, null))))
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.code").value(ErrorCode.UNAUTHENTICATED.getCode()));
+        }
+
+        @Test
+        void missingQuestionId_returns400() throws Exception {
+            long attempt = start(quizId, userA);
+            mockMvc.perform(draftReq(attempt, body(answer(null, o2, null))).with(as(userA)))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value(ErrorCode.INVALID_INPUT.getCode()))
+                    .andExpect(jsonPath("$.errors['answers[0].questionId']").value("ATTEMPT_QUESTION_ID_BLANK"));
+        }
+
+        @Test
+        void questionOfOtherQuiz_returns400() throws Exception {
+            long other = insertQuiz(userA, "READY", "Other");
+            long otherQuestion = insertQuestion(other, 1, "FILL_BLANK");
+            expectDraftError(body(answer(otherQuestion, null, "x")), ErrorCode.ATTEMPT_QUESTION_NOT_IN_QUIZ);
+        }
+
+        @Test
+        void duplicatedQuestion_returns400() throws Exception {
+            expectDraftError(body(answer(q1, o2, null), answer(q1, o1, null)), ErrorCode.ATTEMPT_QUESTION_DUPLICATED);
+        }
+
+        @Test
+        void optionOfOtherQuestion_returns400() throws Exception {
+            expectDraftError(body(answer(q1, o3Correct, null)), ErrorCode.ATTEMPT_OPTION_NOT_IN_QUESTION);
+        }
+
+        @Test
+        void answerTypeMismatch_returns400() throws Exception {
+            expectDraftError(body(answer(q2, o1, null)), ErrorCode.ATTEMPT_ANSWER_TYPE_MISMATCH);
+        }
+
+        void expectDraftError(Map<String, Object> body, ErrorCode errorCode) throws Exception {
+            long attempt = start(quizId, userA);
+            mockMvc.perform(draftReq(attempt, body).with(as(userA)))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value(errorCode.getCode()));
+            assertNull(draftColumn(attempt));
+        }
+
+        MockHttpServletRequestBuilder draftReq(long attemptId, Object body) throws Exception {
+            return json(put("/api/v1/quizzes/attempts/{attemptId}/draft", attemptId), body);
+        }
+
+        String draftColumn(long attemptId) {
+            return jdbc.queryForObject(
+                    "SELECT draft_answers::text FROM quiz_attempts WHERE id = ?", String.class, attemptId);
         }
     }
 
@@ -1047,6 +1245,132 @@ class QuizAttemptControllerIntegrationTest {
             mockMvc.perform(get("/api/v1/quizzes/{id}/attempts", quizId).with(as(userB)))
                     .andExpect(status().isNotFound())
                     .andExpect(jsonPath("$.code").value(ErrorCode.QUIZ_NOT_FOUND.getCode()));
+        }
+    }
+
+    // ===================== GET /quizzes/attempts/{attemptId} =====================
+
+    @Nested
+    class ById {
+        @Test
+        void submitted_returnsSummaryAndPassagesWithQuestionsAndAnswers() throws Exception {
+            submit(quizId, body(answer(q1, o1, null)));
+            long attempt = submit(quizId, body(answer(q1, o2, null), answer(q2, null, "goes")));
+
+            mockMvc.perform(get("/api/v1/quizzes/attempts/{attemptId}", attempt).with(as(userA)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.code").value(1000))
+                    .andExpect(jsonPath("$.data.id").value(attempt))
+                    .andExpect(jsonPath("$.data.quiz.id").value(quizId))
+                    .andExpect(jsonPath("$.data.quiz.name").value("Quiz A"))
+                    .andExpect(jsonPath("$.data.skill.code").value("READING"))
+                    .andExpect(jsonPath("$.data.customTopic").value("custom"))
+                    .andExpect(jsonPath("$.data.submittedAt").isNotEmpty())
+                    .andExpect(jsonPath("$.data.correctCount").value(2))
+                    .andExpect(jsonPath("$.data.totalQuestions").value(3))
+                    .andExpect(jsonPath("$.data.score").value(6.7))
+                    // Không có danh sách câu phẳng; câu hỏi lồng trong passage
+                    .andExpect(jsonPath("$.data.questions").doesNotExist())
+                    .andExpect(jsonPath("$.data.passages", hasSize(1)))
+                    .andExpect(jsonPath("$.data.passages[0].position").value(1))
+                    .andExpect(jsonPath("$.data.passages[0].content").value("Passage"))
+                    .andExpect(jsonPath("$.data.passages[0].questionCount").value(3))
+                    // Mọi câu của passage theo position, kèm đáp án đúng; chỉ câu trả lời của lượt này
+                    .andExpect(jsonPath(
+                            "$.data.passages[0].questions[*].question.id", contains((int) q1, (int) q2, (int) q3)))
+                    .andExpect(jsonPath("$.data.passages[0].questions[0].question.options[1].isCorrect")
+                            .value(true))
+                    .andExpect(jsonPath("$.data.passages[0].questions[1].question.correctText")
+                            .value("goes"))
+                    .andExpect(jsonPath("$.data.passages[0].questions[0].answer.attemptId")
+                            .value(attempt))
+                    .andExpect(jsonPath("$.data.passages[0].questions[0].answer.selectedOptionId")
+                            .value(o2))
+                    .andExpect(jsonPath("$.data.passages[0].questions[1].answer.answerText")
+                            .value("goes"))
+                    .andExpect(
+                            jsonPath("$.data.passages[0].questions[2].answer").value(nullValue()));
+        }
+
+        @Test
+        void listeningPassage_showsTranscriptAndGroupsQuestionsByPassage() throws Exception {
+            // Passage 2 là Listening (có audio): xem lại lượt đã nộp vẫn trả transcript
+            long passage2 = jdbc.queryForObject(
+                    "INSERT INTO passages (quiz_id, position, content, audio_url) "
+                            + "VALUES (?, 2, 'Transcript', 'https://example.com/a.mp3') RETURNING id",
+                    Long.class,
+                    quizId);
+            jdbc.update("UPDATE questions SET passage_id = ? WHERE id = ?", passage2, q3);
+            long attempt = submit(quizId, body(answer(q1, o2, null)));
+
+            mockMvc.perform(get("/api/v1/quizzes/attempts/{attemptId}", attempt).with(as(userA)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.passages", hasSize(2)))
+                    .andExpect(jsonPath("$.data.passages[0].questions[*].question.id", contains((int) q1, (int) q2)))
+                    .andExpect(jsonPath("$.data.passages[0].questionCount").value(2))
+                    .andExpect(jsonPath("$.data.passages[1].id").value(passage2))
+                    .andExpect(jsonPath("$.data.passages[1].content").value("Transcript"))
+                    .andExpect(jsonPath("$.data.passages[1].audioUrl").value("https://example.com/a.mp3"))
+                    .andExpect(jsonPath("$.data.passages[1].questions[*].question.id", contains((int) q3)))
+                    .andExpect(
+                            jsonPath("$.data.passages[1].questions[0].answer").value(nullValue()));
+        }
+
+        @Test
+        void inProgress_returns409() throws Exception {
+            long attempt = start(quizId, userA);
+
+            mockMvc.perform(get("/api/v1/quizzes/attempts/{attemptId}", attempt).with(as(userA)))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value(ErrorCode.ATTEMPT_NOT_SUBMITTED.getCode()))
+                    .andExpect(jsonPath("$.data").doesNotExist());
+        }
+
+        @Test
+        void inProgressOfOtherUser_returns404() throws Exception {
+            // Lượt của người khác luôn 404, kể cả chưa nộp (không lộ trạng thái)
+            long attempt = start(quizId, userA);
+
+            mockMvc.perform(get("/api/v1/quizzes/attempts/{attemptId}", attempt).with(as(userB)))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value(ErrorCode.ATTEMPT_NOT_FOUND.getCode()));
+        }
+
+        @Test
+        void recentPath_stillRoutesToRecent() throws Exception {
+            mockMvc.perform(get("/api/v1/quizzes/attempts/recent").with(as(userA)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data", hasSize(0)));
+        }
+
+        @Test
+        void attemptOfOtherUser_returns404() throws Exception {
+            long attempt = submit(quizId, body(answer(q1, o2, null)));
+
+            mockMvc.perform(get("/api/v1/quizzes/attempts/{attemptId}", attempt).with(as(userB)))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value(ErrorCode.ATTEMPT_NOT_FOUND.getCode()))
+                    .andExpect(jsonPath("$.data").doesNotExist());
+        }
+
+        @Test
+        void attemptNotFound_returns404() throws Exception {
+            mockMvc.perform(get("/api/v1/quizzes/attempts/{attemptId}", 9999).with(as(userA)))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value(ErrorCode.ATTEMPT_NOT_FOUND.getCode()));
+        }
+
+        @Test
+        void attemptIdNotNumber_returns400() throws Exception {
+            mockMvc.perform(get("/api/v1/quizzes/attempts/{attemptId}", "abc").with(as(userA)))
+                    .andExpect(status().isBadRequest());
+        }
+
+        @Test
+        void unauthenticated_returns401() throws Exception {
+            mockMvc.perform(get("/api/v1/quizzes/attempts/{attemptId}", 1))
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.code").value(ErrorCode.UNAUTHENTICATED.getCode()));
         }
     }
 

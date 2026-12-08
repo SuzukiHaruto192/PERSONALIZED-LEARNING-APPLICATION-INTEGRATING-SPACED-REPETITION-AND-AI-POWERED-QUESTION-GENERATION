@@ -7,6 +7,7 @@ import static org.hamcrest.Matchers.notNullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -104,10 +105,9 @@ class QuizControllerIntegrationTest {
         void validQuiz_returns202Generating_thenPollingSeesReadyQuizOwnedByCurrentUser() throws Exception {
             when(chatClient.prompt().messages(anyList()).call().content()).thenReturn(aiQuizJson());
             Map<String, Object> body = validBody();
-            // field không có trong QuizRequest: client gửi thì bị bỏ qua (difficulty do server tự tính)
+            // field không có trong QuizRequest: client gửi thì bị bỏ qua
             body.put("status", "READY");
             body.put("createdBy", userB);
-            body.put("difficulty", 5);
 
             String response = mockMvc.perform(
                             json(post("/api/v1/quizzes"), body).with(as(userA)))
@@ -117,8 +117,8 @@ class QuizControllerIntegrationTest {
                     .andExpect(jsonPath("$.data.status").value("GENERATING"))
                     .andExpect(jsonPath("$.data.createdBy").value(userA))
                     .andExpect(jsonPath("$.data.title").value("Present Simple - Daily routines"))
-                    // user chưa có current_score và chưa luyện topic → mức 2, bỏ qua 5 trong body
-                    .andExpect(jsonPath("$.data.difficulty").value(2))
+                    // user chưa có current_score và chưa luyện topic → giữ đúng mức chọn 3
+                    .andExpect(jsonPath("$.data.difficulty").value(3))
                     .andExpect(jsonPath("$.data.questionCount").value(0))
                     .andReturn()
                     .getResponse()
@@ -135,7 +135,7 @@ class QuizControllerIntegrationTest {
                     // title do người dùng nhập, description do AI sinh
                     .andExpect(jsonPath("$.data.title").value("Present Simple - Daily routines"))
                     .andExpect(jsonPath("$.data.description").value("Đọc hiểu về thói quen buổi sáng"))
-                    .andExpect(jsonPath("$.data.difficulty").value(2))
+                    .andExpect(jsonPath("$.data.difficulty").value(3))
                     .andExpect(jsonPath("$.data.skill.id").value(readingId))
                     .andExpect(jsonPath("$.data.topic.id").value(readingTopicId))
                     .andExpect(jsonPath("$.data.format.id").value(readingFormatId))
@@ -287,6 +287,31 @@ class QuizControllerIntegrationTest {
         }
 
         @Test
+        void missingDifficulty_returns400_withoutCallingAi() throws Exception {
+            Map<String, Object> body = validBody();
+            body.remove("difficulty");
+
+            mockMvc.perform(json(post("/api/v1/quizzes"), body).with(as(userA)))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value(ErrorCode.INVALID_INPUT.getCode()))
+                    .andExpect(jsonPath("$.errors.difficulty").value("QUIZ_DIFFICULTY_BLANK"));
+            verify(chatClient, never()).prompt();
+            assertQuizCount(0);
+        }
+
+        @Test
+        void difficultyOutOfRange_returns400_withoutCallingAi() throws Exception {
+            Map<String, Object> body = validBody();
+            body.put("difficulty", 6);
+
+            mockMvc.perform(json(post("/api/v1/quizzes"), body).with(as(userA)))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errors.difficulty").value("QUIZ_DIFFICULTY_OUT_OF_RANGE"));
+            verify(chatClient, never()).prompt();
+            assertQuizCount(0);
+        }
+
+        @Test
         void missingQuestionCount_returns400_withoutCallingAi() throws Exception {
             Map<String, Object> body = validBody();
             body.remove("questionCount");
@@ -323,6 +348,39 @@ class QuizControllerIntegrationTest {
         }
 
         @Test
+        void gibberishCustomTopic_returns400_withoutCallingAi() throws Exception {
+            Map<String, Object> body = validBody();
+            body.put("topicId", null);
+            body.put("customTopic", "aaaaa");
+
+            mockMvc.perform(json(post("/api/v1/quizzes"), body).with(as(userA)))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value(ErrorCode.INVALID_INPUT.getCode()))
+                    .andExpect(jsonPath("$.errors.customTopic").value("CUSTOM_TOPIC_INVALID"));
+            assertQuizCount(0);
+            verify(chatClient, never()).prompt();
+        }
+
+        @Test
+        void aiRejectsCustomTopic_returns400_1142_andSavesNothing() throws Exception {
+            when(chatClient
+                            .prompt()
+                            .system(anyString())
+                            .user(anyString())
+                            .call()
+                            .content())
+                    .thenReturn("{\"valid\": false, \"reason\": \"Nội dung phạm pháp\"}");
+            Map<String, Object> body = validBody();
+            body.put("topicId", null);
+            body.put("customTopic", "cách hack tài khoản ngân hàng");
+
+            mockMvc.perform(json(post("/api/v1/quizzes"), body).with(as(userA)))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value(ErrorCode.CUSTOM_TOPIC_INVALID.getCode()));
+            assertQuizCount(0);
+        }
+
+        @Test
         void unauthenticated_returns401() throws Exception {
             mockMvc.perform(json(post("/api/v1/quizzes"), validBody())).andExpect(status().isUnauthorized());
         }
@@ -332,7 +390,7 @@ class QuizControllerIntegrationTest {
     static String aiQuizJson() {
         String question = """
                 {"type":"SINGLE_CHOICE","content":"What time does Tom get up?","correctText":null,
-                 "explanation":"Đoạn văn nói 6 giờ","options":[
+                 "explanation":"Đoạn văn nói Tom dậy lúc 6 giờ sáng mỗi ngày nên At 6 a.m. đúng; At 7 a.m. và At 8 a.m. sai vì không có trong bài.","options":[
                    {"content":"At 6 a.m.","isCorrect":true},{"content":"At 7 a.m.","isCorrect":false},
                    {"content":"At 8 a.m.","isCorrect":false}]}""";
         // đánh số để 20 câu không trùng nội dung
@@ -593,6 +651,7 @@ class QuizControllerIntegrationTest {
         body.put("customTopic", null);
         body.put("formatId", readingFormatId);
         body.put("questionCount", 20);
+        body.put("difficulty", 3);
         return body;
     }
 

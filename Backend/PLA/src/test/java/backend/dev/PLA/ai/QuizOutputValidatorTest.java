@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import backend.dev.PLA.dto.ai.GeneratedQuiz;
 import backend.dev.PLA.exceptions.AiOutputInvalidException;
+import backend.dev.PLA.services.ai.AiQuizRules;
 import backend.dev.PLA.services.ai.QuizOutputValidator;
 import java.util.ArrayList;
 import java.util.List;
@@ -18,12 +19,17 @@ class QuizOutputValidatorTest {
 
     QuizOutputValidator validator = new QuizOutputValidator(new BeanOutputConverter<>(GeneratedQuiz.class));
 
+    /** Giải thích đủ dài (≥ EXPLANATION_MIN_LENGTH) dùng chung cho các câu hợp lệ. */
+    private static final String EXPLANATION =
+            "Chủ ngữ số ít ngôi thứ ba nên động từ thêm s; dạng nguyên mẫu và dạng V-ing đều sai vì không hợp thì hiện tại đơn.";
+
     private static final String SINGLE_OK = """
-            {"type":"SINGLE_CHOICE","content":"He ___ to school.","options":[
+            {"type":"SINGLE_CHOICE","content":"He ___ to school.","explanation":"Chủ ngữ số ít ngôi thứ ba nên động từ thêm s; dạng nguyên mẫu và dạng V-ing đều sai vì không hợp thì hiện tại đơn.","options":[
               {"content":"go","isCorrect":false},{"content":"goes","isCorrect":true},
               {"content":"going","isCorrect":false}]}""";
     private static final String FILL_OK = """
-            {"type":"FILL_BLANK","content":"She ___ tea.","correctText":"likes","options":[]}""";
+            {"type":"FILL_BLANK","content":"She ___ tea.","correctText":"likes","explanation":"Chủ ngữ số ít ngôi thứ ba nên động từ thêm s; dạng nguyên mẫu và dạng V-ing đều sai vì không hợp thì hiện tại đơn.",
+             "options":[]}""";
 
     private static String passage(List<String> questions) {
         return "{\"content\":\"Tom gets up at 6.\",\"questions\":[" + String.join(",", questions) + "]}";
@@ -108,7 +114,7 @@ class QuizOutputValidatorTest {
     @Test
     void singleChoiceWithTwoCorrectAnswers_throws() {
         String bad = """
-                {"type":"SINGLE_CHOICE","content":"Q","options":[
+                {"type":"SINGLE_CHOICE","content":"Q","explanation":"Chủ ngữ số ít ngôi thứ ba nên động từ thêm s; dạng nguyên mẫu và dạng V-ing đều sai vì không hợp thì hiện tại đơn.","options":[
                   {"content":"a","isCorrect":true},{"content":"b","isCorrect":true},
                   {"content":"c","isCorrect":false}]}""";
         List<String> questions = repeat(FILL_OK, QUESTION_COUNT - 1);
@@ -133,7 +139,8 @@ class QuizOutputValidatorTest {
     @Test
     void fillBlankWithoutCorrectText_throws() {
         List<String> questions = repeat(FILL_OK, QUESTION_COUNT - 1);
-        questions.add("{\"type\":\"FILL_BLANK\",\"content\":\"Q ___\",\"options\":[]}");
+        questions.add("{\"type\":\"FILL_BLANK\",\"content\":\"Q ___\",\"explanation\":\"" + EXPLANATION
+                + "\",\"options\":[]}");
         assertThat(errorsOf(quiz(passage(questions))))
                 .containsExactly(
                         "passages[0].questions[" + (QUESTION_COUNT - 1) + "]: FILL_BLANK phải có correctText.");
@@ -143,7 +150,7 @@ class QuizOutputValidatorTest {
     void fillBlankWithoutBlankMarker_throws() {
         List<String> questions = repeat(FILL_OK, QUESTION_COUNT - 1);
         questions.add("{\"type\":\"FILL_BLANK\",\"content\":\"She likes tea.\",\"correctText\":\"likes\","
-                + "\"options\":[]}");
+                + "\"explanation\":\"" + EXPLANATION + "\",\"options\":[]}");
         assertThat(errorsOf(quiz(passage(questions))))
                 .containsExactly("passages[0].questions[" + (QUESTION_COUNT - 1)
                         + "]: FILL_BLANK phải đánh dấu chỗ trống bằng ___ trong content.");
@@ -154,7 +161,7 @@ class QuizOutputValidatorTest {
         List<String> questions = repeat(FILL_OK, QUESTION_COUNT - 1);
         // trùng câu đầu, chỉ khác hoa thường và khoảng trắng (cả tab / xuống dòng)
         questions.add("{\"type\":\"FILL_BLANK\",\"content\":\"  she ___\\t(0) \\n  TEA. \",\"correctText\":\"likes\","
-                + "\"options\":[]}");
+                + "\"explanation\":\"" + EXPLANATION + "\",\"options\":[]}");
         assertThat(errorsOf(quiz(passage(questions))))
                 .containsExactly("passages[0].questions[" + (QUESTION_COUNT - 1)
                         + "] trùng nội dung với passages[0].questions[0].");
@@ -165,5 +172,42 @@ class QuizOutputValidatorTest {
         // passage 2 lặp lại câu đầu của passage 1
         assertThat(errorsOf(quiz(passage(repeat(SINGLE_OK, QUESTION_COUNT - 1)), passage(repeat(SINGLE_OK, 1)))))
                 .containsExactly("passages[1].questions[0] trùng nội dung với passages[0].questions[0].");
+    }
+
+    @Test
+    void missingOrTooShortExplanation_throws() {
+        List<String> questions = repeat(FILL_OK, QUESTION_COUNT - 2);
+        // thiếu explanation
+        questions.add("{\"type\":\"FILL_BLANK\",\"content\":\"A ___\",\"correctText\":\"x\",\"options\":[]}");
+        // câu cụt, chỉ nêu đáp án (khoảng trắng hai đầu không được tính)
+        questions.add("{\"type\":\"FILL_BLANK\",\"content\":\"B ___\",\"correctText\":\"x\","
+                + "\"explanation\":\"   Đáp án đúng là goes.   \",\"options\":[]}");
+        String suffix = ".explanation thiếu hoặc quá ngắn (tối thiểu " + AiQuizRules.EXPLANATION_MIN_LENGTH
+                + " ký tự): phải giải thích vì sao đáp án đúng, vì sao từng đáp án sai và quy tắc ngữ pháp / từ vựng"
+                + " liên quan.";
+        assertThat(errorsOf(quiz(passage(questions))))
+                .containsExactly(
+                        "passages[0].questions[" + (QUESTION_COUNT - 2) + "]" + suffix,
+                        "passages[0].questions[" + (QUESTION_COUNT - 1) + "]" + suffix);
+    }
+
+    @Test
+    void detailedExplanation_passes() {
+        String detailed = "\"goes\" đúng vì chủ ngữ He là ngôi thứ ba số ít ở thì hiện tại đơn nên động từ thêm"
+                + " -es; \"go\" sai vì là dạng nguyên mẫu; \"going\" sai vì thiếu trợ động từ be.";
+        List<String> questions = repeat(SINGLE_OK, QUESTION_COUNT - 1);
+        questions.add("{\"type\":\"SINGLE_CHOICE\",\"content\":\"She ___ to work.\",\"explanation\":"
+                + new tools.jackson.databind.json.JsonMapper().writeValueAsString(detailed)
+                + ",\"options\":[{\"content\":\"go\",\"isCorrect\":false},"
+                + "{\"content\":\"goes\",\"isCorrect\":true},{\"content\":\"going\",\"isCorrect\":false}]}");
+
+        GeneratedQuiz quiz = validator.validate(quiz(passage(questions)), QUESTION_COUNT);
+
+        assertThat(quiz.getPassages()
+                        .get(0)
+                        .getQuestions()
+                        .get(QUESTION_COUNT - 1)
+                        .getExplanation())
+                .isEqualTo(detailed);
     }
 }

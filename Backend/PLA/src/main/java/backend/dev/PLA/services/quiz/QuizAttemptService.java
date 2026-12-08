@@ -3,9 +3,12 @@ package backend.dev.PLA.services.quiz;
 import backend.dev.PLA.dto.request.Quiz.AttemptAnswerRequest;
 import backend.dev.PLA.dto.request.Quiz.AttemptRequest;
 import backend.dev.PLA.dto.request.Quiz.AttemptSearchRequest;
+import backend.dev.PLA.dto.request.Quiz.DraftAttemptRequest;
 import backend.dev.PLA.dto.request.Quiz.RecentAttemptRequest;
 import backend.dev.PLA.dto.response.PageResponse;
 import backend.dev.PLA.dto.response.quiz.AttemptResponse;
+import backend.dev.PLA.dto.response.quiz.DraftAnswerResponse;
+import backend.dev.PLA.dto.response.quiz.PassageResponse;
 import backend.dev.PLA.dto.response.quiz.QuestionResponse;
 import backend.dev.PLA.dto.response.quiz.QuizAttemptHistoryResponse;
 import backend.dev.PLA.dto.response.quiz.QuizResponse;
@@ -19,7 +22,6 @@ import backend.dev.PLA.enums.QuizStatus;
 import backend.dev.PLA.exceptions.AppException;
 import backend.dev.PLA.exceptions.ErrorCode;
 import backend.dev.PLA.mapper.AttemptMapper;
-import backend.dev.PLA.mapper.QuestionMapper;
 import backend.dev.PLA.repositories.quiz.AttemptAnswerRepository;
 import backend.dev.PLA.repositories.quiz.QuestionRepository;
 import backend.dev.PLA.repositories.quiz.QuizAttemptRepository;
@@ -48,6 +50,8 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
 
 /** Lịch sử làm bài quiz của user hiện tại: nộp bài (chấm điểm + lưu), xem tất cả lượt làm, xem lượt làm theo quiz. */
 @Service
@@ -61,8 +65,10 @@ public class QuizAttemptService {
     UserRepository userRepository;
     QuizAccessService quizAccessService;
     QuizService quizService;
+    PassageService passageService;
     TopicProgressService topicProgressService;
     Clock clock;
+    JsonMapper jsonMapper;
 
     @Transactional(readOnly = true)
     public PageResponse<AttemptResponse> getMyAttempts(Long userId, AttemptSearchRequest filter) {
@@ -122,6 +128,29 @@ public class QuizAttemptService {
     }
 
     /**
+     * Chi tiết một lượt làm của user hiện tại. Lượt đã nộp: kèm passages[] (sắp theo position, có transcript), mỗi
+     * passage có questions[] = cặp { question (kèm options và đáp án đúng), answer }. Lượt chưa nộp: báo lỗi
+     * ATTEMPT_NOT_SUBMITTED để không lộ đáp án khi đang làm.
+     */
+    @Transactional(readOnly = true)
+    public AttemptResponse getAttempt(Long userId, Long attemptId) {
+        // Lượt của người khác trả 404 như không tồn tại
+        QuizAttempt attempt = quizAttemptRepository
+                .findByIdAndUserId(attemptId, userId)
+                .orElseThrow(() -> new AppException(ErrorCode.ATTEMPT_NOT_FOUND));
+        quizAccessService.checkViewable(attempt.getQuiz(), userId);
+
+        if (attempt.getSubmittedAt() == null) {
+            throw new AppException(ErrorCode.ATTEMPT_NOT_SUBMITTED);
+        }
+
+        List<PassageResponse> passages =
+                passageService.getPassageResponses(attempt.getQuiz().getId(), true);
+        List<AttemptAnswer> answers = attemptAnswerRepository.findByAttemptIds(List.of(attemptId));
+        return AttemptMapper.toAttemptDetailResponse(attempt, passages, answers);
+    }
+
+    /**
      * Bắt đầu làm bài: tạo lượt làm với started_at = giờ server, submitted_at = NULL. Lượt chưa nộp không có trong
      * lịch sử và không khoá đáp án đúng của quiz.
      */
@@ -140,7 +169,10 @@ public class QuizAttemptService {
         Optional<QuizAttempt> inProgress =
                 quizAttemptRepository.findFirstByQuizIdAndUserIdAndSubmittedAtIsNullOrderByIdDesc(quizId, userId);
         if (inProgress.isPresent()) {
-            return AttemptMapper.toAttemptResponse(inProgress.get());
+            // Tiếp tục lượt dở: trả kèm nháp đáp án đã lưu để client khôi phục
+            AttemptResponse response = AttemptMapper.toAttemptResponse(inProgress.get());
+            response.setDraftAnswers(readDraft(inProgress.get().getDraftAnswers()));
+            return response;
         }
 
         QuizAttempt attempt = QuizAttempt.builder()
@@ -155,7 +187,83 @@ public class QuizAttemptService {
             // Postgres huỷ transaction khi lỗi unique nên không đọc lại được; client gọi lại sẽ nhận lượt kia.
             throw new AppException(ErrorCode.ATTEMPT_IN_PROGRESS);
         }
-        return AttemptMapper.toAttemptResponse(attempt);
+        AttemptResponse response = AttemptMapper.toAttemptResponse(attempt);
+        response.setDraftAnswers(List.of());
+        return response;
+    }
+    /** Lấy nháp đáp án đã lưu của lượt chưa nộp, [] nếu chưa có nháp. */
+    @Transactional(readOnly = true)
+    public AttemptResponse getDraft(Long userId, Long attemptId) {
+
+        QuizAttempt attempt = quizAttemptRepository
+                .findByIdAndUserId(attemptId, userId)
+                .orElseThrow(() -> new AppException(ErrorCode.ATTEMPT_NOT_FOUND));
+        quizAccessService.checkViewable(attempt.getQuiz(), userId);
+        if (attempt.getSubmittedAt() != null) {
+            throw new AppException(ErrorCode.ATTEMPT_ALREADY_SUBMITTED);
+        }
+
+        AttemptResponse response = AttemptMapper.toAttemptResponse(attempt);
+        response.setDraftAnswers(readDraft(attempt.getDraftAnswers()));
+        return response;
+    }
+
+    /**
+     * Lưu tạm đáp án của lượt chưa nộp vào quiz_attempts.draft_answers (ghi đè toàn bộ nháp cũ). Kiểm tra câu hỏi /
+     * đáp án giống lúc nộp nhưng không chấm điểm. Câu bỏ trống cả optionId và answerText không được lưu; danh sách
+     * rỗng = xoá nháp.
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public AttemptResponse saveDraft(Long userId, Long attemptId, DraftAttemptRequest request) {
+        // Cùng thứ tự khoá với nộp bài: quiz (FOR SHARE) rồi lượt làm (FOR UPDATE)
+        Long quizId = quizAttemptRepository
+                .findQuizIdByIdAndUserId(attemptId, userId)
+                .orElseThrow(() -> new AppException(ErrorCode.ATTEMPT_NOT_FOUND));
+        Quiz quiz = quizRepository
+                .findByIdForShare(quizId)
+                .orElseThrow(() -> new AppException(ErrorCode.ATTEMPT_NOT_FOUND));
+        QuizAttempt attempt = quizAttemptRepository
+                .findByIdForUpdate(attemptId)
+                .orElseThrow(() -> new AppException(ErrorCode.ATTEMPT_NOT_FOUND));
+        if (attempt.getSubmittedAt() != null) {
+            throw new AppException(ErrorCode.ATTEMPT_ALREADY_SUBMITTED);
+        }
+        quizAccessService.checkViewable(quiz, userId);
+        ensureReady(quiz);
+
+        List<AttemptAnswerRequest> answers = request.getAnswers() == null ? List.of() : request.getAnswers();
+        List<DraftAnswerResponse> drafts = new ArrayList<>();
+        if (!answers.isEmpty()) {
+            Map<Long, Question> questionById = new HashMap<>();
+            for (Question question : questionRepository.findDetailsByQuizId(quizId)) {
+                questionById.put(question.getId(), question);
+            }
+            Set<Long> answeredIds = new HashSet<>();
+            for (AttemptAnswerRequest answerRequest : answers) {
+                Question question = questionById.get(answerRequest.getQuestionId());
+                if (question == null) {
+                    throw new AppException(ErrorCode.ATTEMPT_QUESTION_NOT_IN_QUIZ);
+                }
+                if (!answeredIds.add(question.getId())) {
+                    throw new AppException(ErrorCode.ATTEMPT_QUESTION_DUPLICATED);
+                }
+                String answerText = trimToNull(answerRequest.getAnswerText());
+                Option selected = resolveSelectedOption(question, answerRequest.getOptionId(), answerText);
+                if (selected == null && answerText == null) {
+                    continue; // câu bỏ trống: không cần lưu
+                }
+                drafts.add(DraftAnswerResponse.builder()
+                        .questionId(question.getId())
+                        .optionId(selected == null ? null : selected.getId())
+                        .answerText(answerText)
+                        .build());
+            }
+        }
+
+        attempt.setDraftAnswers(drafts.isEmpty() ? null : jsonMapper.writeValueAsString(drafts));
+        AttemptResponse response = AttemptMapper.toAttemptResponse(attempt);
+        response.setDraftAnswers(drafts);
+        return response;
     }
 
     /** Nộp bài cho lượt đã bắt đầu: chấm điểm, lưu câu trả lời, submitted_at = giờ server lúc nộp. */
@@ -210,6 +318,8 @@ public class QuizAttemptService {
             attempt.getAttemptAnswers().add(answer);
         }
         attempt.setCorrectCount(correctCount);
+        // Đã nộp thì nháp không còn dùng
+        attempt.setDraftAnswers(null);
         // Postgres lưu tới micro giây: cắt trước để response khớp với giá trị trong DB
         attempt.setSubmittedAt(Instant.now().truncatedTo(ChronoUnit.MICROS));
         quizAttemptRepository.flush();
@@ -218,10 +328,9 @@ public class QuizAttemptService {
         topicProgressService.recordAttempt(
                 userId, quiz, correctCount, attempt.getTotalQuestions(), attempt.getSubmittedAt());
 
-        List<QuestionResponse> questionResponses = questions.stream()
-                .map(question -> QuestionMapper.toQuestionResponse(question, true))
-                .toList();
-        return AttemptMapper.toAttemptHistoryResponse(attempt, questionResponses, attempt.getAttemptAnswers());
+        // Cùng dạng với GET /attempts/{attemptId}: passages[] (kèm transcript) bọc questions[] = { question, answer }
+        List<PassageResponse> passages = passageService.getPassageResponses(quizId, true);
+        return AttemptMapper.toAttemptDetailResponse(attempt, passages, attempt.getAttemptAnswers());
     }
 
     // ===== Helpers =====
@@ -238,27 +347,14 @@ public class QuizAttemptService {
      */
     private AttemptAnswer gradeAnswer(QuizAttempt attempt, Question question, AttemptAnswerRequest request) {
         String answerText = trimToNull(request.getAnswerText());
-        Option selected = null;
+        Option selected = resolveSelectedOption(question, request.getOptionId(), answerText);
         boolean correct;
 
         if (question.getType() == QuestionType.FILL_BLANK) {
-            if (request.getOptionId() != null) {
-                throw new AppException(ErrorCode.ATTEMPT_ANSWER_TYPE_MISMATCH);
-            }
             correct = answerText != null
                     && question.getCorrectText() != null
                     && normalize(answerText).equals(normalize(question.getCorrectText()));
         } else {
-            if (answerText != null) {
-                throw new AppException(ErrorCode.ATTEMPT_ANSWER_TYPE_MISMATCH);
-            }
-            if (request.getOptionId() != null) {
-                List<Option> options = question.getOptions() == null ? List.of() : question.getOptions();
-                selected = options.stream()
-                        .filter(o -> Objects.equals(o.getId(), request.getOptionId()))
-                        .findFirst()
-                        .orElseThrow(() -> new AppException(ErrorCode.ATTEMPT_OPTION_NOT_IN_QUESTION));
-            }
             correct = selected != null && selected.isCorrect();
         }
 
@@ -269,6 +365,38 @@ public class QuizAttemptService {
                 .answerText(answerText)
                 .isCorrect(correct)
                 .build();
+    }
+
+    /**
+     * Kiểm tra câu trả lời đúng loại câu hỏi (SINGLE_CHOICE chỉ optionId, FILL_BLANK chỉ answerText) và optionId thuộc
+     * câu hỏi. Trả option được chọn, null nếu không chọn.
+     */
+    private static Option resolveSelectedOption(Question question, Long optionId, String answerText) {
+        if (question.getType() == QuestionType.FILL_BLANK) {
+            if (optionId != null) {
+                throw new AppException(ErrorCode.ATTEMPT_ANSWER_TYPE_MISMATCH);
+            }
+            return null;
+        }
+        if (answerText != null) {
+            throw new AppException(ErrorCode.ATTEMPT_ANSWER_TYPE_MISMATCH);
+        }
+        if (optionId == null) {
+            return null;
+        }
+        List<Option> options = question.getOptions() == null ? List.of() : question.getOptions();
+        return options.stream()
+                .filter(o -> Objects.equals(o.getId(), optionId))
+                .findFirst()
+                .orElseThrow(() -> new AppException(ErrorCode.ATTEMPT_OPTION_NOT_IN_QUESTION));
+    }
+
+    /** Đọc JSON nháp đã lưu; NULL = chưa có nháp → danh sách rỗng. */
+    private List<DraftAnswerResponse> readDraft(String json) {
+        if (json == null || json.isBlank()) {
+            return List.of();
+        }
+        return jsonMapper.readValue(json, new TypeReference<List<DraftAnswerResponse>>() {});
     }
 
     private static String normalize(String value) {

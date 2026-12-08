@@ -22,7 +22,8 @@ class QuizRequestValidationTest {
                 .title("Daily routine")
                 .skillId((short) 1)
                 .topicId(12L)
-                .questionCount(20);
+                .questionCount(20)
+                .difficulty((short) 3);
     }
 
     private Set<String> createMessages(QuizRequest request) {
@@ -50,5 +51,49 @@ class QuizRequestValidationTest {
         assertEquals(
                 Set.of("QUIZ_QUESTION_COUNT_BLANK"),
                 createMessages(valid().questionCount(null).build()));
+    }
+
+    @ParameterizedTest
+    @ValueSource(shorts = {1, 3, 5})
+    void difficultyInRange_isValid(short difficulty) {
+        assertTrue(createMessages(valid().difficulty(difficulty).build()).isEmpty());
+    }
+
+    @ParameterizedTest
+    @ValueSource(shorts = {0, 6, -1})
+    void difficultyOutOfRange_isInvalid(short difficulty) {
+        assertEquals(
+                Set.of("QUIZ_DIFFICULTY_OUT_OF_RANGE"),
+                createMessages(valid().difficulty(difficulty).build()));
+    }
+
+    @Test
+    void missingDifficulty_isInvalid() {
+        assertEquals(
+                Set.of("QUIZ_DIFFICULTY_BLANK"),
+                createMessages(valid().difficulty(null).build()));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"aaaaa", "1234", "sdfghjkl", "http://x.com"})
+    void gibberishCustomTopic_isInvalid(String customTopic) {
+        assertEquals(
+                Set.of("CUSTOM_TOPIC_INVALID"),
+                createMessages(valid().topicId(null).customTopic(customTopic).build()));
+    }
+
+    @Test
+    void customTopicOver200_reportsOnlySizeError() {
+        assertEquals(
+                Set.of("CUSTOM_TOPIC_SIZE"),
+                createMessages(
+                        valid().topicId(null).customTopic("a".repeat(201)).build()));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Du lịch Đà Lạt", "IELTS Writing Task 2"})
+    void meaningfulCustomTopic_isValid(String customTopic) {
+        assertTrue(createMessages(valid().topicId(null).customTopic(customTopic).build())
+                .isEmpty());
     }
 }

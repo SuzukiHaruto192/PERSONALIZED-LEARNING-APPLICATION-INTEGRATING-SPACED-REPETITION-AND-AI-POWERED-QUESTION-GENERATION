@@ -40,6 +40,8 @@ services:
       APP_TIMEZONE: ${APP_TIMEZONE:-Asia/Ho_Chi_Minh}
       # Lượt làm bài chưa nộp quá số ngày này bị job 3h sáng xoá
       ATTEMPT_ABANDON_AFTER_DAYS: ${ATTEMPT_ABANDON_AFTER_DAYS:-7}
+      # Bật/tắt AI kiểm duyệt chủ đề tự nhập khi tạo quiz
+      QUIZ_TOPIC_MODERATION_ENABLED: ${QUIZ_TOPIC_MODERATION_ENABLED:-true}
       TZ: Asia/Ho_Chi_Minh
       # Schema is created/migrated by Flyway (src/main/resources/db/migration) on startup
       GEMINI_TTS_API_KEY: ${GEMINI_TTS_API_KEY:-${GOOGLE_API_KEY}}

@@ -7,8 +7,10 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import backend.dev.PLA.dto.response.quiz.AttemptAnswerResponse;
+import backend.dev.PLA.dto.response.quiz.AttemptPassageResponse;
 import backend.dev.PLA.dto.response.quiz.AttemptQuestionResponse;
 import backend.dev.PLA.dto.response.quiz.AttemptResponse;
+import backend.dev.PLA.dto.response.quiz.PassageResponse;
 import backend.dev.PLA.dto.response.quiz.QuestionResponse;
 import backend.dev.PLA.entities.quiz.AttemptAnswer;
 import backend.dev.PLA.entities.quiz.AttemptAnswerId;
@@ -183,5 +185,73 @@ class AttemptMapperTest {
 
         assertEquals(1, response.getQuestions().size());
         assertNull(response.getQuestions().get(0).getAnswer());
+    }
+
+    @Test
+    void toAttemptDetailResponse_nestsQuestionsWithAnswersInPassages() {
+        QuestionResponse q15 = QuestionResponse.builder().id(15L).build();
+        QuestionResponse q16 = QuestionResponse.builder().id(16L).build();
+        QuestionResponse q17 = QuestionResponse.builder().id(17L).build();
+        PassageResponse reading = PassageResponse.builder()
+                .id(7L)
+                .quizId(1L)
+                .position((short) 1)
+                .content("Passage")
+                .questionCount(2)
+                .questions(List.of(q15, q16))
+                .build();
+        PassageResponse listening = PassageResponse.builder()
+                .id(8L)
+                .quizId(1L)
+                .position((short) 2)
+                .content("Transcript")
+                .audioUrl("https://example.com/a.mp3")
+                .questionCount(1)
+                .questions(List.of(q17))
+                .build();
+
+        AttemptResponse response = AttemptMapper.toAttemptDetailResponse(
+                attempt,
+                List.of(reading, listening),
+                List.of(
+                        answer(3, 16, null, "goes", true),
+                        answer(3, 15, 31L, null, false),
+                        // Câu trả lời của lượt khác phải bị bỏ qua
+                        answer(99, 17, 40L, null, true)));
+
+        assertNull(response.getQuestions());
+        assertEquals(3L, response.getId());
+        List<AttemptPassageResponse> passages = response.getPassages();
+        assertEquals(2, passages.size());
+
+        AttemptPassageResponse first = passages.get(0);
+        assertEquals(7L, first.getId());
+        assertEquals((short) 1, first.getPosition());
+        assertEquals("Passage", first.getContent());
+        assertNull(first.getAudioUrl());
+        assertEquals(2, first.getQuestionCount());
+        assertEquals(2, first.getQuestions().size());
+        assertSame(q15, first.getQuestions().get(0).getQuestion());
+        assertEquals(31L, first.getQuestions().get(0).getAnswer().getSelectedOptionId());
+        assertSame(q16, first.getQuestions().get(1).getQuestion());
+        assertEquals("goes", first.getQuestions().get(1).getAnswer().getAnswerText());
+
+        AttemptPassageResponse second = passages.get(1);
+        assertEquals(8L, second.getId());
+        assertEquals("Transcript", second.getContent());
+        assertEquals("https://example.com/a.mp3", second.getAudioUrl());
+        assertSame(q17, second.getQuestions().get(0).getQuestion());
+        assertNull(second.getQuestions().get(0).getAnswer());
+    }
+
+    @Test
+    void toAttemptDetailResponse_passageWithoutQuestions_emptyList() {
+        PassageResponse empty =
+                PassageResponse.builder().id(7L).position((short) 1).build();
+
+        AttemptResponse response = AttemptMapper.toAttemptDetailResponse(attempt, List.of(empty), List.of());
+
+        assertEquals(1, response.getPassages().size());
+        assertTrue(response.getPassages().get(0).getQuestions().isEmpty());
     }
 }

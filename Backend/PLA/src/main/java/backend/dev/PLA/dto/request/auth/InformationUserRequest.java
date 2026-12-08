@@ -20,7 +20,7 @@ public class InformationUserRequest {
 
     // Điểm mục tiêu người dùng muốn đạt (thang 0 - 9)
     @DecimalMin(value = "0.0", message = "TARGET_SCORE_MIN")
-    @DecimalMax(value = "9.0", message = "TARGET_SCORE_MAX")
+    @DecimalMax(value = "10.0", message = "TARGET_SCORE_MAX")
     BigDecimal targetScore;
 
     @Size(min = 6, max = 50, message = "PASSWORD_INVALID_SIZE")

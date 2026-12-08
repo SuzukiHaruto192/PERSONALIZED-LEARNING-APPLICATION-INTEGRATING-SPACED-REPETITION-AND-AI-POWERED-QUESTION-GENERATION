@@ -63,11 +63,11 @@ class QuizGenerationWorkerTest {
         String questions = IntStream.range(0, count)
                 .mapToObj(i -> (i % 2 == 0 ? """
                           {"type":"SINGLE_CHOICE","content":"He ___ to school.","correctText":null,
-                           "explanation":"Ngôi thứ ba số ít","options":[
+                           "explanation":"Chủ ngữ số ít ngôi thứ ba nên động từ thêm s; dạng nguyên mẫu và dạng V-ing đều sai vì không hợp thì hiện tại đơn.","options":[
                              {"content":"go","isCorrect":false},{"content":"goes","isCorrect":true},
                              {"content":"going","isCorrect":false}]}""" : """
                           {"type":"FILL_BLANK","content":"She ___ (like) tea.","correctText":"likes",
-                           "explanation":"Thêm s","options":[]}""").replaceFirst("___", "___ (" + i + ")"))
+                           "explanation":"Chủ ngữ số ít ngôi thứ ba nên động từ thêm s; dạng nguyên mẫu và dạng V-ing đều sai vì không hợp thì hiện tại đơn.","options":[]}""").replaceFirst("___", "___ (" + i + ")"))
                 .collect(Collectors.joining(","));
         // Cấu trúc quiz → passages → questions → options; Grammar dùng passage làm hướng dẫn cho nhóm câu
         return "{\"description\":\"Luyện thì\",\"passages\":[{\"content\":"

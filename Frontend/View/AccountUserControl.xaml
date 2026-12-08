@@ -324,7 +324,7 @@
                                 </StackPanel>
                             </Grid>
                         </Border>
-                        <TextBlock Text="Thang điểm 0.0 – 9.0" FontSize="11" Foreground="{StaticResource TextMuted}"
+                        <TextBlock Text="Thang điểm 0.0 – 10.0" FontSize="11" Foreground="{StaticResource TextMuted}"
                                    HorizontalAlignment="Center" Margin="0,6,0,0"/>
 
                         <Rectangle Style="{StaticResource Divider}" Margin="0,18"/>

@@ -76,7 +76,8 @@ public class AIGenerativeService {
         QuizFormat format = findFormat(request.getFormatId(), skill.getId());
         UserTopicProgress progress = findProgress(userId, skill, topic);
 
-        short difficulty = QuizPromptService.computeDifficulty(user.getCurrentScore(), progress, request.getDifficulty());
+        short difficulty =
+                QuizPromptService.computeDifficulty(user.getCurrentScore(), progress, request.getDifficulty());
         boolean needsPassage = AiQuizRules.needsPassage(skill.getCode());
 
         // B2 + B3: prompt sinh quiz + ràng buộc định dạng đầu ra

@@ -48,8 +48,8 @@ import backend.dev.PLA.repositories.quiz.QuestionRepository;
 import backend.dev.PLA.repositories.quiz.QuizAttemptRepository;
 import backend.dev.PLA.repositories.quiz.QuizRepository;
 import backend.dev.PLA.repositories.user.UserRepository;
-import backend.dev.PLA.services.quiz.QuizAccessService;
 import backend.dev.PLA.services.quiz.PassageService;
+import backend.dev.PLA.services.quiz.QuizAccessService;
 import backend.dev.PLA.services.quiz.QuizAttemptService;
 import backend.dev.PLA.services.quiz.QuizService;
 import backend.dev.PLA.services.quiz.TopicProgressService;
@@ -390,7 +390,9 @@ class QuizAttemptServiceTest {
             verify(passageService).getPassageResponses(QUIZ_ID, true);
             assertNull(response.getQuestions());
             List<AttemptPassageResponse> passages = response.getPassages();
-            assertEquals(List.of(7L, 8L), passages.stream().map(AttemptPassageResponse::getId).toList());
+            assertEquals(
+                    List.of(7L, 8L),
+                    passages.stream().map(AttemptPassageResponse::getId).toList());
             assertEquals(2, passages.get(0).getQuestions().size());
             assertEquals(1, passages.get(1).getQuestions().size());
             assertEquals("Passage 8", passages.get(1).getContent());

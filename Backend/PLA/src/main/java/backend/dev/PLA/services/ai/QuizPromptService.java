@@ -92,13 +92,11 @@ public class QuizPromptService {
      *   <li>Kết quả kẹp trong 1..5.
      * </ul>
      */
-    public static short computeDifficulty(BigDecimal currentScore, UserTopicProgress p , int difficulty) {
-            if (currentScore != null) {
+    public static short computeDifficulty(BigDecimal currentScore, UserTopicProgress p, int difficulty) {
+        if (currentScore != null) {
             double score = currentScore.doubleValue();
-            if(score < 5.0)
-                difficulty --;
-            else if(score>8.0)
-                difficulty ++;
+            if (score < 5.0) difficulty--;
+            else if (score > 8.0) difficulty++;
         }
 
         if (hasPracticed(p)) {

@@ -2,6 +2,7 @@ package backend.dev.PLA.controllers.quiz;
 
 import backend.dev.PLA.dto.request.Quiz.AttemptRequest;
 import backend.dev.PLA.dto.request.Quiz.AttemptSearchRequest;
+import backend.dev.PLA.dto.request.Quiz.DraftAttemptRequest;
 import backend.dev.PLA.dto.request.Quiz.RecentAttemptRequest;
 import backend.dev.PLA.dto.response.ApiResponse;
 import backend.dev.PLA.dto.response.PageResponse;
@@ -117,7 +118,8 @@ public class QuizAttemptController {
                 "submittedAt": null,
                 "correctCount": null,
                 "totalQuestions": 3,
-                "score": null
+                "score": null,
+                "draftAnswers": []
               },
               "timestamp": "2026-11-18T08:00:00Z"
             }
@@ -134,6 +136,43 @@ public class QuizAttemptController {
             2. Lỗi nghiệp vụ: không có `errors`, phân biệt bằng `code`:
             - 1108 ATTEMPT_QUESTION_NOT_IN_QUIZ: questionId không thuộc quiz
             - 1109 ATTEMPT_QUESTION_DUPLICATED: một câu được trả lời 2 lần
+            - 1110 ATTEMPT_OPTION_NOT_IN_QUESTION: optionId không thuộc câu hỏi
+            - 1111 ATTEMPT_ANSWER_TYPE_MISMATCH: SINGLE_CHOICE gửi answerText hoặc FILL_BLANK gửi optionId
+            """;
+
+    static final String DRAFT_RESPONSE_EXAMPLE = """
+            {
+              "code": 1000,
+              "data": {
+                "id": 3,
+                "quiz": { "id": 1, "name": "Present Simple - Daily routines" },
+                "skill": { "id": 2, "code": "READING", "name": "Reading" },
+                "topic": { "id": 5, "name": "Thói quen hằng ngày" },
+                "customTopic": null,
+                "startedAt": "2026-11-18T08:00:00Z",
+                "submittedAt": null,
+                "correctCount": null,
+                "totalQuestions": 3,
+                "score": null,
+                "draftAnswers": [
+                  { "questionId": 15, "optionId": 31, "answerText": null },
+                  { "questionId": 16, "optionId": null, "answerText": "goes" }
+                ]
+              },
+              "timestamp": "2026-11-18T08:05:00Z"
+            }
+            """;
+
+    static final String DRAFT_BAD_REQUEST_DESCRIPTION = """
+            Có 2 dạng lỗi 400:
+
+            1. Sai validation của body: code = 1006 (INVALID_INPUT). Đọc map `errors`:
+            - answers[i].questionId: ATTEMPT_QUESTION_ID_BLANK
+            - answers[i].answerText: ATTEMPT_ANSWER_TEXT_SIZE
+
+            2. Lỗi nghiệp vụ: không có `errors`, phân biệt bằng `code`:
+            - 1108 ATTEMPT_QUESTION_NOT_IN_QUIZ: questionId không thuộc quiz
+            - 1109 ATTEMPT_QUESTION_DUPLICATED: một câu xuất hiện 2 lần
             - 1110 ATTEMPT_OPTION_NOT_IN_QUESTION: optionId không thuộc câu hỏi
             - 1111 ATTEMPT_ANSWER_TYPE_MISMATCH: SINGLE_CHOICE gửi answerText hoặc FILL_BLANK gửi optionId
             """;
@@ -231,7 +270,8 @@ public class QuizAttemptController {
             description = "Gọi khi user bấm bắt đầu làm quiz. Tạo lượt làm cho user hiện tại với startedAt = giờ "
                     + "server, submittedAt = null; trả id lượt làm để nộp qua POST "
                     + "/api/v1/quizzes/attempts/{attemptId}/submit. Lượt chưa nộp không hiện trong lịch sử và không "
-                    + "khoá đáp án đúng của quiz. Không cần body.",
+                    + "khoá đáp án đúng của quiz. Đã có lượt dở thì trả lại lượt đó kèm draftAnswers (nháp đã lưu qua PUT "
+                    + "/api/v1/quizzes/attempts/{attemptId}/draft); lượt mới có draftAnswers = []. Không cần body.",
             responses = {
                 @io.swagger.v3.oas.annotations.responses.ApiResponse(
                         responseCode = "201",
@@ -247,6 +287,41 @@ public class QuizAttemptController {
             @AuthenticationPrincipal CustomUserDetail userDetail, @PathVariable Long id) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success(quizAttemptService.startAttempt(userDetail.getId(), id)));
+    }
+
+    @PutMapping("/attempts/{attemptId}/draft")
+    @Operation(
+            summary = "Lưu tạm đáp án của lượt đang làm",
+            description = "Lưu nháp đáp án của lượt chưa nộp để khôi phục khi user quay lại (gọi khi user chọn / điền "
+                    + "đáp án hoặc định kỳ). Ghi đè toàn bộ nháp cũ nên phải gửi đủ các câu đã làm; answers rỗng = xoá "
+                    + "nháp. Body cùng dạng với nộp bài nhưng không chấm điểm, không lộ đáp án đúng. Câu bỏ trống cả "
+                    + "optionId và answerText không được lưu. Nháp đã lưu được trả lại trong draftAnswers của POST "
+                    + "/api/v1/quizzes/{id}/attempts khi tiếp tục lượt dở; nộp bài thì nháp bị xoá. Client vẫn phải gửi "
+                    + "đủ answers khi nộp (server không tự lấy nháp để chấm).",
+            requestBody =
+                    @io.swagger.v3.oas.annotations.parameters.RequestBody(
+                            content = @Content(examples = @ExampleObject(value = SUBMIT_REQUEST_EXAMPLE))),
+            responses = {
+                @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                        responseCode = "200",
+                        content = @Content(examples = @ExampleObject(value = DRAFT_RESPONSE_EXAMPLE))),
+                @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                        responseCode = "400",
+                        description = DRAFT_BAD_REQUEST_DESCRIPTION),
+                @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                        responseCode = "404",
+                        description =
+                                "ATTEMPT_NOT_FOUND (code 1133): không có lượt này hoặc lượt của user khác; QUIZ_NOT_FOUND: không còn quyền xem quiz"),
+                @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                        responseCode = "409",
+                        description = "ATTEMPT_ALREADY_SUBMITTED (code 1134) / QUIZ_NOT_READY")
+            })
+    public ResponseEntity<ApiResponse<AttemptResponse>> saveDraft(
+            @AuthenticationPrincipal CustomUserDetail userDetail,
+            @PathVariable Long attemptId,
+            @Validated @RequestBody DraftAttemptRequest request) {
+        return ResponseEntity.ok(
+                ApiResponse.success(quizAttemptService.saveDraft(userDetail.getId(), attemptId, request)));
     }
 
     @PostMapping("/attempts/{attemptId}/submit")
@@ -291,5 +366,12 @@ public class QuizAttemptController {
             @Validated @RequestBody AttemptRequest request) {
         return ResponseEntity.ok(
                 ApiResponse.success(quizAttemptService.submitAttempt(userDetail.getId(), attemptId, request)));
+    }
+
+    @GetMapping("/attempts/{attemptId}/draft")
+    public ResponseEntity<ApiResponse<AttemptResponse>> getAttemptDraft(
+            @AuthenticationPrincipal CustomUserDetail userDetail,
+            @PathVariable Long attemptId) {
+        return ResponseEntity.ok(ApiResponse.success(quizAttemptService.getDraft(userDetail.getId(), attemptId)));
     }
 }

@@ -34,4 +34,8 @@ public class AttemptResponse {
     // Chi tiết một lượt (GET /quizzes/attempts/{attemptId}): câu hỏi lồng trong passage
     @JsonInclude(JsonInclude.Include.NON_NULL)
     List<AttemptPassageResponse> passages;
+
+    // Lượt chưa nộp (bắt đầu / tiếp tục làm, lưu nháp): đáp án nháp đã lưu, [] nếu chưa có
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    List<DraftAnswerResponse> draftAnswers;
 }

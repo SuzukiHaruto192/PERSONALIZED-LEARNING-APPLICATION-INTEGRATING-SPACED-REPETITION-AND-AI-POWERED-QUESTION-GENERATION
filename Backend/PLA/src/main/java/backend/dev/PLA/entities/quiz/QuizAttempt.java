@@ -5,6 +5,7 @@ import jakarta.persistence.*;
 import java.time.Instant;
 import java.util.List;
 import lombok.*;
+import org.hibernate.annotations.ColumnTransformer;
 import org.hibernate.annotations.CreationTimestamp;
 
 @Entity
@@ -40,6 +41,11 @@ public class QuizAttempt {
 
     @Column(name = "total_questions")
     private Integer totalQuestions;
+
+    // JSON nháp đáp án của lượt chưa nộp (dạng List<DraftAnswerResponse>); NULL = chưa có nháp
+    @ColumnTransformer(write = "?::jsonb")
+    @Column(name = "draft_answers", columnDefinition = "jsonb")
+    private String draftAnswers;
 
     @OneToMany(mappedBy = "attempt", fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)
     private List<AttemptAnswer> attemptAnswers;

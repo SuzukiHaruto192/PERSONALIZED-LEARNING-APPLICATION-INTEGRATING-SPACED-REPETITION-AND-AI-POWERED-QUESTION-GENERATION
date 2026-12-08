@@ -369,6 +369,24 @@ public class QuizAttemptController {
     }
 
     @GetMapping("/attempts/{attemptId}/draft")
+    @Operation(
+            summary = "Lấy nháp đáp án của lượt đang làm",
+            description = "Trả thông tin lượt chưa nộp của user hiện tại kèm draftAnswers[] { questionId, optionId, "
+                    + "answerText } đã lưu qua PUT /api/v1/quizzes/attempts/{attemptId}/draft; draftAnswers = [] nếu "
+                    + "chưa có nháp. Không trả đề (passage / câu hỏi) và không lộ đáp án đúng: client lấy đề riêng rồi "
+                    + "điền lại lựa chọn theo questionId.",
+            responses = {
+                @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                        responseCode = "200",
+                        content = @Content(examples = @ExampleObject(value = DRAFT_RESPONSE_EXAMPLE))),
+                @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                        responseCode = "404",
+                        description =
+                                "ATTEMPT_NOT_FOUND (code 1133): không có lượt này hoặc lượt của user khác; QUIZ_NOT_FOUND: không còn quyền xem quiz"),
+                @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                        responseCode = "409",
+                        description = "ATTEMPT_ALREADY_SUBMITTED (code 1134): lượt làm đã nộp")
+            })
     public ResponseEntity<ApiResponse<AttemptResponse>> getAttemptDraft(
             @AuthenticationPrincipal CustomUserDetail userDetail,
             @PathVariable Long attemptId) {

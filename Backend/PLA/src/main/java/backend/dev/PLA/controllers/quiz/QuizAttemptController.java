@@ -198,6 +198,19 @@ public class QuizAttemptController {
         return ResponseEntity.ok(ApiResponse.success(quizAttemptService.getMyAttempts(userDetail.getId(), request)));
     }
 
+    @GetMapping("/attempts/in-progress")
+    @Operation(
+            summary = "Các lượt đang làm dở của tôi",
+            description = "Lượt đã bắt đầu nhưng chưa nộp, mới bắt đầu trước, không phân trang. Mỗi lượt gồm thông tin "
+                    + "tổng quát (quiz, skill, topic, startedAt, totalQuestions) và draftAnswers (nháp đã lưu, [] nếu "
+                    + "chưa có) để hiện số câu đã làm. Làm tiếp bằng POST /api/v1/quizzes/{quizId}/attempts: server trả "
+                    + "lại đúng lượt này kèm nháp. Lượt bỏ dở quá ATTEMPT_ABANDON_AFTER_DAYS ngày bị xoá tự động.",
+            responses = {@io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200")})
+    public ResponseEntity<ApiResponse<List<AttemptResponse>>> getInProgressAttempts(
+            @AuthenticationPrincipal CustomUserDetail userDetail) {
+        return ResponseEntity.ok(ApiResponse.success(quizAttemptService.getInProgressAttempts(userDetail.getId())));
+    }
+
     @GetMapping("/attempts/recent")
     @Operation(
             summary = "Lịch sử làm bài của tôi trong N ngày gần nhất",

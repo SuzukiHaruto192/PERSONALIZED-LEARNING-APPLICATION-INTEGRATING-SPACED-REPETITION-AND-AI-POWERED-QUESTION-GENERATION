@@ -9,6 +9,7 @@ import backend.dev.PLA.dto.response.ApiResponse;
 import backend.dev.PLA.dto.response.PageResponse;
 import backend.dev.PLA.dto.response.flashcard.DeckFlashCardResponse;
 import backend.dev.PLA.dto.response.flashcard.FlashCardResponse;
+import backend.dev.PLA.dto.response.flashcard.StudySessionResponse;
 import backend.dev.PLA.security.CustomUserDetail;
 import backend.dev.PLA.services.flashcard.FlashCardService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -47,15 +48,28 @@ public class FlashCardController {
     @PostMapping("/flashcards")
     @Operation(
             summary = "Tạo thẻ vào một deck",
-            description = "Thẻ trùng nội dung (không phân biệt hoa thường) do chính tôi tạo thì dùng lại, không tạo "
-                    + "thẻ mới. Thẻ đã có trong deck → FLASHCARD_DETAIL_EXISTED (1028).")
-    public ResponseEntity<ApiResponse<Void>> createFlashCard(
+            description = "Trả thẻ vừa thêm kèm lịch ôn (fsrsState = NEW). phonetic (≤100) và exampleMeaning (≤1000) "
+                    + "không bắt buộc. Thẻ trùng nội dung (không phân biệt hoa thường) do chính tôi tạo thì dùng lại, "
+                    + "không tạo thẻ mới (bổ sung phonetic / example / exampleMeaning nếu thẻ cũ còn trống). "
+                    + "Thẻ đã có trong deck → FLASHCARD_DETAIL_EXISTED (1028).")
+    public ResponseEntity<ApiResponse<DeckFlashCardResponse>> createFlashCard(
             @AuthenticationPrincipal CustomUserDetail userDetail, @Valid @RequestBody NewFlashCardRequest request) {
-        flashCardService.createFlashCard(userDetail, request);
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponse.<Void>builder()
+                .body(ApiResponse.<DeckFlashCardResponse>builder()
                         .message("Flashcard created successfully!")
+                        .data(flashCardService.createFlashCard(userDetail, request))
                         .build());
+    }
+
+    @GetMapping("/flashcards/study")
+    @Operation(
+            summary = "Phiên học hôm nay của mọi deck",
+            description = "Thẻ đến hạn của mọi deck (quá hạn lâu nhất trước, tối đa app.flashcard.max-due-per-session) "
+                    + "rồi tới thẻ mới: mỗi deck tối đa app.flashcard.new-cards-per-day thẻ mới một ngày, trừ số thẻ "
+                    + "mới đã ôn lần đầu hôm nay. Chấm điểm từng thẻ bằng POST /flashcards/review với deckId của thẻ.")
+    public ResponseEntity<ApiResponse<StudySessionResponse>> getStudySession(
+            @AuthenticationPrincipal CustomUserDetail userDetail) {
+        return ResponseEntity.ok(ApiResponse.success(flashCardService.getStudySession(userDetail, null)));
     }
 
     @GetMapping("/flashcards/due")

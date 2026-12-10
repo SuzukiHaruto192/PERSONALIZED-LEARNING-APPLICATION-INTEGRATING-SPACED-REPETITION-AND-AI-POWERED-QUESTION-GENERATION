@@ -34,6 +34,14 @@ public class FlashCard {
     @Column(name = "example", columnDefinition = "TEXT")
     private String example;
 
+    // Phiên âm IPA, vd /ˈæp.əl/ (không bắt buộc)
+    @Column(name = "phonetic", length = 100)
+    private String phonetic;
+
+    // Nghĩa tiếng Việt của câu ví dụ (không bắt buộc)
+    @Column(name = "example_meaning", columnDefinition = "TEXT")
+    private String exampleMeaning;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "source_passage_id")
     private Passage sourcePassage;

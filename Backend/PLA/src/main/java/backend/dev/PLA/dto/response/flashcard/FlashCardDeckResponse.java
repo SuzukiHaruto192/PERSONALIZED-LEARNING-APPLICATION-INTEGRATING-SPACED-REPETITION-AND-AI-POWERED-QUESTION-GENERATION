@@ -14,4 +14,6 @@ public class FlashCardDeckResponse {
     String name;
     String description;
     Instant createdAt;
+    // Chỉ có ở GET /decks; null ở response tạo / sửa deck
+    DeckStatsResponse stats;
 }

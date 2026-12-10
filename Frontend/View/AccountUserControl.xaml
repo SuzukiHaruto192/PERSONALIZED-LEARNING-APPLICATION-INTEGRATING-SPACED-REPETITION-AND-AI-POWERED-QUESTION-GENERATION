@@ -176,7 +176,7 @@
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
 
-        <!-- Thanh tiến độ điểm 0 – 9 -->
+        <!-- Thanh tiến độ điểm 0 – 10 -->
         <Style x:Key="ScoreBar" TargetType="ProgressBar">
             <Setter Property="Height" Value="10"/>
             <Setter Property="Minimum" Value="0"/>
@@ -427,7 +427,7 @@
                                         </Grid.ColumnDefinitions>
 
                                         <StackPanel Grid.Column="0">
-                                            <TextBlock Text="Điểm mục tiêu (0 – 9)" Style="{StaticResource FieldLabel}"/>
+                                            <TextBlock Text="Điểm mục tiêu (0 – 10)" Style="{StaticResource FieldLabel}"/>
                                             <TextBox Text="{Binding TargetScoreText, UpdateSourceTrigger=PropertyChanged}"
                                                      Style="{StaticResource FieldInput}" MaxLength="5"/>
                                             <TextBlock Text="{Binding TargetScoreError}" Style="{StaticResource ErrorText}"/>
@@ -455,9 +455,9 @@
                                             </Grid>
 
                                             <Grid Height="20">
-                                                <ProgressBar Style="{StaticResource ScoreBar}" Maximum="9"
+                                                <ProgressBar Style="{StaticResource ScoreBar}" Maximum="10"
                                                              Value="{Binding AchievedValue, Mode=OneWay}"/>
-                                                <ProgressBar Style="{StaticResource TargetMarker}" Maximum="9"
+                                                <ProgressBar Style="{StaticResource TargetMarker}" Maximum="10"
                                                              Value="{Binding TargetValue, Mode=OneWay}"
                                                              Visibility="{Binding HasTargetPreview, Converter={StaticResource BoolToVis}}"/>
                                             </Grid>

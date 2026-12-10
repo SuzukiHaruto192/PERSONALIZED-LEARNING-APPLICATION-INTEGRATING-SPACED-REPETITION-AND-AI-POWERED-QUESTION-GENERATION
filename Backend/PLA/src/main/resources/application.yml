@@ -55,6 +55,10 @@ app:
     catalog-ttl: ${CACHE_CATALOG_TTL:30m}
     # Kết quả AI kiểm duyệt chủ đề tự nhập
     topic-moderation-ttl: ${CACHE_TOPIC_MODERATION_TTL:1d}
+  flashcard:
+    # Phiên học: số thẻ mới tối đa học lần đầu mỗi ngày (tính riêng từng deck) và số thẻ đến hạn tối đa mỗi phiên
+    new-cards-per-day: ${FLASHCARD_NEW_CARDS_PER_DAY:20}
+    max-due-per-session: ${FLASHCARD_MAX_DUE_PER_SESSION:200}
   attempt:
     # Lượt làm bài chưa nộp quá số ngày này sẽ bị job dọn lúc 3h sáng xoá (AbandonedAttemptCleanupJob)
     abandon-after-days: ${ATTEMPT_ABANDON_AFTER_DAYS:7}

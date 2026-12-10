@@ -3,8 +3,11 @@ using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Windows.Data;
 using System.Windows.Input;
+using Frontend.DTO.Quiz;
 using Frontend.Model;
 using Frontend.View;
+using Frontend.ViewModel.LearnWithAI;
+using System.Windows;
 using LiveChartsCore;
 using LiveChartsCore.Defaults;
 using LiveChartsCore.Kernel;
@@ -28,7 +31,63 @@ namespace Frontend.ViewModel
         private static readonly SKColor Muted = SKColor.Parse("#6B7A99");
         private static readonly SKColor GridColor = SKColor.Parse("#E3EAF6");
 
+        private const int RecentDays = 90;          // API /attempts/recent cho tối đa 90 ngày
+        private const int HistoryPageSize = 50;
+
+        // Tab Thống kê: các lượt trong 90 ngày gần nhất, lọc 7/30/90 ngay trên máy
+        private List<TestResult> _statsResults = new();
+        // Tab Lịch sử: tải dần từng trang
         private readonly ObservableCollection<TestResult> _allResults = new();
+        private int _nextHistoryPage;
+
+        #region Trạng thái tải
+        private bool _isLoading;
+        public bool IsLoading { get => _isLoading; private set => SetProperty(ref _isLoading, value); }
+
+        private string _loadError = "";
+        public string LoadError { get => _loadError; private set => SetProperty(ref _loadError, value); }
+
+        private bool _hasMoreHistory;
+        public bool HasMoreHistory { get => _hasMoreHistory; private set => SetProperty(ref _hasMoreHistory, value); }
+
+        private bool _isLoadingMore;
+        public bool IsLoadingMore { get => _isLoadingMore; private set => SetProperty(ref _isLoadingMore, value); }
+
+        private long _historyTotal;
+        public long HistoryTotal { get => _historyTotal; private set => SetProperty(ref _historyTotal, value); }
+
+        public ICommand ReloadCommand { get; }
+        public ICommand LoadMoreHistoryCommand { get; }
+        #endregion
+
+        #region Xem lại chi tiết một bài làm (dùng lại màn Kết quả của Học với AI)
+        private QuizResultViewModel? _detail;
+        public QuizResultViewModel? Detail
+        {
+            get => _detail;
+            private set { if (SetProperty(ref _detail, value)) OnPropertyChanged(nameof(IsDetailOpen)); }
+        }
+        public bool IsDetailOpen => Detail != null;
+
+        private bool _isOpeningDetail;
+        public bool IsOpeningDetail { get => _isOpeningDetail; private set => SetProperty(ref _isOpeningDetail, value); }
+
+        public ICommand OpenDetailCommand { get; }      // tham số: TestResult
+
+        // Lượt đang làm dở: hiện đầu tab Lịch sử, bấm "Làm tiếp" để mở lại đúng lượt đó
+        private List<InProgressAttempt> _allInProgress = new();
+        public ObservableCollection<InProgressAttempt> InProgress { get; } = new();
+
+        private bool _hasInProgress;
+        public bool HasInProgress { get => _hasInProgress; private set => SetProperty(ref _hasInProgress, value); }
+
+        public ICommand ContinueAttemptCommand { get; }     // tham số: InProgressAttempt
+        public event Action<long>? ContinueQuizRequested;   // quizId
+
+        // MainWindow chuyển sang trang Học với AI để làm lại / tạo đề mới
+        public event Action<QuizDto>? RetryQuizRequested;
+        public event Action? NewQuizRequested;
+        #endregion
 
         #region Tab
         private bool _isHistoryTab;
@@ -153,6 +212,7 @@ namespace Frontend.ViewModel
                 {
                     HistoryView.Refresh();
                     UpdateHistoryCount();
+                    RefreshInProgress();
                 }
             }
         }
@@ -169,12 +229,6 @@ namespace Frontend.ViewModel
 
         public StatisticsViewModel()
         {
-            // Thay dữ liệu mẫu bằng dữ liệu tải từ Backend
-            foreach (var r in CreateSampleData().OrderByDescending(r => r.CompletedAt))
-            {
-                r.CompletedAt = r.CompletedAt.ToLocalTime();
-                _allResults.Add(r);
-            }
             _selectedSkill = Skills[0];
             _selectedRange = Ranges[1];          // mặc định 30 ngày
             _selectedMetric = Metrics[0];
@@ -191,6 +245,12 @@ namespace Frontend.ViewModel
 
             ShowStatsTabCommand = new RelayCommand(_ => IsHistoryTab = false);
             ShowHistoryTabCommand = new RelayCommand(_ => IsHistoryTab = true);
+            ReloadCommand = new RelayCommand(async _ => await LoadAsync(), _ => !IsLoading);
+            LoadMoreHistoryCommand = new RelayCommand(async _ => await LoadMoreHistoryAsync(),
+                                                      _ => HasMoreHistory && !IsLoadingMore && !IsLoading);
+            OpenDetailCommand = new RelayCommand(async p => { if (p is TestResult r) await OpenDetailAsync(r); },
+                                                 _ => !IsOpeningDetail);
+            ContinueAttemptCommand = new RelayCommand(p => { if (p is InProgressAttempt a) ContinueQuizRequested?.Invoke(a.QuizId); });
 
             RefreshStatistics();
             UpdateHistoryCount();
@@ -215,14 +275,14 @@ namespace Frontend.ViewModel
             DateTime endExclusive = today.AddDays(1);
 
             // CompletedAt trong item ViewModel đã đổi sang giờ máy
-            var items = _allResults
+            var items = _statsResults
                 .Where(r => r.Type == SelectedSkill.Type
                          && r.CompletedAt.Date >= start
                          && r.CompletedAt.Date < endExclusive)
                 .ToList();
 
             TestCount = items.Count;
-            TotalDurationText = FormatDuration(items.Sum(r => r.DurationSeconds));
+            TotalDurationText = FormatDuration(items.Where(r => r.DurationSeconds > 0).Sum(r => r.DurationSeconds));
             AverageScoreText = items.Count == 0 ? "–" : items.Average(r => r.Score).ToString("0.0");
             HasChartData = items.Count > 0;
 
@@ -255,7 +315,7 @@ namespace Frontend.ViewModel
                         points.Add(new ObservablePoint(i, inBucket.Count));
                         break;
                     case ChartMetric.Duration:
-                        points.Add(new ObservablePoint(i, Math.Round(inBucket.Sum(r => r.DurationSeconds) / 60.0)));
+                        points.Add(new ObservablePoint(i, Math.Round(inBucket.Where(r => r.DurationSeconds > 0).Sum(r => r.DurationSeconds) / 60.0)));
                         break;
                 }
             }
@@ -364,34 +424,121 @@ namespace Frontend.ViewModel
             return $"{t.Minutes} phút";
         }
 
-        // Dữ liệu mẫu khoảng 200 ngày, có ngày nghỉ, để thử cả biểu đồ lẫn lịch sử
-        private static IEnumerable<TestResult> CreateSampleData()
+        #region Tải dữ liệu từ Backend
+        // Gọi mỗi lần mở trang để thấy ngay bài vừa nộp
+        public async Task LoadAsync()
         {
-            var rnd = new Random(7);
-            string[] situations = { "Nhà hàng", "Sân bay", "Mua sắm", "Hỏi đường", "Khám bệnh", "Làm quen" };
-            string[] grammar = { "Câu bị động", "Câu điều kiện", "Hiện tại hoàn thành", "Mệnh đề quan hệ" };
-            int id = 1;
-
-            for (int day = 0; day < 200; day++)
+            if (IsLoading) return;
+            IsLoading = true;
+            LoadError = "";
+            try
             {
-                if (rnd.NextDouble() < 0.35) continue;      // ngày không học
-                int count = rnd.Next(1, 3);
-                for (int k = 0; k < count; k++)
+                var recentTask = QuizApi.GetRecentAttemptsAsync(RecentDays);
+                var pageTask = QuizApi.GetAttemptsAsync(0, HistoryPageSize);
+                var inProgressTask = QuizApi.GetInProgressAttemptsAsync();
+                await Task.WhenAll(recentTask, pageTask, inProgressTask);
+                var recent = recentTask.Result;
+                var page = pageTask.Result;
+
+                if (!recent.IsSuccess || !page.IsSuccess)
                 {
-                    var type = (TestType)rnd.Next(0, 3);
-                    yield return new TestResult
-                    {
-                        Id = id++,
-                        Type = type,
-                        Topic = type == TestType.Grammar
-                            ? grammar[rnd.Next(grammar.Length)]
-                            : situations[rnd.Next(situations.Length)],
-                        CompletedAt = DateTimeOffset.Now.AddDays(-day).AddMinutes(-rnd.Next(0, 600)),
-                        DurationSeconds = rnd.Next(300, 1800),
-                        Score = Math.Round(5 + rnd.NextDouble() * 4.5 + (200 - day) / 400.0, 1),
-                    };
+                    var failed = !recent.IsSuccess ? recent.Message : page.Message;
+                    LoadError = string.IsNullOrWhiteSpace(failed) ? "Không tải được kết quả học tập." : failed;
+                    return;
                 }
+
+                _statsResults = AttemptMapper.ToTestResults(recent.Data);
+
+                _allResults.Clear();
+                foreach (var r in AttemptMapper.ToTestResults(page.Data?.Content)) _allResults.Add(r);
+                HistoryTotal = page.Data?.TotalElements ?? _allResults.Count;
+                _nextHistoryPage = 1;
+                HasMoreHistory = (page.Data?.Content.Count ?? 0) == HistoryPageSize && _allResults.Count < HistoryTotal;
+
+                // Lỗi riêng phần làm dở thì bỏ qua, không chặn cả trang
+                var inProgress = inProgressTask.Result;
+                _allInProgress = inProgress.IsSuccess
+                    ? (inProgress.Data ?? new()).Select(AttemptMapper.ToInProgress).OfType<InProgressAttempt>().ToList()
+                    : new();
+
+                RefreshStatistics();
+                UpdateHistoryCount();
+                RefreshInProgress();
+            }
+            finally
+            {
+                IsLoading = false;
+                CommandManager.InvalidateRequerySuggested();
             }
         }
+
+        // Lọc theo kỹ năng giống danh sách lịch sử
+        private void RefreshInProgress()
+        {
+            InProgress.Clear();
+            foreach (var a in _allInProgress.Where(a => SelectedHistoryFilter.Type == null || a.Type == SelectedHistoryFilter.Type))
+                InProgress.Add(a);
+            HasInProgress = InProgress.Count > 0;
+        }
+
+        private async Task LoadMoreHistoryAsync()
+        {
+            if (IsLoadingMore || !HasMoreHistory) return;
+            IsLoadingMore = true;
+            try
+            {
+                var page = await QuizApi.GetAttemptsAsync(_nextHistoryPage, HistoryPageSize);
+                if (!page.IsSuccess || page.Data == null)
+                {
+                    MessageBox.Show(page.Message, "Không tải thêm được", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+
+                // Có bài mới nộp giữa chừng thì trang sau có thể lặp lại lượt cũ: bỏ qua lượt đã có
+                var known = _allResults.Select(r => r.AttemptId).ToHashSet();
+                foreach (var r in AttemptMapper.ToTestResults(page.Data.Content))
+                    if (known.Add(r.AttemptId)) _allResults.Add(r);
+
+                _nextHistoryPage++;
+                HistoryTotal = page.Data.TotalElements;
+                HasMoreHistory = page.Data.Content.Count == HistoryPageSize && _allResults.Count < HistoryTotal;
+                UpdateHistoryCount();
+            }
+            finally
+            {
+                IsLoadingMore = false;
+                CommandManager.InvalidateRequerySuggested();
+            }
+        }
+
+        // Cũng dùng cho nút "Xem chi tiết" ở Màn hình chính
+        public async Task OpenDetailAsync(TestResult result)
+        {
+            if (result.QuizId == 0) return;
+            IsOpeningDetail = true;
+            try
+            {
+                var history = await QuizApi.GetQuizAttemptsAsync(result.QuizId);
+                var attempt = history.Data?.Attempts.FirstOrDefault(a => a.Id == result.AttemptId);
+                if (!history.IsSuccess || history.Data?.Quiz == null || attempt == null)
+                {
+                    MessageBox.Show(string.IsNullOrWhiteSpace(history.Message) ? "Không tải được bài làm này." : history.Message,
+                                    "Xem lại bài làm", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+
+                QuizDto quiz = history.Data.Quiz;
+                Detail = new QuizResultViewModel(quiz, attempt,
+                    retry: () => { Detail = null; RetryQuizRequested?.Invoke(quiz); },
+                    newQuiz: () => { Detail = null; NewQuizRequested?.Invoke(); },
+                    back: () => Detail = null);
+            }
+            finally
+            {
+                IsOpeningDetail = false;
+                CommandManager.InvalidateRequerySuggested();
+            }
+        }
+        #endregion
     }
 }

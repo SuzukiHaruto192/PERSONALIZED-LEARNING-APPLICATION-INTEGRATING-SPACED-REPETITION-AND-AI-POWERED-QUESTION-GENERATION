@@ -43,6 +43,10 @@ public interface QuizAttemptRepository extends JpaRepository<QuizAttempt, Long> 
     @Query("SELECT a FROM QuizAttempt a WHERE a.id = :id")
     Optional<QuizAttempt> findByIdForUpdate(@Param("id") Long id);
 
+    // Tất cả lượt đang làm dở (chưa nộp) của user, mới bắt đầu trước. Nạp sẵn quiz/skill/topic tránh N+1
+    @EntityGraph(attributePaths = {"quiz", "quiz.skill", "quiz.topic"})
+    List<QuizAttempt> findByUserIdAndSubmittedAtIsNullOrderByStartedAtDescIdDesc(Long userId);
+
     // Lượt đang làm (chưa nộp) mới nhất của user với quiz; dùng để không tạo lượt mới khi đã có lượt dở dang
     Optional<QuizAttempt> findFirstByQuizIdAndUserIdAndSubmittedAtIsNullOrderByIdDesc(Long quizId, Long userId);
 

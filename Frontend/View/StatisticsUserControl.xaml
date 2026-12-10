@@ -5,6 +5,7 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:lvc="clr-namespace:LiveChartsCore.SkiaSharpView.WPF;assembly=LiveChartsCore.SkiaSharpView.WPF"
              xmlns:local="clr-namespace:Frontend.View"
+             xmlns:vmai="clr-namespace:Frontend.ViewModel.LearnWithAI"
              mc:Ignorable="d"
              d:DesignHeight="720" d:DesignWidth="1200"
              Background="#EEF3FB"
@@ -14,6 +15,37 @@
         <local:DurationToTextConverter x:Key="DurationToText"/>
         <local:TestTypeToIconConverter x:Key="TypeToIcon"/>
         <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+        <local:InverseBoolToVisibilityConverter x:Key="InvBoolToVis"/>
+
+        <!-- Xem lại chi tiết một bài làm: dùng lại màn Kết quả của Học với AI -->
+        <DataTemplate DataType="{x:Type vmai:QuizResultViewModel}">
+            <local:QuizResultView/>
+        </DataTemplate>
+
+        <!-- Nút "Xem lại" ở cuối mỗi dòng lịch sử -->
+        <Style x:Key="RowLinkButton" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Foreground" Value="{StaticResource PrimaryMid}"/>
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="bd" CornerRadius="8" Padding="10,5" Background="#E6EEFB">
+                            <ContentPresenter HorizontalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="#D3E1F7"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="bd" Property="Opacity" Value="0.5"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
 
         <!-- Tab dạng nút phân đoạn -->
         <Style x:Key="TabButton" TargetType="RadioButton">
@@ -265,7 +297,9 @@
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
                 <!-- Bộ lọc kỹ năng -->
@@ -278,14 +312,82 @@
                              SelectedItem="{Binding SelectedHistoryFilter, Mode=TwoWay}"/>
                 </DockPanel>
 
+                <!-- Đang làm dở: thoát giữa chừng, nháp còn trên máy chủ -->
+                <Border Grid.Row="1" Background="#FFF8E6" BorderBrush="#F6DFA6" BorderThickness="1" CornerRadius="14"
+                        Padding="14,12" Margin="0,16,0,0"
+                        Visibility="{Binding HasInProgress, Converter={StaticResource BoolToVis}}">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="2,0,0,10">
+                            <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE823;" FontSize="14" Foreground="#B7791F"
+                                       Margin="0,1,8,0"/>
+                            <TextBlock FontSize="14" FontWeight="Bold" Foreground="#8A5A00">
+                                <Run Text="Đang làm dở"/> <Run Text="{Binding InProgress.Count, Mode=OneWay, StringFormat='({0})'}"/>
+                            </TextBlock>
+                            <TextBlock Text="  ·  Câu trả lời đã được lưu nháp, bấm Làm tiếp để tiếp tục" FontSize="12"
+                                       Foreground="#B7791F" VerticalAlignment="Center"/>
+                        </StackPanel>
+                        <ScrollViewer MaxHeight="190" VerticalScrollBarVisibility="Auto">
+                            <ItemsControl ItemsSource="{Binding InProgress}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="White" CornerRadius="10" Padding="12,8" Margin="0,0,0,6">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="48"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="170"/>
+                                                    <ColumnDefinition Width="160"/>
+                                                    <ColumnDefinition Width="110"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Border Width="34" Height="34" CornerRadius="10" Background="{StaticResource SoftBg}"
+                                                        HorizontalAlignment="Left">
+                                                    <TextBlock Text="{Binding Type, Converter={StaticResource TypeToIcon}}" FontSize="16"
+                                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                </Border>
+                                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
+                                                    <TextBlock Text="{Binding Topic}" FontSize="14" FontWeight="SemiBold"
+                                                               TextTrimming="CharacterEllipsis" Foreground="{StaticResource PrimaryDark}"/>
+                                                    <TextBlock Text="{Binding QuizTitle}" FontSize="11.5" TextTrimming="CharacterEllipsis"
+                                                               Foreground="{StaticResource TextMuted}"/>
+                                                </StackPanel>
+                                                <TextBlock Grid.Column="2" Text="{Binding StartedText}" FontSize="12.5"
+                                                           Foreground="{StaticResource TextMuted}" VerticalAlignment="Center"/>
+                                                <StackPanel Grid.Column="3" VerticalAlignment="Center" Margin="0,0,16,0">
+                                                    <TextBlock FontSize="12" Foreground="{StaticResource PrimaryDark}">
+                                                        <Run Text="Đã làm"/> <Run Text="{Binding ProgressText, Mode=OneWay}" FontWeight="Bold"/>
+                                                    </TextBlock>
+                                                    <ProgressBar Height="5" Minimum="0" Maximum="100" Margin="0,5,0,0"
+                                                                 Value="{Binding ProgressValue, Mode=OneWay}"
+                                                                 Foreground="#F5A623" Background="#F1E6C8" BorderThickness="0"/>
+                                                </StackPanel>
+                                                <Button Grid.Column="4" Style="{StaticResource RowLinkButton}" HorizontalAlignment="Right"
+                                                        VerticalAlignment="Center" ToolTip="Mở lại bài làm, khôi phục các câu đã trả lời"
+                                                        Command="{Binding DataContext.ContinueAttemptCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        CommandParameter="{Binding}">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <TextBlock Text="Làm tiếp"/>
+                                                        <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE768;" FontSize="10" Margin="6,2,0,0"/>
+                                                    </StackPanel>
+                                                </Button>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                        <TextBlock Text="Lượt làm dở quá 7 ngày sẽ bị xoá tự động." FontSize="11" Foreground="#B7791F" Margin="2,4,0,0"/>
+                    </StackPanel>
+                </Border>
+
                 <!-- Tiêu đề cột -->
-                <Grid Grid.Row="1" Margin="12,18,12,6">
+                <Grid Grid.Row="2" Margin="12,18,12,6">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="48"/>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="170"/>
                         <ColumnDefinition Width="150"/>
-                        <ColumnDefinition Width="80"/>
+                        <ColumnDefinition Width="110"/>
+                        <ColumnDefinition Width="100"/>
                     </Grid.ColumnDefinitions>
                     <TextBlock Grid.Column="1" Text="Chủ đề"     FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextMuted}"/>
                     <TextBlock Grid.Column="2" Text="Ngày làm"   FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextMuted}"/>
@@ -294,7 +396,7 @@
                 </Grid>
 
                 <!-- Danh sách: không bọc trong ScrollViewer để giữ ảo hóa -->
-                <ListView Grid.Row="2"
+                <ListView Grid.Row="3"
                           ItemsSource="{Binding HistoryView}"
                           ItemContainerStyle="{StaticResource HistoryRow}"
                           Background="Transparent" BorderThickness="0"
@@ -322,30 +424,45 @@
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="170"/>
                                     <ColumnDefinition Width="150"/>
-                                    <ColumnDefinition Width="80"/>
+                                    <ColumnDefinition Width="110"/>
+                                    <ColumnDefinition Width="100"/>
                                 </Grid.ColumnDefinitions>
                                 <Border Grid.Column="0" Width="34" Height="34" CornerRadius="10"
                                         Background="{StaticResource SoftBg}" HorizontalAlignment="Left">
                                     <TextBlock Text="{Binding Type, Converter={StaticResource TypeToIcon}}" FontSize="16"
                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 </Border>
-                                <TextBlock Grid.Column="1" Text="{Binding Topic}" VerticalAlignment="Center"
-                                           FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
-                                           Foreground="{StaticResource PrimaryDark}"/>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
+                                    <TextBlock Text="{Binding Topic}" FontSize="14" FontWeight="SemiBold"
+                                               TextTrimming="CharacterEllipsis" Foreground="{StaticResource PrimaryDark}"/>
+                                    <TextBlock Text="{Binding QuizTitle}" FontSize="11.5" TextTrimming="CharacterEllipsis"
+                                               Foreground="{StaticResource TextMuted}"/>
+                                </StackPanel>
                                 <TextBlock Grid.Column="2" Text="{Binding CompletedAt,StringFormat=dd/MM/yyyy HH:mm}" VerticalAlignment="Center"
                                            FontSize="13" Foreground="{StaticResource TextMuted}"/>
                                 <TextBlock Grid.Column="3" Text="{Binding DurationSeconds, Converter={StaticResource DurationToText}}" VerticalAlignment="Center"
                                            FontSize="13" Foreground="{StaticResource TextMuted}"/>
-                                <TextBlock Grid.Column="4" Text="{Binding Score, StringFormat={}{0:0.#}/10}" VerticalAlignment="Center"
-                                           FontSize="14" FontWeight="Bold"
-                                           Foreground="{StaticResource PrimaryDark}"/>
+                                <StackPanel Grid.Column="4" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Score, StringFormat={}{0:0.#}/10}"
+                                               FontSize="14" FontWeight="Bold" Foreground="{StaticResource PrimaryDark}"/>
+                                    <TextBlock Text="{Binding CorrectText}" FontSize="11.5" Foreground="{StaticResource TextMuted}"/>
+                                </StackPanel>
+                                <Button Grid.Column="5" Style="{StaticResource RowLinkButton}" HorizontalAlignment="Right"
+                                        VerticalAlignment="Center" ToolTip="Xem đáp án và giải thích từng câu"
+                                        Command="{Binding DataContext.OpenDetailCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                        CommandParameter="{Binding}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="Xem lại"/>
+                                        <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE76C;" FontSize="10" Margin="6,2,0,0"/>
+                                    </StackPanel>
+                                </Button>
                             </Grid>
                         </DataTemplate>
                     </ListView.ItemTemplate>
                 </ListView>
 
                 <!-- Trạng thái trống -->
-                <TextBlock Grid.Row="2" Text="Bạn chưa làm bài nào" HorizontalAlignment="Center"
+                <TextBlock Grid.Row="3" Text="Bạn chưa làm bài nào" HorizontalAlignment="Center"
                            VerticalAlignment="Center" FontSize="14" Foreground="{StaticResource TextMuted}">
                     <TextBlock.Style>
                         <Style TargetType="TextBlock">
@@ -358,7 +475,50 @@
                         </Style>
                     </TextBlock.Style>
                 </TextBlock>
+
+                <!-- Tải thêm trang lịch sử -->
+                <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,12,0,0"
+                            Visibility="{Binding HasMoreHistory, Converter={StaticResource BoolToVis}}">
+                    <Button Style="{StaticResource RowLinkButton}" Command="{Binding LoadMoreHistoryCommand}" Padding="0">
+                        <TextBlock>
+                            <Run Text="Tải thêm"/> <Run Text="{Binding HistoryTotal, Mode=OneWay, StringFormat='(tổng {0} bài)'}"/>
+                        </TextBlock>
+                    </Button>
+                </StackPanel>
             </Grid>
         </Border>
+
+        <!-- ===================== ĐANG TẢI / LỖI ===================== -->
+        <Border Grid.Row="1" Background="#CCEEF3FB" CornerRadius="16"
+                Visibility="{Binding IsLoading, Converter={StaticResource BoolToVis}}">
+            <TextBlock Text="Đang tải kết quả học tập..." FontSize="14" Foreground="{StaticResource TextMuted}"
+                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Border>
+        <Border Grid.Row="1" Background="#EEF3FB" CornerRadius="16">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding LoadError}" Value="">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="440">
+                <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE783;" FontSize="34" Foreground="#D32F2F"
+                           HorizontalAlignment="Center"/>
+                <TextBlock Text="{Binding LoadError}" FontSize="14" Foreground="{StaticResource TextMuted}"
+                           TextWrapping="Wrap" TextAlignment="Center" Margin="0,12,0,14"/>
+                <Button Content="Thử lại" Style="{StaticResource RowLinkButton}" HorizontalAlignment="Center"
+                        Command="{Binding ReloadCommand}"/>
+            </StackPanel>
+        </Border>
+
+        <!-- ===================== XEM LẠI CHI TIẾT ===================== -->
+        <Grid Grid.RowSpan="2" Background="#EEF3FB"
+              Visibility="{Binding IsDetailOpen, Converter={StaticResource BoolToVis}}">
+            <ContentControl Content="{Binding Detail}" Focusable="False"
+                            HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
+        </Grid>
     </Grid>
 </UserControl>

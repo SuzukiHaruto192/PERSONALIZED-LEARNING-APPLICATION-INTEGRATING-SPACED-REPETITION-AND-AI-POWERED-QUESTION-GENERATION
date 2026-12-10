@@ -1,4 +1,5 @@
 ﻿
+using Frontend.DTO;
 using Frontend.View;
 using Frontend.ViewModel;
 using System.Text;
@@ -25,11 +26,29 @@ namespace Frontend
             _viewModel = new MainWindowViewModel();
             DataContext = _viewModel;
 
-            _viewModel.LoggedOut += () =>
-            {
-                new LogInWindow().Show();
-                Close();
-            };
+            _viewModel.LoggedOut += BackToLogin;
+
+            // Refresh token cũng hết hạn: báo một lần rồi quay về màn hình đăng nhập
+            APIClient.SessionExpired += OnSessionExpired;
+            Closed += (_, _) => APIClient.SessionExpired -= OnSessionExpired;
+        }
+
+        private bool _isLeaving;
+
+        private void OnSessionExpired()
+        {
+            if (_isLeaving) return;
+            MessageBox.Show("Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.", "Hết phiên đăng nhập",
+                            MessageBoxButton.OK, MessageBoxImage.Warning);
+            BackToLogin();
+        }
+
+        private void BackToLogin()
+        {
+            if (_isLeaving) return;
+            _isLeaving = true;
+            new LogInWindow().Show();
+            Close();
         }
     }
 }

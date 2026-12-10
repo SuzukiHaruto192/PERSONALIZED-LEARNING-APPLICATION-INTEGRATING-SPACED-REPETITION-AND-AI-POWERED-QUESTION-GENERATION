@@ -1,0 +1,894 @@
+<UserControl x:Class="Frontend.View.StudyPlanUserControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:vm="clr-namespace:Frontend.ViewModel.StudyPlans"
+             xmlns:local="clr-namespace:Frontend.View"
+             mc:Ignorable="d"
+             d:DesignHeight="760" d:DesignWidth="1300"
+             Background="#EEF3FB"
+             FontFamily="Segoe UI">
+
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+        <local:InverseBoolToVisibilityConverter x:Key="InvBoolToVis"/>
+
+        <!-- ===================== KHUNG & CHỮ ===================== -->
+        <Style x:Key="Card" TargetType="Border">
+            <Setter Property="Background" Value="White"/>
+            <Setter Property="CornerRadius" Value="16"/>
+            <Setter Property="BorderBrush" Value="{StaticResource LineColor}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Effect">
+                <Setter.Value>
+                    <DropShadowEffect BlurRadius="18" ShadowDepth="3" Direction="270" Opacity="0.08" Color="#082B63"/>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="FieldLabel" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="FontWeight" Value="Medium"/>
+            <Setter Property="Foreground" Value="{StaticResource PrimaryDark}"/>
+        </Style>
+
+        <Style x:Key="MutedText" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="Foreground" Value="{StaticResource TextMuted}"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+
+        <!-- Dòng báo lỗi: tự ẩn khi rỗng -->
+        <Style x:Key="ErrorText" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#D32F2F"/>
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Margin" Value="2,-6,0,6"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Text, RelativeSource={RelativeSource Self}}" Value="">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- ===================== Ô NHẬP ===================== -->
+        <Style x:Key="FieldInput" TargetType="TextBox">
+            <Setter Property="Height" Value="40"/>
+            <Setter Property="Margin" Value="0,5,0,10"/>
+            <Setter Property="Padding" Value="10,0"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="Foreground" Value="{StaticResource PrimaryDark}"/>
+            <Setter Property="Background" Value="{StaticResource SoftBg}"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="BorderBrush" Value="{StaticResource LineColor}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border x:Name="bd" Background="{TemplateBinding Background}" CornerRadius="8"
+                                BorderThickness="{TemplateBinding BorderThickness}" BorderBrush="{TemplateBinding BorderBrush}">
+                            <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}"
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bd" Property="BorderBrush" Value="#B9C8E0"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                                <Setter TargetName="bd" Property="BorderBrush" Value="{StaticResource PrimaryMid}"/>
+                                <Setter TargetName="bd" Property="Background" Value="White"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="MultiLineInput" TargetType="TextBox" BasedOn="{StaticResource FieldInput}">
+            <Setter Property="Height" Value="84"/>
+            <Setter Property="Padding" Value="10,8"/>
+            <Setter Property="AcceptsReturn" Value="True"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="VerticalContentAlignment" Value="Top"/>
+            <Setter Property="VerticalScrollBarVisibility" Value="Auto"/>
+        </Style>
+
+        <!-- ===================== NÚT ===================== -->
+        <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource GeneralButton}">
+            <Setter Property="Height" Value="40"/>
+            <Setter Property="Padding" Value="18,0"/>
+            <Style.Triggers>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Opacity" Value="0.45"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="OutlineButton" TargetType="Button">
+            <Setter Property="Height" Value="38"/>
+            <Setter Property="Padding" Value="14,0"/>
+            <Setter Property="FontSize" Value="13.5"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Foreground" Value="{StaticResource PrimaryMid}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource LineColor}"/>
+            <Setter Property="Background" Value="White"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="bd" Background="{TemplateBinding Background}" CornerRadius="10"
+                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="{StaticResource SoftBg}"/>
+                                <Setter TargetName="bd" Property="BorderBrush" Value="{StaticResource PrimaryMid}"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.4"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="DangerButton" TargetType="Button" BasedOn="{StaticResource OutlineButton}">
+            <Setter Property="Foreground" Value="#D32F2F"/>
+            <Setter Property="BorderBrush" Value="#F3C5C5"/>
+        </Style>
+
+        <!-- Nút vuông chỉ có icon -->
+        <Style x:Key="IconButton" TargetType="Button" BasedOn="{StaticResource OutlineButton}">
+            <Setter Property="Width" Value="38"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="FontFamily" Value="Segoe MDL2 Assets"/>
+            <Setter Property="FontSize" Value="13"/>
+        </Style>
+
+        <Style x:Key="DangerIconButton" TargetType="Button" BasedOn="{StaticResource IconButton}">
+            <Setter Property="Foreground" Value="#D32F2F"/>
+            <Setter Property="BorderBrush" Value="#F3C5C5"/>
+        </Style>
+
+        <!-- Nút chữ nhỏ không viền (Hằng ngày, Ngày thường, …) -->
+        <Style x:Key="ChipButton" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Foreground" Value="{StaticResource PrimaryMid}"/>
+            <Setter Property="Margin" Value="0,0,6,0"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="bd" Background="#E6EEFB" CornerRadius="12" Padding="10,4">
+                            <ContentPresenter/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="#D3E1F7"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Nút "+" nhỏ ở đầu cột ngày -->
+        <Style x:Key="MiniAddButton" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Width" Value="24"/>
+            <Setter Property="Height" Value="24"/>
+            <Setter Property="ToolTip" Value="Thêm việc cho ngày này"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="bd" Background="Transparent" CornerRadius="6">
+                            <TextBlock x:Name="glyph" FontFamily="Segoe MDL2 Assets" Text="&#xE710;" FontSize="11"
+                                       Foreground="{TemplateBinding Foreground}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="#33FFFFFF"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Tên việc trong lưới tuần: bấm để sửa -->
+        <Style x:Key="TaskTitleButton" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            <Setter Property="ToolTip" Value="Bấm để chỉnh sửa"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="Transparent">
+                            <ContentPresenter/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- ===================== Ô TICK & CÔNG TẮC ===================== -->
+        <Style x:Key="TaskCheck" TargetType="CheckBox">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <Border x:Name="box" Width="18" Height="18" CornerRadius="5" Background="White"
+                                BorderBrush="#B9C8E0" BorderThickness="1.5">
+                            <TextBlock x:Name="mark" FontFamily="Segoe MDL2 Assets" Text="&#xE73E;" FontSize="11"
+                                       Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       Visibility="Collapsed"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="box" Property="BorderBrush" Value="#2E8B57"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="box" Property="Background" Value="#2E8B57"/>
+                                <Setter TargetName="box" Property="BorderBrush" Value="#2E8B57"/>
+                                <Setter TargetName="mark" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="box" Property="Background" Value="#F1F4F9"/>
+                                <Setter TargetName="box" Property="BorderBrush" Value="#DDE6F3"/>
+                                <Setter Property="Cursor" Value="Arrow"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="Switch" TargetType="CheckBox">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Foreground" Value="{StaticResource PrimaryDark}"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <StackPanel Orientation="Horizontal" Background="Transparent">
+                            <Grid Width="40" Height="22" VerticalAlignment="Center">
+                                <Border x:Name="track" CornerRadius="11" Background="#C9D3E3"/>
+                                <Ellipse x:Name="thumb" Width="16" Height="16" Fill="White"
+                                         HorizontalAlignment="Left" Margin="3,0"/>
+                            </Grid>
+                            <ContentPresenter Margin="8,0,0,0" VerticalAlignment="Center"/>
+                        </StackPanel>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="track" Property="Background" Value="#2E8B57"/>
+                                <Setter TargetName="thumb" Property="HorizontalAlignment" Value="Right"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Nút tròn T2 … CN -->
+        <Style x:Key="DayToggle" TargetType="ToggleButton">
+            <Setter Property="Width" Value="44"/>
+            <Setter Property="Height" Value="44"/>
+            <Setter Property="Margin" Value="0,0,8,0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{StaticResource PrimaryMid}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border x:Name="bd" CornerRadius="22" Background="White"
+                                BorderBrush="{StaticResource LineColor}" BorderThickness="1.5">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bd" Property="BorderBrush" Value="{StaticResource PrimaryMid}"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="{StaticResource PrimaryMid}"/>
+                                <Setter TargetName="bd" Property="BorderBrush" Value="{StaticResource PrimaryMid}"/>
+                                <Setter Property="Foreground" Value="White"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Thanh tiến độ mảnh -->
+        <Style x:Key="ThinBar" TargetType="ProgressBar">
+            <Setter Property="Height" Value="6"/>
+            <Setter Property="Minimum" Value="0"/>
+            <Setter Property="Maximum" Value="100"/>
+            <Setter Property="Foreground" Value="#F5A623"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ProgressBar">
+                        <Grid>
+                            <Border x:Name="PART_Track" CornerRadius="3" Background="#E3EAF5"/>
+                            <Border x:Name="PART_Indicator" CornerRadius="3" HorizontalAlignment="Left"
+                                    Background="{TemplateBinding Foreground}"/>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- ===================== DANH SÁCH LỊCH HỌC ===================== -->
+        <Style x:Key="PlanItem" TargetType="ListBoxItem">
+            <Setter Property="Margin" Value="0,0,0,8"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="bd" CornerRadius="12" Padding="14,12" Background="White"
+                                BorderBrush="{StaticResource LineColor}" BorderThickness="1">
+                            <ContentPresenter/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="{StaticResource SoftBg}"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="#EEF4FD"/>
+                                <Setter TargetName="bd" Property="BorderBrush" Value="{StaticResource PrimaryMid}"/>
+                                <Setter TargetName="bd" Property="BorderThickness" Value="1.5"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Chấm + chữ trạng thái -->
+        <Style x:Key="StatusDot" TargetType="Ellipse">
+            <Setter Property="Width" Value="8"/>
+            <Setter Property="Height" Value="8"/>
+            <Setter Property="Fill" Value="#2E8B57"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsActive}" Value="False">
+                    <Setter Property="Fill" Value="#A0AEC0"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- ===================== HỘP THOẠI ===================== -->
+        <!-- Tạo / sửa lịch học -->
+        <DataTemplate DataType="{x:Type vm:PlanEditorViewModel}">
+            <StackPanel Margin="28,24,28,24">
+                <Grid Margin="0,0,0,18">
+                    <TextBlock Text="{Binding DialogTitle}" FontSize="22" FontWeight="Bold"
+                               Foreground="{StaticResource PrimaryDark}"/>
+                    <Button Style="{StaticResource IconButton}" Content="&#xE711;" HorizontalAlignment="Right"
+                            Width="32" Height="32" Command="{Binding CancelCommand}" ToolTip="Đóng"/>
+                </Grid>
+
+                <TextBlock Text="Tên lịch học" Style="{StaticResource FieldLabel}"/>
+                <TextBox Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldInput}"
+                         MaxLength="100"/>
+                <TextBlock Text="{Binding TitleError}" Style="{StaticResource ErrorText}"/>
+
+                <TextBlock Text="Mô tả (không bắt buộc)" Style="{StaticResource FieldLabel}" Margin="0,4,0,0"/>
+                <TextBox Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}"
+                         Style="{StaticResource MultiLineInput}" MaxLength="255"/>
+                <TextBlock Text="{Binding DescriptionError}" Style="{StaticResource ErrorText}"/>
+
+                <Border Background="{StaticResource SoftBg}" CornerRadius="10" Padding="14,10" Margin="0,6,0,0">
+                    <StackPanel>
+                        <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding IsActive}" Content="Đang áp dụng"/>
+                        <TextBlock Style="{StaticResource MutedText}" FontSize="12" Margin="48,4,0,0"
+                                   Text="Tắt nếu bạn muốn tạm dừng lịch học này mà không xóa."/>
+                    </StackPanel>
+                </Border>
+
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,22,0,0">
+                    <Button Content="Hủy" Style="{StaticResource OutlineButton}" Command="{Binding CancelCommand}"
+                            Margin="0,0,10,0" MinWidth="90"/>
+                    <Button Content="{Binding SaveText}" Style="{StaticResource PrimaryButton}"
+                            Command="{Binding SaveCommand}" IsDefault="True" MinWidth="130"/>
+                </StackPanel>
+            </StackPanel>
+        </DataTemplate>
+
+        <!-- Thêm / sửa việc cần làm -->
+        <DataTemplate DataType="{x:Type vm:TaskEditorViewModel}">
+            <StackPanel Margin="28,24,28,24">
+                <Grid Margin="0,0,0,18">
+                    <StackPanel>
+                        <TextBlock Text="{Binding DialogTitle}" FontSize="22" FontWeight="Bold"
+                                   Foreground="{StaticResource PrimaryDark}"/>
+                        <TextBlock Style="{StaticResource MutedText}" Margin="0,2,0,0">
+                            <Run Text="Lịch học:"/> <Run Text="{Binding PlanTitle, Mode=OneWay}" FontWeight="SemiBold"/>
+                        </TextBlock>
+                    </StackPanel>
+                    <Button Style="{StaticResource IconButton}" Content="&#xE711;" HorizontalAlignment="Right"
+                            VerticalAlignment="Top" Width="32" Height="32" Command="{Binding CancelCommand}" ToolTip="Đóng"/>
+                </Grid>
+
+                <TextBlock Text="Tên việc cần làm" Style="{StaticResource FieldLabel}"/>
+                <TextBox Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldInput}"
+                         MaxLength="100"/>
+                <TextBlock Text="{Binding TitleError}" Style="{StaticResource ErrorText}"/>
+
+                <TextBlock Text="Thời lượng (phút)" Style="{StaticResource FieldLabel}" Margin="0,4,0,0"/>
+                <StackPanel Orientation="Horizontal">
+                    <TextBox Text="{Binding DurationText, UpdateSourceTrigger=PropertyChanged}"
+                             Style="{StaticResource FieldInput}" Width="110" MaxLength="3"/>
+                    <ItemsControl ItemsSource="{Binding QuickDurations}" VerticalAlignment="Center" Margin="12,-4,0,0">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal"/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Style="{StaticResource ChipButton}" Content="{Binding}" ContentStringFormat="{}{0}'"
+                                        Command="{Binding DataContext.SetDurationCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                        CommandParameter="{Binding}"/>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+                <TextBlock Text="{Binding DurationError}" Style="{StaticResource ErrorText}"/>
+
+                <Grid Margin="0,4,0,8">
+                    <TextBlock Text="Lặp lại vào" Style="{StaticResource FieldLabel}"/>
+                    <TextBlock Text="{Binding DaysSummary}" FontSize="12.5" FontWeight="SemiBold"
+                               Foreground="{StaticResource PrimaryMid}" HorizontalAlignment="Right"/>
+                </Grid>
+                <ItemsControl ItemsSource="{Binding Days}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal"/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <ToggleButton Style="{StaticResource DayToggle}" Content="{Binding ShortName}"
+                                          ToolTip="{Binding LongName}" IsChecked="{Binding IsSelected}"/>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <StackPanel Orientation="Horizontal" Margin="0,10,0,8">
+                    <Button Style="{StaticResource ChipButton}" Content="Hằng ngày" Command="{Binding SelectEveryDayCommand}"/>
+                    <Button Style="{StaticResource ChipButton}" Content="Ngày thường" Command="{Binding SelectWeekdaysCommand}"/>
+                    <Button Style="{StaticResource ChipButton}" Content="Cuối tuần" Command="{Binding SelectWeekendCommand}"/>
+                </StackPanel>
+                <TextBlock Text="{Binding DaysError}" Style="{StaticResource ErrorText}" Margin="2,0,0,6"/>
+
+                <Grid Margin="0,16,0,0">
+                    <Button Style="{StaticResource DangerButton}" Command="{Binding DeleteCommand}" HorizontalAlignment="Left" Visibility="{Binding IsNew, Converter={StaticResource InvBoolToVis}}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE74D;" Margin="0,2,8,0"/>
+                            <TextBlock Text="Xóa việc"/>
+                        </StackPanel>
+                    </Button>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button Content="Hủy" Style="{StaticResource OutlineButton}" Command="{Binding CancelCommand}"
+                                Margin="0,0,10,0" MinWidth="90"/>
+                        <Button Content="{Binding SaveText}" Style="{StaticResource PrimaryButton}"
+                                Command="{Binding SaveCommand}" IsDefault="True" MinWidth="120"/>
+                    </StackPanel>
+                </Grid>
+            </StackPanel>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- ===================== TIÊU ĐỀ ===================== -->
+        <Grid Grid.Row="0" Margin="2,0,0,16">
+            <StackPanel>
+                <TextBlock Text="Lịch học của tôi" FontSize="24" FontWeight="Bold" Foreground="{StaticResource PrimaryDark}"/>
+                <TextBlock Text="Lên kế hoạch học theo tuần và theo dõi tiến độ của bạn" FontSize="13.5"
+                           Foreground="{StaticResource TextMuted}" Margin="0,2,0,0"/>
+            </StackPanel>
+
+            <!-- Chuỗi ngày học -->
+            <Border HorizontalAlignment="Right" VerticalAlignment="Center" Background="#FFF4DC" CornerRadius="20"
+                    Padding="14,8" Visibility="{Binding HasSelectedPlan, Converter={StaticResource BoolToVis}}">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="🔥" FontSize="16" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                    <TextBlock VerticalAlignment="Center" FontSize="13.5" Foreground="#8A5A00">
+                        <Run Text="{Binding Streak, Mode=OneWay}" FontWeight="Bold" FontSize="16"/>
+                        <Run Text="ngày học liên tiếp"/>
+                    </TextBlock>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- ===================== NỘI DUNG ===================== -->
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="300"/>
+                <ColumnDefinition Width="20"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- ========== CỘT TRÁI: DANH SÁCH LỊCH HỌC ========== -->
+            <Border Grid.Column="0" Style="{StaticResource Card}" Padding="18">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <Grid Margin="2,0,0,12">
+                        <TextBlock Text="Lịch học" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource PrimaryDark}"/>
+                        <TextBlock HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12"
+                                   Foreground="{StaticResource TextMuted}"
+                                   Text="{Binding Plans.Count, StringFormat={}{0} lịch}"/>
+                    </Grid>
+
+                    <Button Grid.Row="1" Style="{StaticResource PrimaryButton}" Command="{Binding CreatePlanCommand}"
+                            Margin="0,0,0,14">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE710;" Margin="0,2,8,0" FontSize="12"/>
+                            <TextBlock Text="Tạo lịch học"/>
+                        </StackPanel>
+                    </Button>
+
+                    <ListBox Grid.Row="2" ItemsSource="{Binding Plans}" SelectedItem="{Binding SelectedPlan}"
+                             ItemContainerStyle="{StaticResource PlanItem}" BorderThickness="0" Background="Transparent"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel>
+                                    <StackPanel.Style>
+                                        <Style TargetType="StackPanel">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsActive}" Value="False">
+                                                    <Setter Property="Opacity" Value="0.6"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </StackPanel.Style>
+
+                                    <TextBlock Text="{Binding Title}" FontSize="14.5" FontWeight="SemiBold"
+                                               Foreground="{StaticResource PrimaryDark}" TextTrimming="CharacterEllipsis"/>
+                                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                        <Ellipse Style="{StaticResource StatusDot}" Margin="0,0,6,0"/>
+                                        <TextBlock Text="{Binding StatusText}" FontSize="11.5" Foreground="{StaticResource TextMuted}"/>
+                                        <TextBlock Text=" · " FontSize="11.5" Foreground="{StaticResource TextMuted}"/>
+                                        <TextBlock Text="{Binding TaskCountText}" FontSize="11.5" Foreground="{StaticResource TextMuted}"/>
+                                    </StackPanel>
+                                    <Grid Margin="0,10,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="40"/>
+                                        </Grid.ColumnDefinitions>
+                                        <ProgressBar Style="{StaticResource ThinBar}" Value="{Binding WeekProgress, Mode=OneWay}"
+                                                     VerticalAlignment="Center"/>
+                                        <TextBlock Grid.Column="1" Text="{Binding WeekProgressText}" FontSize="11.5"
+                                                   FontWeight="SemiBold" Foreground="{StaticResource PrimaryDark}"
+                                                   HorizontalAlignment="Right"/>
+                                    </Grid>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <!-- Chưa có lịch học -->
+                    <TextBlock Grid.Row="2" Style="{StaticResource MutedText}" TextAlignment="Center" Margin="10,30,10,0"
+                               Text="Bạn chưa có lịch học nào. Bấm &quot;Tạo lịch học&quot; để bắt đầu." Visibility="{Binding HasPlans, Converter={StaticResource InvBoolToVis}}"/>
+                </Grid>
+            </Border>
+
+            <!-- ========== CỘT PHẢI: LỊCH ĐANG CHỌN ========== -->
+            <Border Grid.Column="2" Style="{StaticResource Card}">
+                <Grid>
+                    <!-- Chưa chọn lịch nào -->
+                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding HasSelectedPlan, Converter={StaticResource InvBoolToVis}}">
+                        <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xEC92;" FontSize="40"
+                                   Foreground="#B9C8E0" HorizontalAlignment="Center"/>
+                        <TextBlock Text="Chọn hoặc tạo một lịch học để xem việc cần làm theo tuần"
+                                   Style="{StaticResource MutedText}" FontSize="14" Margin="0,12,0,16"/>
+                        <Button Style="{StaticResource PrimaryButton}" Content="Tạo lịch học" Command="{Binding CreatePlanCommand}"
+                                HorizontalAlignment="Center"/>
+                    </StackPanel>
+
+                    <Grid Margin="24,20,24,20" Visibility="{Binding HasSelectedPlan, Converter={StaticResource BoolToVis}}">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+
+                        <!-- Tiêu đề lịch + thao tác -->
+                        <Grid Grid.Row="0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="{Binding SelectedPlan.Title}" FontSize="20" FontWeight="Bold"
+                                               Foreground="{StaticResource PrimaryDark}" VerticalAlignment="Center"/>
+                                    <Border CornerRadius="10" Padding="10,3" Margin="12,0,0,0" VerticalAlignment="Center">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Setter Property="Background" Value="#E7F6EE"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding SelectedPlan.IsActive}" Value="False">
+                                                        <Setter Property="Background" Value="#EEF1F5"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                        <TextBlock Text="{Binding SelectedPlan.StatusText}" FontSize="11.5" FontWeight="SemiBold">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Foreground" Value="#2E8B57"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding SelectedPlan.IsActive}" Value="False">
+                                                            <Setter Property="Foreground" Value="{StaticResource TextMuted}"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </Border>
+                                </StackPanel>
+                                <TextBlock Text="{Binding SelectedPlan.Description}" Style="{StaticResource MutedText}" FontSize="13"
+                                           Margin="0,4,0,0" FontStyle="Italic"
+                                           Visibility="{Binding SelectedPlan.HasDescription, Converter={StaticResource BoolToVis}}"/>
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
+                                <CheckBox Style="{StaticResource Switch}" Content="Đang áp dụng" VerticalAlignment="Center"
+                                          IsChecked="{Binding SelectedPlan.IsActive}" Margin="0,0,16,0"/>
+                                <Button Style="{StaticResource OutlineButton}" Command="{Binding EditPlanCommand}" Margin="0,0,8,0">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE70F;" Margin="0,2,8,0"/>
+                                        <TextBlock Text="Sửa lịch học"/>
+                                    </StackPanel>
+                                </Button>
+                                <Button Style="{StaticResource DangerIconButton}" Content="&#xE74D;"
+                                        Command="{Binding DeletePlanCommand}" ToolTip="Xóa lịch học"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- Thanh tuần + thống kê -->
+                        <Border Grid.Row="1" Background="{StaticResource SoftBg}" CornerRadius="12" Padding="12,10" Margin="0,16,0,0">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button Style="{StaticResource IconButton}" Content="&#xE76B;" Height="34" Width="34"
+                                            Command="{Binding PreviousWeekCommand}" ToolTip="Tuần trước"/>
+                                    <TextBlock Text="{Binding WeekLabel}" FontSize="15" FontWeight="SemiBold" MinWidth="170"
+                                               TextAlignment="Center" Foreground="{StaticResource PrimaryDark}"
+                                               VerticalAlignment="Center" Margin="10,0"/>
+                                    <Button Style="{StaticResource IconButton}" Content="&#xE76C;" Height="34" Width="34"
+                                            Command="{Binding NextWeekCommand}" ToolTip="Tuần sau"/>
+                                    <Button Style="{StaticResource OutlineButton}" Content="Tuần này" Height="34" Margin="10,0,0,0"
+                                            Command="{Binding CurrentWeekCommand}" Visibility="{Binding IsCurrentWeek, Converter={StaticResource InvBoolToVis}}"/>
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <StackPanel VerticalAlignment="Center" Width="180">
+                                        <Grid>
+                                            <TextBlock Text="Tiến độ tuần" FontSize="12" Foreground="{StaticResource TextMuted}"/>
+                                            <TextBlock Text="{Binding WeekProgressText}" FontSize="12" FontWeight="Bold"
+                                                       Foreground="{StaticResource PrimaryDark}" HorizontalAlignment="Right"/>
+                                        </Grid>
+                                        <ProgressBar Style="{StaticResource ThinBar}" Value="{Binding WeekProgress, Mode=OneWay}"
+                                                     Margin="0,6,0,0"/>
+                                    </StackPanel>
+                                    <Rectangle Width="1" Fill="{StaticResource LineColor}" Margin="18,2"/>
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE73E;" Foreground="#2E8B57"
+                                                   Margin="0,2,6,0"/>
+                                        <TextBlock Text="{Binding WeekDoneText}" FontSize="13" FontWeight="SemiBold"
+                                                   Foreground="{StaticResource PrimaryDark}"/>
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="18,0,4,0">
+                                        <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE916;" Foreground="{StaticResource PrimaryMid}"
+                                                   Margin="0,2,6,0"/>
+                                        <TextBlock Text="{Binding WeekMinutesText}" FontSize="13" FontWeight="SemiBold"
+                                                   Foreground="{StaticResource PrimaryDark}"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <!-- Thông báo: tạm dừng / chưa có việc -->
+                        <StackPanel Grid.Row="2">
+                            <Border Background="#FFF8E6" BorderBrush="#F6DFA6" BorderThickness="1" CornerRadius="10"
+                                    Padding="12,8" Margin="0,12,0,0">
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SelectedPlan.IsActive}" Value="False">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
+                                <TextBlock FontSize="12.5" Foreground="#8A5A00" TextWrapping="Wrap"
+                                           Text="Lịch học này đang tạm dừng và sẽ không xuất hiện trong việc cần làm hôm nay. Bật &quot;Đang áp dụng&quot; để tiếp tục."/>
+                            </Border>
+                            <Border Background="#EEF4FD" CornerRadius="10" Padding="12,8" Margin="0,12,0,0" Visibility="{Binding HasTasks, Converter={StaticResource InvBoolToVis}}">
+                                <TextBlock FontSize="12.5" Foreground="{StaticResource PrimaryMid}" TextWrapping="Wrap"
+                                           Text="Lịch học chưa có việc nào. Bấm &quot;Thêm việc cần làm&quot; hoặc dấu + ở mỗi ngày để bắt đầu."/>
+                            </Border>
+                        </StackPanel>
+
+                        <!-- Lưới 7 ngày -->
+                        <ItemsControl Grid.Row="3" ItemsSource="{Binding Days}" Margin="-4,14,-4,0">
+                            <ItemsControl.Style>
+                                <Style TargetType="ItemsControl">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding SelectedPlan.IsActive}" Value="False">
+                                            <Setter Property="Opacity" Value="0.55"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </ItemsControl.Style>
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <UniformGrid Columns="7" Rows="1"/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border x:Name="dayCard" Margin="4,0" CornerRadius="12" Background="{StaticResource SoftBg}"
+                                            BorderBrush="{StaticResource LineColor}" BorderThickness="1" ClipToBounds="True">
+                                        <Grid>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="*"/>
+                                                <RowDefinition Height="Auto"/>
+                                            </Grid.RowDefinitions>
+
+                                            <!-- Đầu cột: thứ + ngày + nút thêm -->
+                                            <Border x:Name="dayHeader" CornerRadius="11,11,0,0" Padding="12,10,8,8">
+                                                <StackPanel>
+                                                    <Grid>
+                                                        <StackPanel>
+                                                            <TextBlock x:Name="dayName" Text="{Binding DayName}" FontSize="13.5"
+                                                                       FontWeight="SemiBold" Foreground="{StaticResource PrimaryDark}"/>
+                                                            <TextBlock x:Name="dayDate" Text="{Binding DateText}" FontSize="11.5"
+                                                                       Foreground="{StaticResource TextMuted}"/>
+                                                        </StackPanel>
+                                                        <Button x:Name="addBtn" Style="{StaticResource MiniAddButton}"
+                                                                Foreground="{StaticResource PrimaryMid}"
+                                                                HorizontalAlignment="Right" VerticalAlignment="Top"
+                                                                Command="{Binding DataContext.AddTaskCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                                CommandParameter="{Binding}"/>
+                                                    </Grid>
+                                                    <ProgressBar x:Name="dayBar" Style="{StaticResource ThinBar}" Height="4"
+                                                                 Value="{Binding Progress, Mode=OneWay}" Margin="0,8,4,0"/>
+                                                </StackPanel>
+                                            </Border>
+
+                                            <!-- Danh sách việc trong ngày -->
+                                            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="8,4,8,0">
+                                                <ItemsControl ItemsSource="{Binding Tasks}">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <Border Background="White" CornerRadius="8" Padding="8,8,8,8" Margin="0,0,0,6"
+                                                                    BorderBrush="{StaticResource LineColor}" BorderThickness="1">
+                                                                <Grid>
+                                                                    <Grid.ColumnDefinitions>
+                                                                        <ColumnDefinition Width="Auto"/>
+                                                                        <ColumnDefinition Width="*"/>
+                                                                    </Grid.ColumnDefinitions>
+                                                                    <CheckBox Style="{StaticResource TaskCheck}" VerticalAlignment="Top" Margin="0,1,8,0"
+                                                                              IsChecked="{Binding IsDone}" IsEnabled="{Binding CanCheck}"
+                                                                              ToolTip="Đánh dấu đã hoàn thành"/>
+                                                                    <Button Grid.Column="1" Style="{StaticResource TaskTitleButton}"
+                                                                            Command="{Binding DataContext.EditTaskCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                                            CommandParameter="{Binding}">
+                                                                        <StackPanel>
+                                                                            <TextBlock x:Name="taskTitle" Text="{Binding Title}" FontSize="12.5"
+                                                                                       FontWeight="Medium" TextWrapping="Wrap"
+                                                                                       Foreground="{StaticResource PrimaryDark}"/>
+                                                                            <StackPanel Orientation="Horizontal" Margin="0,3,0,0">
+                                                                                <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE916;" FontSize="10"
+                                                                                           Foreground="{StaticResource TextMuted}" Margin="0,2,4,0"/>
+                                                                                <TextBlock Text="{Binding DurationText}" FontSize="11"
+                                                                                           Foreground="{StaticResource TextMuted}"/>
+                                                                            </StackPanel>
+                                                                        </StackPanel>
+                                                                    </Button>
+                                                                </Grid>
+                                                            </Border>
+                                                            <DataTemplate.Triggers>
+                                                                <DataTrigger Binding="{Binding IsDone}" Value="True">
+                                                                    <Setter TargetName="taskTitle" Property="TextDecorations" Value="Strikethrough"/>
+                                                                    <Setter TargetName="taskTitle" Property="Foreground" Value="{StaticResource TextMuted}"/>
+                                                                </DataTrigger>
+                                                            </DataTemplate.Triggers>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </ScrollViewer>
+
+                                            <!-- Ngày nghỉ -->
+                                            <StackPanel Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center"
+                                                        Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}">
+                                                <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE708;" FontSize="20"
+                                                           Foreground="#C9D3E3" HorizontalAlignment="Center"/>
+                                                <TextBlock Text="Ngày nghỉ" FontSize="12" Foreground="#A0AEC0" Margin="0,6,0,0"/>
+                                            </StackPanel>
+
+                                            <!-- Tổng kết ngày -->
+                                            <Border Grid.Row="2" BorderBrush="{StaticResource LineColor}" BorderThickness="0,1,0,0"
+                                                    Padding="10,7">
+                                                <TextBlock x:Name="summary" Text="{Binding SummaryText}" FontSize="11"
+                                                           Foreground="{StaticResource TextMuted}" TextTrimming="CharacterEllipsis"/>
+                                            </Border>
+                                        </Grid>
+                                    </Border>
+
+                                    <DataTemplate.Triggers>
+                                        <!-- Hôm nay: đầu cột màu xanh đậm -->
+                                        <DataTrigger Binding="{Binding IsToday}" Value="True">
+                                            <Setter TargetName="dayCard" Property="BorderBrush" Value="{StaticResource PrimaryMid}"/>
+                                            <Setter TargetName="dayCard" Property="BorderThickness" Value="1.5"/>
+                                            <Setter TargetName="dayCard" Property="Background" Value="#F4F8FF"/>
+                                            <Setter TargetName="dayHeader" Property="Background" Value="{StaticResource PrimaryMid}"/>
+                                            <Setter TargetName="dayName" Property="Foreground" Value="White"/>
+                                            <Setter TargetName="dayDate" Property="Foreground" Value="#C9D8F2"/>
+                                            <Setter TargetName="addBtn" Property="Foreground" Value="White"/>
+                                        </DataTrigger>
+                                        <!-- Xong hết việc trong ngày -->
+                                        <DataTrigger Binding="{Binding IsComplete}" Value="True">
+                                            <Setter TargetName="dayBar" Property="Foreground" Value="#2E8B57"/>
+                                            <Setter TargetName="summary" Property="Foreground" Value="#2E8B57"/>
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <!-- Chân: thêm việc -->
+                        <Grid Grid.Row="4" Margin="0,14,0,0">
+                            <Button Style="{StaticResource OutlineButton}" Command="{Binding AddTaskCommand}" HorizontalAlignment="Left">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE710;" Margin="0,2,8,0" FontSize="12"/>
+                                    <TextBlock Text="Thêm việc cần làm"/>
+                                </StackPanel>
+                            </Button>
+                            <TextBlock HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12"
+                                       Foreground="{StaticResource TextMuted}"
+                                       Text="Bấm vào tên việc để chỉnh sửa · Chỉ đánh dấu được những ngày đã qua và hôm nay"/>
+                        </Grid>
+                    </Grid>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- ===================== LỚP PHỦ HỘP THOẠI ===================== -->
+        <Grid Grid.RowSpan="2" Background="#73082B63"
+              Visibility="{Binding IsDialogOpen, Converter={StaticResource BoolToVis}}">
+            <Border Style="{StaticResource Card}" Width="560" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <ContentControl Content="{Binding Dialog}" Focusable="False"/>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

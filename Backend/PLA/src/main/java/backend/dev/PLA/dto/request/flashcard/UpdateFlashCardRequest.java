@@ -24,4 +24,10 @@ public class UpdateFlashCardRequest {
 
     @Size(max = 1000, message = "FLASHCARD_EXAMPLE_SIZE")
     String example;
+
+    @Size(max = 100, message = "FLASHCARD_PHONETIC_SIZE")
+    String phonetic;
+
+    @Size(max = 1000, message = "FLASHCARD_EXAMPLE_MEANING_SIZE")
+    String exampleMeaning;
 }

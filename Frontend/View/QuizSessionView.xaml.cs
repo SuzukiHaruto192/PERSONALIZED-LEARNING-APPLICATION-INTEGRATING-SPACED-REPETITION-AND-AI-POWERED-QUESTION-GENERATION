@@ -15,11 +15,33 @@ namespace Frontend.View
             InitializeComponent();
             DataContextChanged += (_, e) =>
             {
-                if (viewModel != null) viewModel.ScrollToQuestionRequested -= ScrollToQuestion;
+                Detach();
                 viewModel = e.NewValue as QuizSessionViewModel;
-                if (viewModel != null) viewModel.ScrollToQuestionRequested += ScrollToQuestion;
+                if (viewModel != null)
+                {
+                    viewModel.ScrollToQuestionRequested += ScrollToQuestion;
+                    viewModel.PassageChanged += ScrollAllToTop;
+                }
             };
-            Unloaded += (_, _) => { if (viewModel != null) viewModel.ScrollToQuestionRequested -= ScrollToQuestion; };
+            Unloaded += (_, _) => Detach();
+        }
+
+        private void Detach()
+        {
+            if (viewModel == null) return;
+            viewModel.ScrollToQuestionRequested -= ScrollToQuestion;
+            viewModel.PassageChanged -= ScrollAllToTop;
+        }
+
+        // Đổi đoạn (bấm tab hoặc Phần trước / Phần sau): cả đoạn văn lẫn danh sách câu hỏi về đầu
+        private void ScrollAllToTop()
+        {
+            // Đợi danh sách câu của đoạn mới dựng xong rồi mới cuộn
+            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
+            {
+                foreach (var scroll in new[] { passageScroll, readingScroll, listeningScroll, grammarScroll })
+                    scroll.ScrollToTop();
+            });
         }
 
         // Cuộn tới thẻ câu hỏi khi bấm số câu ở bảng bên phải

@@ -19,6 +19,8 @@ public class DeckFlashCardResponse {
     String frontContent;
     String backContent;
     String example;
+    String phonetic;
+    String exampleMeaning;
     Long sourcePassageId;
     FsrsState fsrsState;
     Integer lapses;

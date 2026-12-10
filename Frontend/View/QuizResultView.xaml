@@ -4,6 +4,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:local="clr-namespace:Frontend.View"
+             xmlns:vm="clr-namespace:Frontend.ViewModel.LearnWithAI"
              mc:Ignorable="d"
              d:DesignHeight="760" d:DesignWidth="1300"
              FontFamily="Segoe UI">
@@ -13,6 +14,11 @@
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="Styles/QuizStyles.xaml"/>
             </ResourceDictionary.MergedDictionaries>
+
+            <!-- Hộp thoại lưu từ vào flashcard -->
+            <DataTemplate DataType="{x:Type vm:QuickAddFlashcardViewModel}">
+                <local:QuickAddFlashcardView/>
+            </DataTemplate>
 
             <local:ProgressToArcConverter x:Key="ArcConverter"/>
 
@@ -340,18 +346,31 @@
                                         <Border Background="{StaticResource SoftBg}" CornerRadius="12" Padding="16,10" Margin="0,0,0,12"
                                                 Visibility="{Binding HasContent, Converter={StaticResource BoolToVis}}">
                                             <StackPanel>
-                                                <Grid>
+                                                <DockPanel>
+                                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                                        <!-- Bôi đen từ lạ rồi bấm để lưu thành flashcard -->
+                                                        <Button Style="{StaticResource SaveWordButton}" Content="＋ Lưu từ vào flashcard"
+                                                                Margin="0,0,8,0" Command="{Binding SaveWordCommand}">
+                                                            <Button.Visibility>
+                                                                <MultiBinding Converter="{StaticResource AllTrueToVis}">
+                                                                    <Binding Path="CanSaveWords"/>
+                                                                    <Binding Path="IsContentExpanded"/>
+                                                                </MultiBinding>
+                                                            </Button.Visibility>
+                                                        </Button>
+                                                        <Button Content="{Binding ToggleText}" Style="{StaticResource OutlineButton}" Height="30"
+                                                                Command="{Binding ToggleContentCommand}"/>
+                                                    </StackPanel>
                                                     <TextBlock Text="{Binding Title}" FontSize="13.5" FontWeight="SemiBold"
                                                                Foreground="{StaticResource PrimaryDark}" VerticalAlignment="Center"/>
-                                                    <Button Content="{Binding ToggleText}" Style="{StaticResource OutlineButton}" Height="30"
-                                                            HorizontalAlignment="Right" Command="{Binding ToggleContentCommand}"/>
-                                                </Grid>
+                                                </DockPanel>
                                                 <StackPanel Visibility="{Binding IsContentExpanded, Converter={StaticResource BoolToVis}}"
                                                             Margin="0,10,0,4">
                                                     <local:AudioPlayer Source="{Binding AudioUrl}" Margin="0,0,0,10"
                                                                        Visibility="{Binding HasAudio, Converter={StaticResource BoolToVis}}"/>
-                                                    <TextBlock Text="{Binding Content}" FontSize="14" TextWrapping="Wrap" LineHeight="24"
-                                                               Foreground="#1F2A44"/>
+                                                    <TextBox Style="{StaticResource SelectableText}" Text="{Binding Content, Mode=OneWay}"
+                                                             FontSize="14" TextBlock.LineHeight="24"
+                                                             local:SelectionHelper.SelectedText="{Binding SelectedPhrase, Mode=OneWayToSource}"/>
                                                 </StackPanel>
                                             </StackPanel>
                                         </Border>
@@ -373,5 +392,12 @@
                 </ScrollViewer>
             </Grid>
         </Border>
+
+        <!-- Thông báo đã lưu flashcard + hộp thoại lưu từ (phủ cả màn hình) -->
+        <Border Grid.RowSpan="2" Style="{StaticResource ToastBorder}"
+                Visibility="{Binding WordSaver.HasNotice, Converter={StaticResource BoolToVis}}">
+            <TextBlock Text="{Binding WordSaver.Notice}" FontSize="13" FontWeight="SemiBold" Foreground="#1E7B45"/>
+        </Border>
+        <ContentControl Grid.RowSpan="2" Content="{Binding WordSaver.Dialog}" Focusable="False"/>
     </Grid>
 </UserControl>

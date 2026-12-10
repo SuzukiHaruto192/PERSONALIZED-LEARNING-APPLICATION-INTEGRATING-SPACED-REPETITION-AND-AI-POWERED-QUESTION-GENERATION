@@ -4,6 +4,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:local="clr-namespace:Frontend.View"
+             xmlns:vm="clr-namespace:Frontend.ViewModel.LearnWithAI"
              mc:Ignorable="d"
              d:DesignHeight="760" d:DesignWidth="1300"
              FontFamily="Segoe UI">
@@ -13,6 +14,11 @@
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="Styles/QuizStyles.xaml"/>
             </ResourceDictionary.MergedDictionaries>
+
+            <!-- Hộp thoại lưu từ vào flashcard -->
+            <DataTemplate DataType="{x:Type vm:QuickAddFlashcardViewModel}">
+                <local:QuickAddFlashcardView/>
+            </DataTemplate>
 
             <!-- Tab chọn đoạn văn / bài nghe -->
             <Style x:Key="PassageTab" TargetType="Button">
@@ -247,7 +253,7 @@
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
-                <Button Style="{StaticResource IconButton}" Content="&#xE72B;" ToolTip="Thoát bài làm"
+                <Button Style="{StaticResource IconButton}" Content="&#xE72B;" ToolTip="Thoát (câu trả lời được lưu nháp để làm tiếp sau)"
                         Command="{Binding ExitCommand}" VerticalAlignment="Center"/>
 
                 <StackPanel Grid.Column="1" Margin="16,0" VerticalAlignment="Center">
@@ -268,14 +274,32 @@
                             <TextBlock Text="{Binding DifficultyText}" Style="{StaticResource TagText}" Foreground="{StaticResource TextMuted}"/>
                         </Border>
                     </StackPanel>
+                    <!-- Vừa khôi phục bài làm dở -->
+                    <TextBlock Text="{Binding RestoredText}" FontSize="12" Foreground="#2E8B57" Margin="0,6,0,0">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding RestoredText}" Value="">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
                 </StackPanel>
 
-                <!-- Thời gian -->
-                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,24,0">
-                    <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE916;" FontSize="16" Foreground="{StaticResource PrimaryMid}"
-                               VerticalAlignment="Center" Margin="0,0,8,0"/>
-                    <TextBlock Text="{Binding ElapsedText}" FontSize="17" FontWeight="SemiBold" FontFamily="Consolas"
-                               Foreground="{StaticResource PrimaryDark}" VerticalAlignment="Center"/>
+                <!-- Thời gian + trạng thái lưu nháp -->
+                <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="0,0,24,0">
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE916;" FontSize="16" Foreground="{StaticResource PrimaryMid}"
+                                   VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <TextBlock Text="{Binding ElapsedText}" FontSize="17" FontWeight="SemiBold" FontFamily="Consolas"
+                                   Foreground="{StaticResource PrimaryDark}" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,3,0,0">
+                        <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE753;" FontSize="11" Foreground="#9AA8C2" Margin="0,1,5,0"/>
+                        <TextBlock Text="{Binding DraftStatusText}" FontSize="11" Foreground="#9AA8C2"/>
+                    </StackPanel>
                 </StackPanel>
 
                 <!-- Tiến độ -->
@@ -343,12 +367,18 @@
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
                         <Border Background="{StaticResource SoftBg}" CornerRadius="12" Padding="4">
-                            <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="18,14">
+                            <ScrollViewer x:Name="passageScroll" VerticalScrollBarVisibility="Auto" Padding="18,14">
                                 <StackPanel>
-                                    <TextBlock Text="{Binding SelectedPassage.TabTitle}" FontSize="12" FontWeight="SemiBold"
-                                               Foreground="{StaticResource TextMuted}" Margin="0,0,0,10"/>
-                                    <TextBlock Text="{Binding SelectedPassage.Content}" FontSize="15" TextWrapping="Wrap"
-                                               LineHeight="27" Foreground="#1F2A44"/>
+                                    <DockPanel Margin="0,0,0,10">
+                                        <Button DockPanel.Dock="Right" Style="{StaticResource SaveWordButton}"
+                                                Content="＋ Lưu từ vào flashcard" Command="{Binding SaveWordCommand}"/>
+                                        <TextBlock Text="{Binding SelectedPassage.TabTitle}" FontSize="12" FontWeight="SemiBold"
+                                                   VerticalAlignment="Center" Foreground="{StaticResource TextMuted}"/>
+                                    </DockPanel>
+                                    <!-- Bôi đen từ lạ rồi bấm "Lưu từ vào flashcard" -->
+                                    <TextBox Style="{StaticResource SelectableText}" Text="{Binding SelectedPassage.Content, Mode=OneWay}"
+                                             FontSize="15" TextBlock.LineHeight="27"
+                                             local:SelectionHelper.SelectedText="{Binding SelectedPhrase, Mode=OneWayToSource}"/>
                                 </StackPanel>
                             </ScrollViewer>
                         </Border>
@@ -371,10 +401,15 @@
                             <Border Background="#FFF8E6" CornerRadius="12" Padding="16,12"
                                     Visibility="{Binding SelectedPassage.HasAudio, Converter={StaticResource InvBoolToVis}}">
                                 <StackPanel>
-                                    <TextBlock Text="Bài nghe này chưa có audio, bạn đọc lời thoại bên dưới:" FontSize="12.5"
-                                               FontWeight="SemiBold" Foreground="#8A5A00"/>
-                                    <TextBlock Text="{Binding SelectedPassage.Content}" FontSize="14" TextWrapping="Wrap"
-                                               LineHeight="24" Foreground="#1F2A44" Margin="0,8,0,0"/>
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" Style="{StaticResource SaveWordButton}"
+                                                Content="＋ Lưu từ vào flashcard" Command="{Binding SaveWordCommand}"/>
+                                        <TextBlock Text="Bài nghe này chưa có audio, bạn đọc lời thoại bên dưới:" FontSize="12.5"
+                                                   FontWeight="SemiBold" Foreground="#8A5A00" VerticalAlignment="Center"/>
+                                    </DockPanel>
+                                    <TextBox Style="{StaticResource SelectableText}" Text="{Binding SelectedPassage.Content, Mode=OneWay}"
+                                             FontSize="14" TextBlock.LineHeight="24" Margin="0,8,0,0"
+                                             local:SelectionHelper.SelectedText="{Binding SelectedPhrase, Mode=OneWayToSource}"/>
                                 </StackPanel>
                             </Border>
                         </StackPanel>
@@ -470,5 +505,12 @@
                 </DockPanel>
             </Border>
         </Grid>
+
+        <!-- Thông báo đã lưu flashcard + hộp thoại lưu từ (phủ cả màn hình) -->
+        <Border Grid.RowSpan="2" Style="{StaticResource ToastBorder}"
+                Visibility="{Binding WordSaver.HasNotice, Converter={StaticResource BoolToVis}}">
+            <TextBlock Text="{Binding WordSaver.Notice}" FontSize="13" FontWeight="SemiBold" Foreground="#1E7B45"/>
+        </Border>
+        <ContentControl Grid.RowSpan="2" Content="{Binding WordSaver.Dialog}" Focusable="False"/>
     </Grid>
 </UserControl>

@@ -13,4 +13,6 @@ public interface DeckStatsView {
     Long getReview();
 
     Long getRelearning();
+
+    Long getNewIntroducedToday();
 }

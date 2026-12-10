@@ -13,6 +13,7 @@ import backend.dev.PLA.exceptions.AppException;
 import backend.dev.PLA.exceptions.ErrorCode;
 import backend.dev.PLA.mapper.FlashCardDeckMapper;
 import backend.dev.PLA.mapper.FlashCardMapper;
+import backend.dev.PLA.repositories.flashcard.DeckStatsRowView;
 import backend.dev.PLA.repositories.flashcard.DeckStatsView;
 import backend.dev.PLA.repositories.flashcard.FlashCardDeckRepository;
 import backend.dev.PLA.repositories.flashcard.FlashCardDetailRepository;
@@ -22,6 +23,9 @@ import backend.dev.PLA.security.CustomUserDetail;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -40,11 +44,60 @@ public class FlashCardDeckService {
     UserRepository userRepository;
     FlashCardDeckMapper flashCardDeckMapper;
     FlashCardMapper flashCardMapper;
+    FlashCardStudySettings studySettings;
     Clock clock;
 
+    /** Deck của tôi (tạo sau đứng trước) kèm thống kê thẻ và số thẻ của phiên học hôm nay. */
+    @Transactional(readOnly = true)
     public List<FlashCardDeckResponse> getMyDecks(CustomUserDetail userDetail) {
-        return flashCardDeckMapper.modelsToResponses(
-                flashCardDeckRepository.findAllByUser_IdOrderByCreatedAtDesc(userDetail.getId()));
+        Long userId = userDetail.getId();
+        Map<Long, DeckStatsRowView> statsByDeck = getStatsByDeck(userId);
+
+        List<FlashCardDeckResponse> decks = flashCardDeckMapper.modelsToResponses(getOwnedDecks(userId));
+        decks.forEach(deck -> deck.setStats(toStatsResponse(statsByDeck.get(deck.getId()))));
+        return decks;
+    }
+
+    /** Mọi deck của user, tạo sau đứng trước. */
+    public List<FlashCardDeck> getOwnedDecks(Long userId) {
+        return flashCardDeckRepository.findAllByUser_IdOrderByCreatedAtDesc(userId);
+    }
+
+    /** Thống kê theo deck (deck chưa có thẻ không có trong map). */
+    public Map<Long, DeckStatsRowView> getStatsByDeck(Long userId) {
+        return flashCardDetailRepository.countStatsByUser(userId, LocalDate.now(clock)).stream()
+                .collect(Collectors.toMap(DeckStatsRowView::getDeckId, Function.identity()));
+    }
+
+    /** Số thẻ mới còn được học hôm nay của một deck theo giới hạn mỗi ngày. */
+    public long newAvailableToday(DeckStatsView stats) {
+        if (stats == null) {
+            return 0;
+        }
+        long remaining = Math.max(0, studySettings.getNewCardsPerDay() - nz(stats.getNewIntroducedToday()));
+        return Math.min(nz(stats.getNewCards()), remaining);
+    }
+
+    private DeckStatsResponse toStatsResponse(DeckStatsView stats) {
+        if (stats == null) {
+            return DeckStatsResponse.builder().build();
+        }
+        long newAvailable = newAvailableToday(stats);
+        return DeckStatsResponse.builder()
+                .totalCards(nz(stats.getTotalCards()))
+                .dueToday(nz(stats.getDueToday()))
+                .newCards(nz(stats.getNewCards()))
+                .learning(nz(stats.getLearning()))
+                .review(nz(stats.getReview()))
+                .relearning(nz(stats.getRelearning()))
+                .newIntroducedToday(nz(stats.getNewIntroducedToday()))
+                .newAvailableToday(newAvailable)
+                .studyToday(nz(stats.getDueToday()) + newAvailable)
+                .build();
+    }
+
+    private static long nz(Long value) {
+        return value == null ? 0 : value;
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -80,14 +133,7 @@ public class FlashCardDeckService {
                 .name(deck.getName())
                 .description(deck.getDescription())
                 .createdAt(deck.getCreatedAt())
-                .stats(DeckStatsResponse.builder()
-                        .totalCards(stats.getTotalCards())
-                        .dueToday(stats.getDueToday())
-                        .newCards(stats.getNewCards())
-                        .learning(stats.getLearning())
-                        .review(stats.getReview())
-                        .relearning(stats.getRelearning())
-                        .build())
+                .stats(toStatsResponse(stats))
                 .build();
     }
 

@@ -2,6 +2,7 @@ package backend.dev.PLA.repositories.flashcard;
 
 import backend.dev.PLA.entities.flashcard.FlashCardDetail;
 import backend.dev.PLA.entities.flashcard.FlashCardDetailId;
+import backend.dev.PLA.enums.FsrsState;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
@@ -63,11 +64,39 @@ public interface FlashCardDetailRepository extends JpaRepository<FlashCardDetail
                            COUNT(*) FILTER (WHERE fsrs_state = 'NEW')        AS "newCards",
                            COUNT(*) FILTER (WHERE fsrs_state = 'LEARNING')   AS "learning",
                            COUNT(*) FILTER (WHERE fsrs_state = 'REVIEW')     AS "review",
-                           COUNT(*) FILTER (WHERE fsrs_state = 'RELEARNING') AS "relearning"
+                           COUNT(*) FILTER (WHERE fsrs_state = 'RELEARNING') AS "relearning",
+                           COUNT(*) FILTER (WHERE first_review = :today)     AS "newIntroducedToday"
                     FROM flashcard_detail
                     WHERE deck_id = :deckId
                     """, nativeQuery = true)
     DeckStatsView countStatsByDeck(@Param("deckId") Long deckId, @Param("today") LocalDate today);
+
+    /** Thống kê mọi deck của user trong 1 truy vấn (deck chưa có thẻ không nằm trong kết quả). */
+    @Query(value = """
+                    SELECT deck_id                                           AS "deckId",
+                           COUNT(*)                                          AS "totalCards",
+                           COUNT(*) FILTER (WHERE next_review <= :today)     AS "dueToday",
+                           COUNT(*) FILTER (WHERE fsrs_state = 'NEW')        AS "newCards",
+                           COUNT(*) FILTER (WHERE fsrs_state = 'LEARNING')   AS "learning",
+                           COUNT(*) FILTER (WHERE fsrs_state = 'REVIEW')     AS "review",
+                           COUNT(*) FILTER (WHERE fsrs_state = 'RELEARNING') AS "relearning",
+                           COUNT(*) FILTER (WHERE first_review = :today)     AS "newIntroducedToday"
+                    FROM flashcard_detail
+                    WHERE deck_id IN (SELECT id FROM flashcard_decks WHERE user_id = :userId)
+                    GROUP BY deck_id
+                    """, nativeQuery = true)
+    List<DeckStatsRowView> countStatsByUser(@Param("userId") Long userId, @Param("today") LocalDate today);
+
+    /** Thẻ mới (chưa ôn lần nào) của deck, thêm vào trước đứng trước; số lượng theo {@code pageable}. */
+    @Query("""
+            SELECT d FROM FlashCardDetail d
+            JOIN FETCH d.flashCard
+            JOIN FETCH d.deck
+            WHERE d.deck.id = :deckId AND d.fsrsState = :state
+            ORDER BY d.addedAt ASC, d.id.flashcardId ASC
+            """)
+    List<FlashCardDetail> findByDeckIdAndState(
+            @Param("deckId") Long deckId, @Param("state") FsrsState state, Pageable pageable);
 
     /** Id các thẻ (trong {@code flashCardIds}) đã có trong deck. */
     @Query("SELECT d.id.flashcardId FROM FlashCardDetail d "

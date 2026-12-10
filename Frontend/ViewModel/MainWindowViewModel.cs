@@ -63,7 +63,7 @@ namespace Frontend.ViewModel
             ShowMainScreenCommand = new RelayCommand(async _ =>
             {
                 CurrentView = _mainScreenVM;
-                await _mainScreenVM.LoadNewestResultsAsync();
+                await _mainScreenVM.LoadAsync();    // kết quả mới nhất + số thẻ flashcard cần học
             });
             ShowLearnWithAICommand = new RelayCommand(async _ =>
             {
@@ -84,7 +84,33 @@ namespace Frontend.ViewModel
                 await _learnWithAIVM.RetryAsync(quiz);
             };
             _statisticsVM.NewQuizRequested += () => ShowLearnWithAICommand.Execute(null);
-            ShowLearnWithFlashcardCommand = new RelayCommand(_ => CurrentView = _learnWithFlashcardVM);
+            _statisticsVM.ContinueQuizRequested += async quizId =>
+            {
+                CurrentView = _learnWithAIVM;
+                await _learnWithAIVM.LoadAsync();
+                await _learnWithAIVM.ContinueQuizAsync(quizId);
+            };
+            ShowLearnWithFlashcardCommand = new RelayCommand(async _ =>
+            {
+                CurrentView = _learnWithFlashcardVM;
+                await _learnWithFlashcardVM.LoadAsync();
+            });
+
+            // Màn hình chính: "Ôn ngay" mở phiên học của mọi bộ thẻ
+            _mainScreenVM.ReviewFlashcardsRequested += async () =>
+            {
+                CurrentView = _learnWithFlashcardVM;
+                await _learnWithFlashcardVM.LoadAsync();
+                await _learnWithFlashcardVM.StartReviewAsync(null);
+            };
+            _mainScreenVM.OpenFlashcardsRequested += () => ShowLearnWithFlashcardCommand.Execute(null);
+            // Màn hình chính: "Xem chi tiết" một kết quả gần đây
+            _mainScreenVM.OpenResultRequested += async result =>
+            {
+                CurrentView = _statisticsVM;
+                await _statisticsVM.LoadAsync();
+                await _statisticsVM.OpenDetailAsync(result);
+            };
             ShowAccountCommand = new RelayCommand(async _ =>
             {
                 CurrentView = _accountVM;
@@ -96,7 +122,7 @@ namespace Frontend.ViewModel
             _accountVM.LoggedOut += () => LoggedOut?.Invoke();
 
             CurrentView = _mainScreenVM;
-            _ = _mainScreenVM.LoadNewestResultsAsync();
+            _ = _mainScreenVM.LoadAsync();
         }
     }
 }

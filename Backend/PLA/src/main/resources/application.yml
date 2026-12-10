@@ -38,6 +38,10 @@ ldq:
 app:
   # Múi giờ nghiệp vụ (TimeConfig): xác định "hôm nay" cho lịch ôn FSRS, thẻ / topic đến hạn
   timezone: ${APP_TIMEZONE:Asia/Ho_Chi_Minh}
+  flashcard:
+    # Phiên học: số thẻ mới tối đa học lần đầu mỗi ngày (tính riêng từng deck) và số thẻ đến hạn tối đa mỗi phiên
+    new-cards-per-day: ${FLASHCARD_NEW_CARDS_PER_DAY:20}
+    max-due-per-session: ${FLASHCARD_MAX_DUE_PER_SESSION:200}
   attempt:
     # Lượt làm bài chưa nộp quá số ngày này sẽ bị job dọn lúc 3h sáng xoá (AbandonedAttemptCleanupJob)
     abandon-after-days: ${ATTEMPT_ABANDON_AFTER_DAYS:7}

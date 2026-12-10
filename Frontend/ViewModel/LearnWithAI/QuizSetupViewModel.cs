@@ -12,7 +12,10 @@ namespace Frontend.ViewModel.LearnWithAI
         public string Name { get; }
         public string NameEn { get; }
         public string? Level { get; }
+        public bool HasLevel => !string.IsNullOrWhiteSpace(Level);
+        public bool HasNameEn => !string.IsNullOrWhiteSpace(NameEn) && NameEn != Name;
         public string ToolTip => string.IsNullOrWhiteSpace(NameEn) ? Name : $"{Name} · {NameEn}";
+        public TopicGroupOption? Group { get; set; }
 
         public TopicOption(TopicDto dto)
         {
@@ -26,11 +29,27 @@ namespace Frontend.ViewModel.LearnWithAI
         public bool IsSelected { get => _isSelected; set => SetProperty(ref _isSelected, value); }
     }
 
-    public class TopicGroupOption
+    // Một nhóm chủ đề (tab ngang phía trên danh sách chủ đề)
+    public class TopicGroupOption : BaseViewModel
     {
         public string Name { get; init; } = "";
         public string Icon { get; init; } = "";
         public List<TopicOption> Topics { get; init; } = new();
+        public int Count => Topics.Count;
+
+        private bool _isSelected;
+        public bool IsSelected { get => _isSelected; set => SetProperty(ref _isSelected, value); }
+
+        // Chủ đề đang chọn nằm trong nhóm này (hiện chấm nhỏ trên tab khi đang xem nhóm khác)
+        private bool _containsSelection;
+        public bool ContainsSelection { get => _containsSelection; set => SetProperty(ref _containsSelection, value); }
+    }
+
+    // Mức độ khó 1 - 5
+    public class DifficultyOption
+    {
+        public short Value { get; init; }
+        public string Name { get; init; } = "";
     }
 
     // Dạng bài: Id = null nghĩa là để AI tự chọn
@@ -62,9 +81,19 @@ namespace Frontend.ViewModel.LearnWithAI
         public bool HasTopics => TopicGroups.Count > 0;
 
         public List<FormatOption> Formats { get; } = new();
+
+        public List<DifficultyOption> Difficulties { get; } = new()
+        {
+            new() { Value = 1, Name = "Rất dễ" },
+            new() { Value = 2, Name = "Dễ" },
+            new() { Value = 3, Name = "Vừa" },
+            new() { Value = 4, Name = "Khó" },
+            new() { Value = 5, Name = "Rất khó" },
+        };
         public bool HasFormats => Formats.Count > 0;
 
         public ICommand SelectTopicCommand { get; }
+        public ICommand SelectGroupCommand { get; }
         public ICommand StartCommand { get; }
         public ICommand CancelWaitCommand { get; }
 
@@ -101,14 +130,19 @@ namespace Frontend.ViewModel.LearnWithAI
             {
                 var topics = group.Topics.Where(t => t.IsActive != false).Select(t => new TopicOption(t)).ToList();
                 if (topics.Count == 0) continue;
-                TopicGroups.Add(new TopicGroupOption { Name = group.Name, Icon = group.Icon ?? "", Topics = topics });
+                var option = new TopicGroupOption { Name = group.Name, Icon = group.Icon ?? "", Topics = topics };
+                foreach (var t in topics) t.Group = option;
+                TopicGroups.Add(option);
             }
+            SelectedGroup = TopicGroups.FirstOrDefault();
 
             BuildFormats(skill);
             _selectedFormat = Formats.FirstOrDefault();
+            _selectedDifficulty = Difficulties[2];      // mặc định "Vừa"
             UpdateAutoTitle();
 
             SelectTopicCommand = new RelayCommand(p => { if (p is TopicOption t) SelectTopic(t); });
+            SelectGroupCommand = new RelayCommand(p => { if (p is TopicGroupOption g) SelectedGroup = g; });
             StartCommand = new RelayCommand(async _ => await ExecuteStart(), _ => !IsGenerating && !_isBusyElsewhere());
             CancelWaitCommand = new RelayCommand(_ => onCancelWait());
         }
@@ -134,6 +168,23 @@ namespace Frontend.ViewModel.LearnWithAI
         }
 
         #region Lựa chọn
+        private TopicGroupOption? _selectedGroup;
+        public TopicGroupOption? SelectedGroup
+        {
+            get => _selectedGroup;
+            set
+            {
+                if (_selectedGroup == value || value == null) return;
+                if (_selectedGroup != null) _selectedGroup.IsSelected = false;
+                _selectedGroup = value;
+                value.IsSelected = true;
+                OnPropertyChanged();
+            }
+        }
+
+        public bool HasSelectedTopic => SelectedTopic != null;
+        public string SelectedTopicText => SelectedTopic?.Name ?? "";
+
         private TopicOption? _selectedTopic;
         public TopicOption? SelectedTopic
         {
@@ -141,10 +192,20 @@ namespace Frontend.ViewModel.LearnWithAI
             private set
             {
                 if (_selectedTopic == value) return;
-                if (_selectedTopic != null) _selectedTopic.IsSelected = false;
+                if (_selectedTopic != null)
+                {
+                    _selectedTopic.IsSelected = false;
+                    if (_selectedTopic.Group != null) _selectedTopic.Group.ContainsSelection = false;
+                }
                 _selectedTopic = value;
-                if (value != null) value.IsSelected = true;
+                if (value != null)
+                {
+                    value.IsSelected = true;
+                    if (value.Group != null) value.Group.ContainsSelection = true;
+                }
                 OnPropertyChanged();
+                OnPropertyChanged(nameof(HasSelectedTopic));
+                OnPropertyChanged(nameof(SelectedTopicText));
                 OnTopicChanged();
             }
         }
@@ -162,6 +223,7 @@ namespace Frontend.ViewModel.LearnWithAI
             if (topic != null)
             {
                 SelectedTopic = topic;
+                if (topic.Group != null) SelectedGroup = topic.Group;
                 CustomTopic = "";
             }
         }
@@ -185,6 +247,18 @@ namespace Frontend.ViewModel.LearnWithAI
         {
             get => _selectedFormat;
             set { if (SetProperty(ref _selectedFormat, value)) UpdateAutoTitle(); }
+        }
+
+        private DifficultyOption? _selectedDifficulty;
+        public DifficultyOption? SelectedDifficulty
+        {
+            get => _selectedDifficulty;
+            set
+            {
+                // Không cho bỏ chọn (Ctrl + click trên ListBox)
+                if (value == null) { OnPropertyChanged(); return; }
+                if (SetProperty(ref _selectedDifficulty, value)) DifficultyError = "";
+            }
         }
 
         private int _questionCount = MinQuestions;
@@ -261,6 +335,9 @@ namespace Frontend.ViewModel.LearnWithAI
         private string _topicError = "";
         public string TopicError { get => _topicError; set => SetProperty(ref _topicError, value); }
 
+        private string _difficultyError = "";
+        public string DifficultyError { get => _difficultyError; set => SetProperty(ref _difficultyError, value); }
+
         private string _formError = "";
         public string FormError { get => _formError; set => SetProperty(ref _formError, value); }
 
@@ -291,8 +368,15 @@ namespace Frontend.ViewModel.LearnWithAI
                 string topic = result.GetFieldError("customTopic");
                 if (topic == "") topic = result.GetFieldError("exactlyOneTopic");
                 TopicError = topic;
+                DifficultyError = result.GetFieldError("difficulty");
                 FormError = result.GetFieldError("questionCount");
-                if (TitleError == "" && TopicError == "" && FormError == "") FormError = result.Message;
+
+                // Trường lạ chưa hiển thị riêng: gom lỗi vào khung chung để không chỉ thấy "Dữ liệu đầu vào không hợp lệ"
+                if (TitleError == "" && TopicError == "" && DifficultyError == "" && FormError == "")
+                {
+                    var details = result.Errors.Select(e => $"{e.Key}: {ServerErrorMessages.Translate(e.Value)}");
+                    FormError = $"{result.Message}\n{string.Join("\n", details)}";
+                }
                 return;
             }
 
@@ -318,6 +402,7 @@ namespace Frontend.ViewModel.LearnWithAI
                 TopicId = SelectedTopic?.Id,
                 CustomTopic = SelectedTopic == null ? CustomTopic.Trim() : null,
                 FormatId = SelectedFormat?.Id,
+                Difficulty = SelectedDifficulty?.Value ?? 3,
                 QuestionCount = QuestionCount
             };
             await _onStart(this, request);

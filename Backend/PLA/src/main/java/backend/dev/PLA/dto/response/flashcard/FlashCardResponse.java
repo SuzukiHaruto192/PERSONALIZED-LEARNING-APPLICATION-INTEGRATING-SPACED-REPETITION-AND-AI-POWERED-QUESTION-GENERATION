@@ -14,6 +14,8 @@ public class FlashCardResponse {
     String frontContent;
     String backContent;
     String example;
+    String phonetic;
+    String exampleMeaning;
     Long sourcePassageId;
     Instant createdAt;
 }

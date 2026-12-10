@@ -205,6 +205,8 @@ public enum ErrorCode {
 
     // Refresh token
     REFRESH_TOKEN_BLANK(1141, "refresh token không được để trống", HttpStatus.BAD_REQUEST),
+    FLASHCARD_PHONETIC_SIZE(1144, "Phiên âm tối đa 100 kí tự", HttpStatus.BAD_REQUEST),
+    FLASHCARD_EXAMPLE_MEANING_SIZE(1145, "Nghĩa của câu ví dụ tối đa 1000 kí tự", HttpStatus.BAD_REQUEST),
     ;
 
     private final int code;

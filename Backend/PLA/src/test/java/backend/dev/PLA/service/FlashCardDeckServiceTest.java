@@ -36,6 +36,7 @@ import backend.dev.PLA.repositories.flashcard.FlashCardRepository;
 import backend.dev.PLA.repositories.user.UserRepository;
 import backend.dev.PLA.security.CustomUserDetail;
 import backend.dev.PLA.services.flashcard.FlashCardDeckService;
+import backend.dev.PLA.services.flashcard.FlashCardStudySettings;
 import backend.dev.PLA.support.TestClocks;
 import java.time.LocalDate;
 import java.util.List;
@@ -86,6 +87,7 @@ public class FlashCardDeckServiceTest {
                 userRepository,
                 flashCardDeckMapper,
                 flashCardMapper,
+                new FlashCardStudySettings(),
                 TestClocks.VN_MORNING);
         user = User.builder().id(1L).username("test").password("123456").build();
         customUserDetail = new CustomUserDetail(user);

@@ -45,7 +45,25 @@ namespace Frontend.ViewModel.LearnWithAI
 
     public class ResultPassageViewModel : BaseViewModel
     {
+        public long PassageId { get; init; }
         public string Title { get; init; } = "";
+
+        #region Lưu từ vào flashcard (bôi đen trong đoạn văn / lời thoại)
+        public bool CanSaveWords { get; init; }
+        public Func<ResultPassageViewModel, Task>? SaveWord { get; init; }
+
+        private string _selectedPhrase = "";
+        public string SelectedPhrase
+        {
+            get => _selectedPhrase;
+            set { if (SetProperty(ref _selectedPhrase, value ?? "")) CommandManager.InvalidateRequerySuggested(); }
+        }
+
+        private ICommand? _saveWordCommand;
+        public ICommand SaveWordCommand => _saveWordCommand ??= new RelayCommand(
+            async _ => { if (SaveWord != null) await SaveWord(this); },
+            _ => CanSaveWords && !string.IsNullOrWhiteSpace(SelectedPhrase));
+        #endregion
         public string Content { get; init; } = "";
         public string ContentLabel { get; init; } = "";
         public string? AudioUrl { get; init; }
@@ -83,6 +101,9 @@ namespace Frontend.ViewModel.LearnWithAI
     // Màn hình kết quả sau khi nộp bài
     public class QuizResultViewModel : BaseViewModel
     {
+        // Hộp thoại lưu từ vào flashcard và thông báo đã lưu
+        public FlashcardSaver WordSaver { get; } = new();
+
         public QuizDto Quiz { get; }
 
         public string Title => Quiz.Title;
@@ -127,7 +148,12 @@ namespace Frontend.ViewModel.LearnWithAI
                 ? $"Nộp lúc {submitted.ToLocalTime():HH:mm dd/MM/yyyy}"
                 : "";
 
-            var answers = (attempt.Questions ?? new()).ToDictionary(q => q.Question.Id);
+            // Backend mới trả câu hỏi lồng trong attempt.passages[] (nộp bài), cũ là attempt.questions[] (lịch sử theo đề)
+            var answers = new Dictionary<long, AttemptQuestionDto>();
+            foreach (var pair in attempt.AllQuestionPairs())
+                if (pair.Question != null) answers[pair.Question.Id] = pair;
+            // Nội dung đoạn văn / lời thoại trong kết quả nộp bài (ưu tiên hơn bản lúc làm)
+            var gradedPassages = (attempt.Passages ?? new()).ToDictionary(p => p.Id);
             string skill = (quiz.Skill?.Code ?? quiz.Skill?.Name ?? "").ToUpperInvariant();
             string tabPrefix = skill == "LISTENING" ? "Bài nghe" : skill == "READING" ? "Đoạn văn" : "Phần";
             string contentLabel = skill == "LISTENING" ? "Lời thoại" : skill == "READING" ? "Đoạn văn" : "Hướng dẫn";
@@ -138,8 +164,12 @@ namespace Frontend.ViewModel.LearnWithAI
             {
                 var passage = new ResultPassageViewModel
                 {
+                    PassageId = passages[i].Id,
+                    CanSaveWords = skill == "LISTENING" || skill == "READING",
+                    SaveWord = p => WordSaver.OpenAsync(p.PassageId, p.SelectedPhrase, p.Content),
                     Title = $"{tabPrefix} {i + 1}",
-                    Content = passages[i].Content ?? "",
+                    Content = (gradedPassages.TryGetValue(passages[i].Id, out var gp) ? gp.Content : null)
+                              ?? passages[i].Content ?? "",
                     ContentLabel = contentLabel,
                     AudioUrl = passages[i].AudioUrl,
                     // Grammar: hướng dẫn ngắn nên mở sẵn; Listening/Reading: thu gọn

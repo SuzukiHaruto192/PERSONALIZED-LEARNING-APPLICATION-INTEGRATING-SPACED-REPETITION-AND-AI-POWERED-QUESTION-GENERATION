@@ -24,4 +24,21 @@ namespace Frontend.Model
 
         public string CorrectText => TotalQuestions > 0 ? $"{CorrectCount}/{TotalQuestions} câu" : "";
     }
+
+    // Một lượt đã bắt đầu nhưng chưa nộp (có nháp trên máy chủ)
+    class InProgressAttempt
+    {
+        public long AttemptId { get; set; }
+        public long QuizId { get; set; }
+        public string QuizTitle { get; set; } = "";
+        public TestType Type { get; set; }
+        public string Topic { get; set; } = "";
+        public DateTimeOffset StartedAt { get; set; }           // giờ máy
+        public int AnsweredCount { get; set; }                  // số câu đã có trong nháp
+        public int TotalQuestions { get; set; }
+
+        public string ProgressText => TotalQuestions > 0 ? $"{AnsweredCount}/{TotalQuestions} câu" : $"{AnsweredCount} câu";
+        public double ProgressValue => TotalQuestions > 0 ? AnsweredCount * 100.0 / TotalQuestions : 0;
+        public string StartedText => $"Bắt đầu {StartedAt:HH:mm dd/MM/yyyy}";
+    }
 }

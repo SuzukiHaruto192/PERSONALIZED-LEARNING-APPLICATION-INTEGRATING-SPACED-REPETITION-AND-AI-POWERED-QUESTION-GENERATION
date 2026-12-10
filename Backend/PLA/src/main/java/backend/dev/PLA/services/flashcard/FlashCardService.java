@@ -11,6 +11,7 @@ import backend.dev.PLA.dto.response.PageResponse;
 import backend.dev.PLA.dto.response.flashcard.AddFlashCardsResponse;
 import backend.dev.PLA.dto.response.flashcard.DeckFlashCardResponse;
 import backend.dev.PLA.dto.response.flashcard.FlashCardResponse;
+import backend.dev.PLA.dto.response.flashcard.StudySessionResponse;
 import backend.dev.PLA.entities.flashcard.FlashCard;
 import backend.dev.PLA.entities.flashcard.FlashCardDeck;
 import backend.dev.PLA.entities.flashcard.FlashCardDetail;
@@ -20,6 +21,7 @@ import backend.dev.PLA.enums.FsrsState;
 import backend.dev.PLA.exceptions.AppException;
 import backend.dev.PLA.exceptions.ErrorCode;
 import backend.dev.PLA.mapper.FlashCardMapper;
+import backend.dev.PLA.repositories.flashcard.DeckStatsRowView;
 import backend.dev.PLA.repositories.flashcard.FlashCardDetailRepository;
 import backend.dev.PLA.repositories.flashcard.FlashCardRepository;
 import backend.dev.PLA.repositories.quiz.PassageRepository;
@@ -28,14 +30,18 @@ import backend.dev.PLA.security.CustomUserDetail;
 import backend.dev.PLA.services.quiz.QuizAccessService;
 import backend.dev.PLA.services.repetition.SpacedRepetitionService;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -52,6 +58,7 @@ public class FlashCardService {
     FlashCardDeckService flashCardDeckService;
     PassageRepository passageRepository;
     QuizAccessService quizAccessService;
+    FlashCardStudySettings studySettings;
     Clock clock;
 
     /** Mọi thẻ trong các deck của tôi (mỗi thẻ 1 lần), phân trang, thẻ tạo sau đứng trước. */
@@ -63,9 +70,51 @@ public class FlashCardService {
                 flashCardMapper::modelToResponse);
     }
 
+    /** Tạo thẻ vào deck, trả thẻ kèm lịch ôn (NEW) để client có id thẻ. */
     @Transactional(rollbackFor = Exception.class)
-    public void createFlashCard(CustomUserDetail userDetail, NewFlashCardRequest request) {
-        addNewCardToDeck(userDetail.getId(), request, null);
+    public DeckFlashCardResponse createFlashCard(CustomUserDetail userDetail, NewFlashCardRequest request) {
+        FlashCardDetail detail = addNewCardToDeck(userDetail.getId(), request, null);
+        return flashCardMapper.detailToResponse(detail, LocalDate.now(clock));
+    }
+
+    /**
+     * Phiên học hôm nay của một deck ({@code deckId}) hoặc mọi deck ({@code deckId = null}): thẻ đến hạn (quá hạn lâu
+     * nhất trước, tối đa app.flashcard.max-due-per-session) rồi tới thẻ mới, mỗi deck tối đa
+     * app.flashcard.new-cards-per-day thẻ mới một ngày (trừ số thẻ mới đã ôn lần đầu hôm nay).
+     */
+    @Transactional(readOnly = true)
+    public StudySessionResponse getStudySession(CustomUserDetail userDetail, Long deckId) {
+        Long userId = userDetail.getId();
+        List<FlashCardDeck> decks = deckId != null
+                ? List.of(flashCardDeckService.getOwnedDeck(userId, deckId))
+                : flashCardDeckService.getOwnedDecks(userId);
+        LocalDate today = LocalDate.now(clock);
+
+        Page<FlashCardDetail> due = flashCardDetailRepository.findDue(
+                userId, deckId, today, PageRequest.of(0, studySettings.getMaxDuePerSession()));
+        List<DeckFlashCardResponse> cards = new ArrayList<>(due.getContent().stream()
+                .map(detail -> flashCardMapper.detailToResponse(detail, today))
+                .toList());
+        int dueCount = cards.size();
+
+        Map<Long, DeckStatsRowView> statsByDeck = flashCardDeckService.getStatsByDeck(userId);
+        for (FlashCardDeck deck : decks) {
+            long available = flashCardDeckService.newAvailableToday(statsByDeck.get(deck.getId()));
+            if (available <= 0) {
+                continue;
+            }
+            flashCardDetailRepository
+                    .findByDeckIdAndState(deck.getId(), FsrsState.NEW, PageRequest.of(0, (int) available))
+                    .forEach(detail -> cards.add(flashCardMapper.detailToResponse(detail, today)));
+        }
+
+        return StudySessionResponse.builder()
+                .dueTotal(due.getTotalElements())
+                .dueCount(dueCount)
+                .newCount(cards.size() - dueCount)
+                .newCardsPerDay(studySettings.getNewCardsPerDay())
+                .cards(cards)
+                .build();
     }
 
     /** Tạo thẻ từ từ lạ trong passage: người học phải xem được quiz chứa passage. */
@@ -106,6 +155,11 @@ public class FlashCardService {
                 .findById(detailId)
                 .orElseThrow(() -> new AppException(ErrorCode.FLASHCARD_NOT_FOUND));
 
+        if (detail.getFsrsState() == FsrsState.NEW) {
+            // Thẻ mới học lần đầu: tính vào giới hạn thẻ mới của hôm nay
+            detail.setFirstReviewDate(LocalDate.now(clock));
+        }
+
         FSRSResult result = spacedRepetitionService.calculateNextReview(
                 detail.getStability(), detail.getDifficulty(), detail.getLastReviewDate(), request.getRating());
 
@@ -136,6 +190,8 @@ public class FlashCardService {
         String front = request.getFrontContent().trim();
         String back = request.getBackContent().trim();
         String example = trimToNull(request.getExample());
+        String phonetic = trimToNull(request.getPhonetic());
+        String exampleMeaning = trimToNull(request.getExampleMeaning());
         if (flashCardRepository.existsOtherInUserDecksByContent(userId, front, back, flashCardId)) {
             throw new AppException(ErrorCode.FLASHCARD_CONTENT_EXISTED);
         }
@@ -147,6 +203,8 @@ public class FlashCardService {
                     .frontContent(front)
                     .backContent(back)
                     .example(example)
+                    .phonetic(phonetic)
+                    .exampleMeaning(exampleMeaning)
                     .sourcePassage(card.getSourcePassage())
                     .build());
             flashCardDetailRepository.moveToFlashCard(flashCardId, copy.getId(), userId);
@@ -156,6 +214,8 @@ public class FlashCardService {
         card.setFrontContent(front);
         card.setBackContent(back);
         card.setExample(example);
+        card.setPhonetic(phonetic);
+        card.setExampleMeaning(exampleMeaning);
         return flashCardMapper.modelToResponse(flashCardRepository.save(card));
     }
 
@@ -225,6 +285,7 @@ public class FlashCardService {
         detail.setDifficulty(null);
         detail.setLastReviewDate(null);
         detail.setNextReviewDate(null);
+        detail.setFirstReviewDate(null);
         detail.setLapses(0);
 
         detail = flashCardDetailRepository.save(detail);
@@ -249,6 +310,8 @@ public class FlashCardService {
                     .frontContent(front)
                     .backContent(back)
                     .example(trimToNull(request.getExample()))
+                    .phonetic(trimToNull(request.getPhonetic()))
+                    .exampleMeaning(trimToNull(request.getExampleMeaning()))
                     .sourcePassage(passage)
                     .build());
         } else {
@@ -258,12 +321,25 @@ public class FlashCardService {
             if (passage != null && flashCard.getSourcePassage() == null) {
                 flashCard.setSourcePassage(passage);
             }
+            // Dùng lại thẻ cũ: bổ sung các phần thẻ cũ còn trống
+            if (flashCard.getPhonetic() == null) {
+                flashCard.setPhonetic(trimToNull(request.getPhonetic()));
+            }
+            if (flashCard.getExample() == null) {
+                flashCard.setExample(trimToNull(request.getExample()));
+            }
+            if (flashCard.getExampleMeaning() == null) {
+                flashCard.setExampleMeaning(trimToNull(request.getExampleMeaning()));
+            }
         }
 
+        // Id ghép đã có sẵn nên save() là merge: @CreationTimestamp chỉ được gán lúc flush, response sẽ có
+        // addedAt = null. Gán sẵn để response trả về đủ dữ liệu ngay.
         FlashCardDetail detail = FlashCardDetail.builder()
                 .id(new FlashCardDetailId(deck.getId(), flashCard.getId()))
                 .deck(deck)
                 .flashCard(flashCard)
+                .addedAt(Instant.now(clock))
                 .build();
         return flashCardDetailRepository.save(detail);
     }

@@ -49,6 +49,31 @@ namespace Frontend.DTO.Quiz
             };
         }
 
+        public static InProgressAttempt? ToInProgress(AttemptDto attempt)
+        {
+            if (attempt.SubmittedAt != null || attempt.Quiz == null) return null;
+            TestType? type = (attempt.Skill?.Code ?? attempt.Skill?.Name ?? "").ToUpperInvariant() switch
+            {
+                "LISTENING" => TestType.Listening,
+                "READING" => TestType.Reading,
+                "GRAMMAR" => TestType.Grammar,
+                _ => null
+            };
+            if (type == null) return null;
+
+            return new InProgressAttempt
+            {
+                AttemptId = attempt.Id,
+                QuizId = attempt.Quiz.Id,
+                QuizTitle = attempt.Quiz.Name,
+                Type = type.Value,
+                Topic = attempt.Topic?.Name ?? attempt.CustomTopic ?? attempt.Quiz.Name,
+                StartedAt = (attempt.StartedAt ?? DateTimeOffset.Now).ToLocalTime(),
+                AnsweredCount = attempt.DraftAnswers?.Count ?? 0,
+                TotalQuestions = attempt.TotalQuestions ?? 0
+            };
+        }
+
         public static List<TestResult> ToTestResults(IEnumerable<AttemptDto>? attempts)
             => (attempts ?? Enumerable.Empty<AttemptDto>()).Select(ToTestResult).OfType<TestResult>().ToList();
     }

@@ -5,6 +5,7 @@
 
     <BooleanToVisibilityConverter x:Key="BoolToVis"/>
     <local:InverseBoolToVisibilityConverter x:Key="InvBoolToVis"/>
+    <local:AllTrueToVisibilityConverter x:Key="AllTrueToVis"/>
 
     <!-- ===== Khung ===== -->
     <Style x:Key="QuizCard" TargetType="Border">
@@ -283,4 +284,73 @@
         <Setter Property="Background" Value="#E3EAF6"/>
         <Setter Property="BorderThickness" Value="0"/>
     </Style>
+    <!-- Đoạn văn / lời thoại: bôi đen được để lưu từ vào flashcard -->
+    <Style x:Key="SelectableText" TargetType="TextBox">
+        <Setter Property="IsReadOnly" Value="True"/>
+        <Setter Property="IsReadOnlyCaretVisible" Value="False"/>
+        <Setter Property="TextWrapping" Value="Wrap"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="Foreground" Value="#1F2A44"/>
+        <Setter Property="SelectionBrush" Value="#1E88E5"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="VerticalScrollBarVisibility" Value="Disabled"/>
+        <Setter Property="HorizontalScrollBarVisibility" Value="Disabled"/>
+        <Setter Property="local:SelectionHelper.Enable" Value="True"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TextBox">
+                    <ScrollViewer x:Name="PART_ContentHost" Focusable="False"
+                                  VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Disabled"/>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Nút nhỏ "Lưu vào flashcard" cạnh đoạn văn -->
+    <Style x:Key="SaveWordButton" TargetType="Button">
+        <Setter Property="Height" Value="30"/>
+        <Setter Property="Padding" Value="12,0"/>
+        <Setter Property="FontSize" Value="12.5"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Foreground" Value="#5B3A9E"/>
+        <Setter Property="ToolTip" Value="Bôi đen một từ hoặc cụm từ trong đoạn văn rồi bấm để lưu thành flashcard"/>
+        <Setter Property="ToolTipService.ShowOnDisabled" Value="True"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="bd" Background="#F0E9FB" CornerRadius="8" Padding="{TemplateBinding Padding}"
+                            BorderBrush="#DCCFF3" BorderThickness="1">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="bd" Property="BorderBrush" Value="#5B3A9E"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="bd" Property="Opacity" Value="0.5"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Thông báo đã lưu flashcard -->
+    <Style x:Key="ToastBorder" TargetType="Border">
+        <Setter Property="Background" Value="#E3F6EA"/>
+        <Setter Property="CornerRadius" Value="10"/>
+        <Setter Property="Padding" Value="16,10"/>
+        <Setter Property="HorizontalAlignment" Value="Center"/>
+        <Setter Property="VerticalAlignment" Value="Bottom"/>
+        <Setter Property="Margin" Value="0,0,0,20"/>
+        <Setter Property="Effect">
+            <Setter.Value>
+                <DropShadowEffect BlurRadius="16" ShadowDepth="2" Direction="270" Opacity="0.15" Color="#082B63"/>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
 </ResourceDictionary>

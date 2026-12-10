@@ -45,11 +45,18 @@ namespace Frontend.DTO
         public static Task<APIResponse<TResponse>> PostAsync<TResponse>(string url, object body)
             => SendAsync<TResponse>(url, () => Http.PostAsJsonAsync(url, body, JsonOptions));
 
+        public static Task<APIResponse<TResponse>> PutAsync<TResponse>(string url, object body)
+            => SendAsync<TResponse>(url, () => Http.PutAsJsonAsync(url, body, JsonOptions));
+
         public static Task<APIResponse<TResponse>> PatchAsync<TResponse>(string url, object body)
             => SendAsync<TResponse>(url, () => Http.PatchAsJsonAsync(url, body, JsonOptions));
 
         public static Task<APIResponse<TResponse>> GetAsync<TResponse>(string url)
             => SendAsync<TResponse>(url, () => Http.GetAsync(url));
+
+        // Backend trả 204 No Content khi xoá thành công
+        public static Task<APIResponse<object>> DeleteAsync(string url)
+            => SendAsync<object>(url, () => Http.DeleteAsync(url));
 
         // Đăng xuất: gửi kèm refresh token để máy chủ thu hồi luôn phiên đăng nhập.
         // Không báo "hết phiên" nếu token đã hết hạn sẵn, vì đằng nào cũng đang đăng xuất.
@@ -96,6 +103,11 @@ namespace Frontend.DTO
 
         private static async Task<APIResponse<TResponse>> ReadAsync<TResponse>(HttpResponseMessage response)
         {
+            // Thành công mà không có body (204): coi như mã 1000
+            if (response.IsSuccessStatusCode
+                && (response.StatusCode == HttpStatusCode.NoContent || response.Content.Headers.ContentLength == 0))
+                return new APIResponse<TResponse> { Code = ErrorCodes.Success };
+
             APIResponse<TResponse>? result = null;
             try
             {

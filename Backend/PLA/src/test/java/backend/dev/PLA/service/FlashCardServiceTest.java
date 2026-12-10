@@ -46,6 +46,7 @@ import backend.dev.PLA.repositories.user.UserRepository;
 import backend.dev.PLA.security.CustomUserDetail;
 import backend.dev.PLA.services.flashcard.FlashCardDeckService;
 import backend.dev.PLA.services.flashcard.FlashCardService;
+import backend.dev.PLA.services.flashcard.FlashCardStudySettings;
 import backend.dev.PLA.services.quiz.QuizAccessService;
 import backend.dev.PLA.services.repetition.SpacedRepetitionService;
 import backend.dev.PLA.support.TestClocks;
@@ -118,6 +119,7 @@ public class FlashCardServiceTest {
                 flashCardDeckService,
                 passageRepository,
                 quizAccessService,
+                new FlashCardStudySettings(),
                 TestClocks.VN_MORNING);
         newFlashCardRequest = NewFlashCardRequest.builder()
                 .deckId(1L)

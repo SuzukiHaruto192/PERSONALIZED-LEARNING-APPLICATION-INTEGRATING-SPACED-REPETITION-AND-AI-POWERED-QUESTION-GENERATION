@@ -137,9 +137,13 @@ public class FlashCardControllerTest {
     void createFlashCard_success() throws Exception {
         String content = objectMapper.writeValueAsString(newFlashCardRequest);
 
-        Mockito.doNothing()
-                .when(flashCardService)
-                .createFlashCard(any(CustomUserDetail.class), any(NewFlashCardRequest.class));
+        Mockito.when(flashCardService.createFlashCard(any(CustomUserDetail.class), any(NewFlashCardRequest.class)))
+                .thenReturn(DeckFlashCardResponse.builder()
+                        .deckId(1L)
+                        .flashCardId(10L)
+                        .frontContent("apple")
+                        .backContent("táo")
+                        .build());
 
         mockMvc.perform(post("/api/v1/flashcards")
                         .with(user(customUserDetail))
@@ -148,7 +152,7 @@ public class FlashCardControllerTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.code").value(1000))
                 .andExpect(jsonPath("$.message").value("Flashcard created successfully!"))
-                .andExpect(jsonPath("$.data").doesNotExist());
+                .andExpect(jsonPath("$.data.flashCardId").value(10));
 
         Mockito.verify(flashCardService).createFlashCard(customUserDetail, newFlashCardRequest);
     }

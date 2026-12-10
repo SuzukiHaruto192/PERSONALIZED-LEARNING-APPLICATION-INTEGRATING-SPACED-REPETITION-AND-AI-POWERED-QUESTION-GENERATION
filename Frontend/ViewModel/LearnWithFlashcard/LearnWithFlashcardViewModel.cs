@@ -142,6 +142,8 @@ namespace Frontend.ViewModel.LearnWithFlashcard
         // Thẻ đã gửi điểm lên máy chủ trong phiên này (khoá: bộ + thẻ)
         private readonly HashSet<(long DeckId, long CardId)> _graded = new();
         private long? _reviewDeckId;     // null: ôn mọi bộ
+        // Máy chủ có thể còn thẻ đến hạn chưa tải (thẻ đến hạn lấy theo đợt DueBatchSize thẻ)
+        private bool _hasMoreDue;
 
         private bool _isReviewing;
         public bool IsReviewing
@@ -516,17 +518,27 @@ namespace Frontend.ViewModel.LearnWithFlashcard
             IsStartingReview = true;
             try
             {
-                var result = await FlashcardApi.GetStudySessionAsync(deck?.Id);
-                if (!result.IsSuccess || result.Data == null)
+                var due = await FlashcardApi.GetDueAsync(deck?.Id, 0);
+                if (!due.IsSuccess || due.Data == null)
                 {
-                    ShowNotice(string.IsNullOrWhiteSpace(result.Message) ? "Không bắt đầu được phiên ôn." : result.Message);
+                    ShowNotice(string.IsNullOrWhiteSpace(due.Message) ? "Không bắt đầu được phiên ôn." : due.Message);
+                    return;
+                }
+                var fresh = await FlashcardApi.GetNewAsync(deck?.Id);
+                if (!fresh.IsSuccess || fresh.Data == null)
+                {
+                    ShowNotice(string.IsNullOrWhiteSpace(fresh.Message) ? "Không bắt đầu được phiên ôn." : fresh.Message);
                     return;
                 }
 
                 _reviewQueue.Clear();
                 _graded.Clear();
-                foreach (var dto in result.Data.Cards)
+                // Thẻ đến hạn trước, thẻ mới sau
+                foreach (var dto in due.Data.Content)
                     _reviewQueue.AddLast(new FlashcardItemViewModel(Flashcard.FromDto(dto)));
+                foreach (var dto in fresh.Data)
+                    _reviewQueue.AddLast(new FlashcardItemViewModel(Flashcard.FromDto(dto)));
+                _hasMoreDue = due.Data.TotalElements > due.Data.Content.Count;
 
                 if (_reviewQueue.Count == 0)
                 {
@@ -536,14 +548,15 @@ namespace Frontend.ViewModel.LearnWithFlashcard
 
                 _reviewDeckId = deck?.Id;
                 ReviewTitle = deck?.Name ?? "Ôn tất cả bộ thẻ";
-                ReviewTotal = _reviewQueue.Count;
+                // Tổng gồm cả thẻ đến hạn chưa tải (lấy ở các đợt sau)
+                ReviewTotal = (int)due.Data.TotalElements + fresh.Data.Count;
                 Completed = 0;
                 AgainCount = 0;
                 NewLearned = 0;
                 ReviewError = "";
                 IsReviewFinished = false;
                 IsReviewing = true;
-                ShowNextCard();
+                await ShowNextCardAsync();
             }
             finally
             {
@@ -551,8 +564,11 @@ namespace Frontend.ViewModel.LearnWithFlashcard
             }
         }
 
-        private void ShowNextCard()
+        private async Task ShowNextCardAsync()
         {
+            if (_reviewQueue.Count == 0 && _hasMoreDue)
+                await LoadMoreDueAsync();
+
             OnPropertyChanged(nameof(RemainingInQueue));
             if (_reviewQueue.Count == 0)
             {
@@ -566,6 +582,43 @@ namespace Frontend.ViewModel.LearnWithFlashcard
             CurrentCard = _reviewQueue.First!.Value;
             _reviewQueue.RemoveFirst();
             IsFlipped = false;
+        }
+
+        // Hết đợt thẻ đến hạn: gọi lại /flashcards/due lấy đợt tiếp. Thẻ đã chấm thường không còn đến hạn nên đọc lại
+        // từ trang đầu; thẻ đã chấm mà vẫn đến hạn hôm nay thì bỏ qua (đã luyện lại trong phiên) và đọc trang sau
+        private async Task LoadMoreDueAsync()
+        {
+            for (int page = 0; ; page++)
+            {
+                var result = await FlashcardApi.GetDueAsync(_reviewDeckId, page);
+                if (!result.IsSuccess || result.Data == null)
+                {
+                    ReviewError = string.IsNullOrWhiteSpace(result.Message)
+                        ? "Không tải được thẻ đến hạn tiếp theo."
+                        : result.Message;
+                    _hasMoreDue = false;
+                    return;
+                }
+
+                var content = result.Data.Content;
+                foreach (var dto in content)
+                {
+                    if (!_graded.Contains((dto.DeckId, dto.FlashCardId)))
+                        _reviewQueue.AddLast(new FlashcardItemViewModel(Flashcard.FromDto(dto)));
+                }
+
+                if (_reviewQueue.Count > 0)
+                {
+                    // Số thẻ đến hạn có thể tăng so với lúc bắt đầu (vd qua ngày mới)
+                    ReviewTotal = Math.Max(ReviewTotal, Completed + _reviewQueue.Count);
+                    return;
+                }
+                if (content.Count < FlashcardApi.DueBatchSize)
+                {
+                    _hasMoreDue = false;
+                    return;
+                }
+            }
         }
 
         private async Task RateAsync(object? parameter)
@@ -592,7 +645,7 @@ namespace Frontend.ViewModel.LearnWithFlashcard
                         ReviewError = (string.IsNullOrWhiteSpace(result.Message) ? "Không lưu được kết quả." : result.Message)
                                       + " Thẻ được đưa xuống cuối để thử lại.";
                         _reviewQueue.AddLast(card);
-                        ShowNextCard();
+                        await ShowNextCardAsync();
                         return;
                     }
                     _graded.Add(key);
@@ -612,7 +665,7 @@ namespace Frontend.ViewModel.LearnWithFlashcard
                 {
                     Completed++;
                 }
-                ShowNextCard();
+                await ShowNextCardAsync();
             }
             finally
             {

@@ -6,6 +6,8 @@ namespace Frontend.DTO.Flashcard
     static class FlashcardApi
     {
         public const int MaxPageSize = 100;
+        // Số thẻ đến hạn lấy mỗi đợt khi ôn
+        public const int DueBatchSize = 50;
 
         public static Task<APIResponse<List<DeckDto>>> GetDecksAsync()
             => APIClient.GetAsync<List<DeckDto>>("/api/v1/decks");
@@ -41,9 +43,15 @@ namespace Frontend.DTO.Flashcard
         public static Task<APIResponse<object>> RemoveCardFromDeckAsync(long deckId, long flashCardId)
             => APIClient.DeleteAsync($"/api/v1/decks/{deckId}/flashcards/{flashCardId}");
 
-        // Phiên học hôm nay của một bộ, hoặc của mọi bộ khi deckId = null
-        public static Task<APIResponse<StudySessionDto>> GetStudySessionAsync(long? deckId)
-            => APIClient.GetAsync<StudySessionDto>(deckId == null ? "/api/v1/flashcards/study" : $"/api/v1/decks/{deckId}/study");
+        // Thẻ đến hạn (next_review <= hôm nay) có phân trang, quá hạn lâu nhất trước; deckId = null: mọi bộ
+        public static Task<APIResponse<PageDto<DeckFlashcardDto>>> GetDueAsync(long? deckId, int page, int size = DueBatchSize)
+            => APIClient.GetAsync<PageDto<DeckFlashcardDto>>(
+                $"/api/v1/flashcards/due?page={page}&size={size}" + (deckId == null ? "" : $"&deckId={deckId}"));
+
+        // Thẻ mới còn được học hôm nay; server đã áp giới hạn thẻ mới mỗi bộ / mỗi ngày và tổng mỗi lần gọi
+        public static Task<APIResponse<List<DeckFlashcardDto>>> GetNewAsync(long? deckId)
+            => APIClient.GetAsync<List<DeckFlashcardDto>>(
+                deckId == null ? "/api/v1/flashcards/new" : $"/api/v1/flashcards/new?deckId={deckId}");
 
         public static Task<APIResponse<DeckFlashcardDto>> ReviewAsync(ReviewRequest request)
             => APIClient.PostAsync<DeckFlashcardDto>("/api/v1/flashcards/review", request);

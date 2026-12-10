@@ -12,7 +12,6 @@ namespace Frontend.ViewModel.Account
     {
         // Backend tự lấy user từ token nên không cần gửi id
         private const string MeUrl = "/api/v1/users/me";
-        private const string LogoutUrl = "/api/v1/auth/logout";
 
         // Quy tắc giống InformationUserRequest phía Backend
         private static readonly Regex PasswordPattern = new(@"(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[!@#$%/|&])^[a-zA-Z0-9!@#$%/|&]+$");
@@ -463,8 +462,8 @@ namespace Frontend.ViewModel.Account
             IsBusy = true;
             try
             {
-                // Đánh dấu token hết hạn ở server; lỗi (mất mạng, token đã hết hạn) cũng vẫn đăng xuất
-                await APIClient.PostAsync<object>(LogoutUrl, new { });
+                // Thu hồi access token + refresh token ở server; lỗi (mất mạng, token đã hết hạn) cũng vẫn đăng xuất
+                await APIClient.LogoutAsync();
             }
             finally
             {
@@ -476,6 +475,8 @@ namespace Frontend.ViewModel.Account
 
         private void HandleSessionExpired()
         {
+            // APIClient đã thử làm mới token và tự báo hết phiên rồi thì thôi
+            if (Session.Token == null) return;
             MessageBox.Show("Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.", "Hết phiên đăng nhập",
                             MessageBoxButton.OK, MessageBoxImage.Warning);
             EndSession();

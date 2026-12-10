@@ -29,6 +29,7 @@ import backend.dev.PLA.repositories.quiz.TopicRepository;
 import backend.dev.PLA.repositories.quiz.UserTopicProgressRepository;
 import backend.dev.PLA.repositories.user.UserRepository;
 import backend.dev.PLA.services.ai.AIGenerativeService;
+import backend.dev.PLA.services.ai.CustomTopicModerationService;
 import backend.dev.PLA.services.ai.GeneratedQuizSaveService;
 import backend.dev.PLA.services.ai.QuizGenerationWorker;
 import backend.dev.PLA.services.ai.QuizPromptService;
@@ -60,6 +61,8 @@ class AIGenerativeServiceTest {
     GeneratedQuizSaveService saveService = mock(GeneratedQuizSaveService.class);
     QuizService quizService = mock(QuizService.class);
     QuizGenerationWorker worker = mock(QuizGenerationWorker.class);
+    // Lớp 2 (AI kiểm duyệt customTopic) mock: mặc định cho qua
+    CustomTopicModerationService moderation = mock(CustomTopicModerationService.class);
     QuizResponse pendingResponse =
             QuizResponse.builder().id(99L).status(QuizStatus.GENERATING).build();
     AIGenerativeService service;
@@ -87,7 +90,8 @@ class AIGenerativeServiceTest {
                 topicRepository,
                 quizFormatRepository,
                 progressRepository,
-                userRepository);
+                userRepository,
+                moderation);
         when(userRepository.findById(USER_ID)).thenReturn(Optional.of(user));
         when(skillRepository.findById((short) 3)).thenReturn(Optional.of(grammar));
         when(topicRepository.findByIdAndSkillId(12L, (short) 3)).thenReturn(Optional.of(topic));
@@ -100,6 +104,7 @@ class AIGenerativeServiceTest {
                 .skillId((short) 3)
                 .topicId(12L)
                 .questionCount(QUESTION_COUNT)
+                .difficulty((short) 3)
                 .build();
     }
 
@@ -107,7 +112,8 @@ class AIGenerativeServiceTest {
     void validRequest_createsGeneratingQuiz_handsOffToWorker_andReturnsImmediately() {
         QuizResponse response = service.generateQuizByAI(request("Daily routine"), USER_ID);
 
-        // Độ khó lấy từ current_score 5.5 (mức 3); quiz rỗng GENERATING được tạo trước khi giao cho worker
+        // Độ khó = mức chọn 3, current_score 5.5 không chỉnh, chưa luyện topic; quiz rỗng GENERATING được tạo
+        // trước khi giao cho worker
         InOrder order = inOrder(saveService, worker);
         order.verify(saveService).createPending(any(), eq(USER_ID), eq((short) 3));
         order.verify(worker).generate(eq(99L), anyString(), eq(QUESTION_COUNT), anyBoolean());
@@ -167,8 +173,8 @@ class AIGenerativeServiceTest {
                         "<learner_level>",
                         "<current_score>5.5 / 9.0 (IELTS band)</current_score>",
                         "<estimated_cefr>B2</estimated_cefr>");
-        // score 5.5 -> 3, đang yếu (mastery 30, lapses 3) -> 2
-        assertThat(prompt).contains("<difficulty>2 ");
+        // Mức chọn 3, score 5.5 giữ nguyên, đang yếu (mastery 30, lapses 3) -> 2
+        assertThat(prompt).contains("<difficulty>2 (thang 1 dễ nhất - 5 khó nhất, theo mức người học tự chọn");
         // skill / topic chỉ đưa name, không đưa code
         assertThat(prompt)
                 .contains("<skill>Grammar</skill>", "<topic>Present Simple</topic>", "<cefr_level>A2</cefr_level>")
@@ -200,7 +206,22 @@ class AIGenerativeServiceTest {
     }
 
     @Test
-    void computeDifficulty_combinesScoreAndFsrs() {
+    void computeDifficulty_startsFromUserChoice_adjustedByScore() {
+        // Chưa có điểm hoặc điểm 5.0 - 8.0: giữ đúng mức người dùng chọn
+        assertThat(QuizPromptService.computeDifficulty(null, null, 3)).isEqualTo((short) 3);
+        assertThat(QuizPromptService.computeDifficulty(new BigDecimal("5.0"), null, 3))
+                .isEqualTo((short) 3);
+        assertThat(QuizPromptService.computeDifficulty(new BigDecimal("8.0"), null, 3))
+                .isEqualTo((short) 3);
+        // < 5.0 giảm 1, > 8.0 tăng 1
+        assertThat(QuizPromptService.computeDifficulty(new BigDecimal("4.5"), null, 3))
+                .isEqualTo((short) 2);
+        assertThat(QuizPromptService.computeDifficulty(new BigDecimal("8.5"), null, 3))
+                .isEqualTo((short) 4);
+    }
+
+    @Test
+    void computeDifficulty_adjustedByFsrs_andClamped() {
         UserTopicProgress solid = UserTopicProgress.builder()
                 .attemptsCount(5)
                 .mastery(new BigDecimal("90"))
@@ -212,18 +233,23 @@ class AIGenerativeServiceTest {
                 .mastery(new BigDecimal("70"))
                 .fsrsState(FsrsState.RELEARNING)
                 .build();
+        UserTopicProgress neverPracticed =
+                UserTopicProgress.builder().attemptsCount(0).build();
 
-        assertThat(QuizPromptService.computeDifficulty(null, null)).isEqualTo((short) 2);
-        assertThat(QuizPromptService.computeDifficulty(new BigDecimal("3.5"), null))
-                .isEqualTo((short) 1);
-        assertThat(QuizPromptService.computeDifficulty(new BigDecimal("6.0"), solid))
+        assertThat(QuizPromptService.computeDifficulty(new BigDecimal("6.0"), solid, 3))
                 .isEqualTo((short) 4);
-        assertThat(QuizPromptService.computeDifficulty(new BigDecimal("6.0"), relearning))
+        assertThat(QuizPromptService.computeDifficulty(new BigDecimal("6.0"), relearning, 3))
                 .isEqualTo((short) 2);
+        // Chưa luyện topic: bỏ qua FSRS
+        assertThat(QuizPromptService.computeDifficulty(new BigDecimal("6.0"), neverPracticed, 3))
+                .isEqualTo((short) 3);
+        // Score tăng 1, FSRS giảm 1: bù trừ nhau
+        assertThat(QuizPromptService.computeDifficulty(new BigDecimal("9.0"), relearning, 3))
+                .isEqualTo((short) 3);
         // Kẹp trong 1..5
-        assertThat(QuizPromptService.computeDifficulty(new BigDecimal("9.0"), solid))
+        assertThat(QuizPromptService.computeDifficulty(new BigDecimal("9.0"), solid, 5))
                 .isEqualTo((short) 5);
-        assertThat(QuizPromptService.computeDifficulty(new BigDecimal("2.0"), relearning))
+        assertThat(QuizPromptService.computeDifficulty(new BigDecimal("2.0"), relearning, 1))
                 .isEqualTo((short) 1);
     }
 
@@ -287,7 +313,42 @@ class AIGenerativeServiceTest {
                                 .customTopic("a".repeat(201))
                                 .questionCount(QUESTION_COUNT)
                                 .build(),
-                        ErrorCode.CUSTOM_TOPIC_SIZE));
+                        ErrorCode.CUSTOM_TOPIC_SIZE),
+                Arguments.of("customTopic vô nghĩa", customTopicRequest("sdfghjkl"), ErrorCode.CUSTOM_TOPIC_INVALID),
+                Arguments.of("customTopic toàn số", customTopicRequest("1234"), ErrorCode.CUSTOM_TOPIC_INVALID),
+                Arguments.of(
+                        "customTopic chứa URL", customTopicRequest("http://x.com"), ErrorCode.CUSTOM_TOPIC_INVALID),
+                Arguments.of(
+                        "thiếu difficulty",
+                        QuizRequest.builder()
+                                .title("t")
+                                .skillId((short) 3)
+                                .topicId(12L)
+                                .questionCount(QUESTION_COUNT)
+                                .build(),
+                        ErrorCode.QUIZ_DIFFICULTY_BLANK),
+                Arguments.of("difficulty = 0", difficultyRequest((short) 0), ErrorCode.QUIZ_DIFFICULTY_OUT_OF_RANGE),
+                Arguments.of("difficulty = 6", difficultyRequest((short) 6), ErrorCode.QUIZ_DIFFICULTY_OUT_OF_RANGE));
+    }
+
+    private static QuizRequest difficultyRequest(short difficulty) {
+        return QuizRequest.builder()
+                .title("t")
+                .skillId((short) 3)
+                .topicId(12L)
+                .questionCount(QUESTION_COUNT)
+                .difficulty(difficulty)
+                .build();
+    }
+
+    private static QuizRequest customTopicRequest(String customTopic) {
+        return QuizRequest.builder()
+                .title("t")
+                .skillId((short) 3)
+                .customTopic(customTopic)
+                .questionCount(QUESTION_COUNT)
+                .difficulty((short) 3)
+                .build();
     }
 
     @ParameterizedTest(name = "{0}")
@@ -297,7 +358,8 @@ class AIGenerativeServiceTest {
                 .isInstanceOf(AppException.class)
                 .extracting(e -> ((AppException) e).getErrorCode())
                 .isEqualTo(expected);
-        verifyNoInteractions(userRepository, skillRepository, topicRepository, quizService, saveService, worker);
+        verifyNoInteractions(
+                userRepository, skillRepository, topicRepository, quizService, saveService, worker, moderation);
     }
 
     @Test
@@ -307,9 +369,85 @@ class AIGenerativeServiceTest {
                 .skillId((short) 3)
                 .customTopic(" Du lịch ")
                 .questionCount(QUESTION_COUNT)
+                .difficulty((short) 3)
                 .build();
 
         assertThat(service.generateQuizByAI(request, USER_ID)).isSameAs(pendingResponse);
         verifyNoInteractions(topicRepository, progressRepository); // không có topic thì không tìm progress
+    }
+
+    // ===================== Kiểm duyệt customTopic (lớp 2) và prompt customTopic =====================
+
+    @Test
+    void aiRejectsCustomTopic_throwsInvalid_withoutReadingDbOrCreatingQuiz() {
+        doThrow(new AppException(ErrorCode.CUSTOM_TOPIC_INVALID))
+                .when(moderation)
+                .check("cách hack tài khoản");
+
+        assertThatThrownBy(() -> service.generateQuizByAI(customTopicRequest("cách hack tài khoản"), USER_ID))
+                .extracting(e -> ((AppException) e).getErrorCode())
+                .isEqualTo(ErrorCode.CUSTOM_TOPIC_INVALID);
+        verify(quizService).hasGeneratingQuiz(USER_ID);
+        verifyNoInteractions(userRepository, skillRepository, saveService, worker);
+    }
+
+    @Test
+    void customTopic_isModeratedAfterInProgressCheck() {
+        service.generateQuizByAI(customTopicRequest("Du lịch"), USER_ID);
+
+        InOrder order = inOrder(quizService, moderation, saveService);
+        order.verify(quizService).hasGeneratingQuiz(USER_ID);
+        order.verify(moderation).check("Du lịch");
+        order.verify(saveService).createPending(any(), eq(USER_ID), anyShort());
+    }
+
+    @Test
+    void generationInProgress_doesNotCallModeration() {
+        when(quizService.hasGeneratingQuiz(USER_ID)).thenReturn(true);
+
+        assertThatThrownBy(() -> service.generateQuizByAI(customTopicRequest("Du lịch"), USER_ID))
+                .extracting(e -> ((AppException) e).getErrorCode())
+                .isEqualTo(ErrorCode.QUIZ_GENERATION_IN_PROGRESS);
+        verifyNoInteractions(moderation);
+    }
+
+    @Test
+    void topicId_doesNotCallModeration() {
+        service.generateQuizByAI(request("Daily routine"), USER_ID);
+
+        verifyNoInteractions(moderation);
+    }
+
+    @Test
+    void customTopicPrompt_usesCustomTopicTag_withoutCefr_andTopicRuleOnce() {
+        ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
+
+        service.generateQuizByAI(customTopicRequest("Du lịch"), USER_ID);
+
+        verify(worker).generate(eq(99L), captor.capture(), eq(QUESTION_COUNT), anyBoolean());
+        String prompt = captor.getValue();
+        assertThat(prompt)
+                .contains("<custom_topic>Du lịch</custom_topic>", "xem <custom_topic> trong <user_input>")
+                .doesNotContain("<cefr_level>");
+        String topicRule = "xoay quanh đúng nội dung của <custom_topic>";
+        assertThat(prompt.split(java.util.regex.Pattern.quote(topicRule), -1)).hasSize(2);
+        assertThat(prompt).doesNotContain("Mọi passage phải lấy bối cảnh của <topic>");
+    }
+
+    @Test
+    void prompt_requiresDetailedExplanation() {
+        ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
+
+        service.generateQuizByAI(request("Daily routine"), USER_ID);
+
+        verify(worker).generate(eq(99L), captor.capture(), eq(QUESTION_COUNT), anyBoolean());
+        // Luật trong <output_rules> và mô tả field explanation trong JSON schema
+        assertThat(captor.getValue())
+                .contains(
+                        "vì sao TỪNG đáp án nhiễu sai",
+                        "quy tắc ngữ pháp hoặc nghĩa / cách dùng từ vựng liên quan",
+                        // Thứ tự đáp án bị xáo khi lưu nên không được gọi đáp án bằng A/B/C
+                        "KHÔNG dùng chữ cái hay số thứ tự (A/B/C")
+                .doesNotContain("Giải thích ngắn");
     }
 }

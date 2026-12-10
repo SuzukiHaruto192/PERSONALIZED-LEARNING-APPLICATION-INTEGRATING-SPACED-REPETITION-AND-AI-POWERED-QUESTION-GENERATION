@@ -14,6 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import backend.dev.PLA.dto.request.Quiz.SkillRequest;
+import backend.dev.PLA.dto.response.quiz.QuizFormatResponse;
 import backend.dev.PLA.dto.response.quiz.SkillResponse;
 import backend.dev.PLA.dto.response.quiz.TopicGroupResponse;
 import backend.dev.PLA.dto.response.quiz.TopicResponse;
@@ -151,6 +152,54 @@ public class SkillControllerTest {
         mockMvc.perform(get("/api/v1/skills/99").with(user(customUserDetail)))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value(ErrorCode.SKILL_NOT_FOUND.getCode()));
+    }
+
+    // ===== GET /api/v1/skills/{id}/formats =====
+
+    @Test
+    void getFormats_normalUser_success() throws Exception {
+        Mockito.when(skillService.getFormats((short) 3))
+                .thenReturn(List.of(
+                        QuizFormatResponse.builder()
+                                .id((short) 4)
+                                .skillId((short) 3)
+                                .code("MESSAGE")
+                                .name("Tin nhắn")
+                                .sortOrder(1)
+                                .build(),
+                        QuizFormatResponse.builder()
+                                .id((short) 5)
+                                .skillId((short) 3)
+                                .code("EMAIL")
+                                .name("Email")
+                                .sortOrder(2)
+                                .build()));
+
+        mockMvc.perform(get("/api/v1/skills/3/formats").with(user(normalUser)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data", hasSize(2)))
+                .andExpect(jsonPath("$.data[0].id").value(4))
+                .andExpect(jsonPath("$.data[0].skillId").value(3))
+                .andExpect(jsonPath("$.data[0].code").value("MESSAGE"))
+                .andExpect(jsonPath("$.data[0].name").value("Tin nhắn"))
+                .andExpect(jsonPath("$.data[0].sortOrder").value(1))
+                .andExpect(jsonPath("$.data[1].code").value("EMAIL"));
+    }
+
+    @Test
+    void getFormats_skillNotFound() throws Exception {
+        Mockito.when(skillService.getFormats((short) 99)).thenThrow(new AppException(ErrorCode.SKILL_NOT_FOUND));
+
+        mockMvc.perform(get("/api/v1/skills/99/formats").with(user(normalUser)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value(ErrorCode.SKILL_NOT_FOUND.getCode()));
+    }
+
+    @Test
+    void getFormats_unauthenticated() throws Exception {
+        mockMvc.perform(get("/api/v1/skills/3/formats")).andExpect(status().isUnauthorized());
+
+        Mockito.verify(skillService, Mockito.never()).getFormats(anyShort());
     }
 
     // ===== POST /api/v1/skills =====

@@ -82,26 +82,21 @@ public class QuizPromptService {
     }
 
     /**
-     * Độ khó quiz (1-5): mức nền theo current_score, rồi chỉnh ±1 theo FSRS của (skill, topic).
+     * Độ khó quiz (1-5): lấy mức người dùng chọn làm gốc, rồi chỉnh nhẹ theo current_score và FSRS của (skill, topic).
      *
      * <ul>
-     *   <li>Nền: chưa có điểm → 2; &lt;4.0 → 1; &lt;5.0 → 2; &lt;6.5 → 3; &lt;7.5 → 4; còn lại → 5.
+     *   <li>current_score: &lt;5.0 → giảm 1; &gt;8.0 → tăng 1; chưa có điểm → giữ nguyên.
      *   <li>Giảm 1 khi người học đang quên/yếu: RELEARNING, lapses ≥ 3, mastery &lt; 50 hoặc FSRS difficulty ≥ 7.
      *   <li>Tăng 1 khi đã nhớ chắc: REVIEW, mastery ≥ 80 và stability ≥ 7 ngày.
-     *   <li>Chưa luyện topic (không có progress / attempts = 0) → giữ mức nền.
+     *   <li>Chưa luyện topic (không có progress / attempts = 0) → bỏ qua FSRS.
+     *   <li>Kết quả kẹp trong 1..5.
      * </ul>
      */
-    public static short computeDifficulty(BigDecimal currentScore, UserTopicProgress p) {
-        int level;
-        if (currentScore == null) {
-            level = 2;
-        } else {
+    public static short computeDifficulty(BigDecimal currentScore, UserTopicProgress p, int difficulty) {
+        if (currentScore != null) {
             double score = currentScore.doubleValue();
-            if (score < 4.0) level = 1;
-            else if (score < 5.0) level = 2;
-            else if (score < 6.5) level = 3;
-            else if (score < 7.5) level = 4;
-            else level = 5;
+            if (score < 5.0) difficulty--;
+            else if (score > 8.0) difficulty++;
         }
 
         if (hasPracticed(p)) {
@@ -115,10 +110,10 @@ public class QuizPromptService {
                     && mastery >= 80
                     && p.getStability() != null
                     && p.getStability() >= 7;
-            if (struggling) level--;
-            else if (solid) level++;
+            if (struggling) difficulty--;
+            else if (solid) difficulty++;
         }
-        return (short) Math.max(1, Math.min(5, level));
+        return (short) Math.max(1, Math.min(5, difficulty));
     }
 
     // ===================== Prompt chính =====================
@@ -156,10 +151,16 @@ public class QuizPromptService {
         appendTag(
                 sb,
                 "difficulty",
-                in.getDifficulty() + " (thang 1 dễ nhất - 5 khó nhất, đã tính từ trình độ và độ nhớ của người học)");
+                in.getDifficulty()
+                        + " (thang 1 dễ nhất - 5 khó nhất, theo mức người học tự chọn, đã chỉnh nhẹ theo trình độ"
+                        + " và độ nhớ của người học)");
         appendTag(sb, "question_count", in.getQuestionCount());
-        appendTag(sb, "topic", in.getTopicName());
-        appendTag(sb, "cefr_level", in.getTopicCefrLevel());
+        if (in.getTopicName() != null) {
+            appendTag(sb, "topic", in.getTopicName());
+            appendTag(sb, "cefr_level", in.getTopicCefrLevel());
+        } else {
+            appendTag(sb, "topic", "Chủ đề do người dùng tự nhập, xem <custom_topic> trong <user_input>.");
+        }
         return wrapTag("quiz_spec", sb);
     }
 
@@ -183,7 +184,7 @@ public class QuizPromptService {
             appendTag(sb, "estimated_cefr", scoreToCefr(current.doubleValue()));
         }
         if (in.getTargetScore() != null) {
-            appendTag(sb, "target_score", in.getTargetScore() + " / 9.0");
+            appendTag(sb, "target_score", in.getTargetScore() + " / 10.0");
         }
         return wrapTag("learner_level", sb);
     }
@@ -251,11 +252,7 @@ public class QuizPromptService {
                                 + " đoạn văn đó."
                         : "passage.content là hướng dẫn hoặc ngữ cảnh ngắn cho nhóm câu hỏi"
                                 + " (vd \"Choose the correct form of the verb.\"), không phải bài đọc dài.");
-        appendTag(
-                sb,
-                "rule",
-                "Mọi passage phải lấy bối cảnh của <topic>; <title> chỉ dùng để người dùng đặt tên , không thay"
-                        + " đổi chủ đề.");
+
         appendTag(
                 sb,
                 "rule",
@@ -269,8 +266,25 @@ public class QuizPromptService {
         appendTag(
                 sb,
                 "rule",
+                "explanation (tiếng Việt) bắt buộc gồm: vì sao đáp án đúng là đúng; với SINGLE_CHOICE, vì sao TỪNG"
+                        + " đáp án nhiễu sai (nêu rõ từng đáp án); với FILL_BLANK, các cách điền sai thường gặp và vì"
+                        + " sao sai; quy tắc ngữ pháp hoặc nghĩa / cách dùng từ vựng liên quan. Khi nhắc tới đáp"
+                        + " án, trích nguyên nội dung đáp án (vd: \"goes\" sai vì...), KHÔNG dùng chữ cái hay số"
+                        + " thứ tự (A/B/C, \"đáp án 1\") vì thứ tự đáp án sẽ bị xáo khi hiển thị.");
+        appendTag(
+                sb,
+                "rule",
                 "Không có 2 câu hỏi trùng nội dung trong cả quiz (kể cả khác passage); mỗi câu kiểm tra một ý khác"
                         + " nhau.");
+        boolean custom = in.getTopicName() == null;
+        appendTag(
+                sb,
+                "rule",
+                custom
+                        ? "Toàn bộ passage và câu hỏi phải xoay quanh đúng nội dung của <custom_topic>: từ vựng, tình huống và"
+                                + " bối cảnh đều thuộc chủ đề đó. Không chuyển sang chủ đề khác dù <title> hay <description> gợi ý khác."
+                        : "Mọi passage phải lấy bối cảnh của <topic>.");
+        appendTag(sb, "rule", "Thứ tự ưu tiên khi xung đột: chủ đề > <description> > <title>; <title> chỉ để đặt tên.");
         appendTag(sb, "rule", "Chỉ trả về JSON, không markdown, không lời dẫn.");
         return wrapTag("output_rules", sb);
     }

@@ -22,6 +22,7 @@ import backend.dev.PLA.dto.request.Quiz.AttemptSearchRequest;
 import backend.dev.PLA.dto.request.Quiz.RecentAttemptRequest;
 import backend.dev.PLA.dto.response.PageResponse;
 import backend.dev.PLA.dto.response.quiz.AttemptAnswerResponse;
+import backend.dev.PLA.dto.response.quiz.AttemptPassageResponse;
 import backend.dev.PLA.dto.response.quiz.AttemptQuestionResponse;
 import backend.dev.PLA.dto.response.quiz.AttemptResponse;
 import backend.dev.PLA.dto.response.quiz.OptionResponse;
@@ -41,11 +42,13 @@ import backend.dev.PLA.enums.QuestionType;
 import backend.dev.PLA.enums.QuizStatus;
 import backend.dev.PLA.exceptions.AppException;
 import backend.dev.PLA.exceptions.ErrorCode;
+import backend.dev.PLA.mapper.QuestionMapper;
 import backend.dev.PLA.repositories.quiz.AttemptAnswerRepository;
 import backend.dev.PLA.repositories.quiz.QuestionRepository;
 import backend.dev.PLA.repositories.quiz.QuizAttemptRepository;
 import backend.dev.PLA.repositories.quiz.QuizRepository;
 import backend.dev.PLA.repositories.user.UserRepository;
+import backend.dev.PLA.services.quiz.PassageService;
 import backend.dev.PLA.services.quiz.QuizAccessService;
 import backend.dev.PLA.services.quiz.QuizAttemptService;
 import backend.dev.PLA.services.quiz.QuizService;
@@ -101,6 +104,9 @@ class QuizAttemptServiceTest {
 
     @Mock
     QuizService quizService;
+
+    @Mock
+    PassageService passageService;
 
     @Mock
     TopicProgressService topicProgressService;
@@ -320,6 +326,30 @@ class QuizAttemptServiceTest {
                     })
                     .when(quizAttemptRepository)
                     .flush();
+            // Passage 7 chứa q1, q2; passage 8 (listening, có transcript) chứa q3
+            when(passageService.getPassageResponses(QUIZ_ID, true))
+                    .thenReturn(List.of(passage(7L, 1, null, q1, q2), passage(8L, 2, "https://a.mp3", q3)));
+        }
+
+        PassageResponse passage(long id, int position, String audioUrl, Question... questions) {
+            return PassageResponse.builder()
+                    .id(id)
+                    .quizId(QUIZ_ID)
+                    .position((short) position)
+                    .content("Passage " + id)
+                    .audioUrl(audioUrl)
+                    .questionCount(questions.length)
+                    .questions(Arrays.stream(questions)
+                            .map(q -> QuestionMapper.toQuestionResponse(q, true))
+                            .toList())
+                    .build();
+        }
+
+        /** Gộp questions[] của mọi passage theo thứ tự. */
+        List<AttemptQuestionResponse> flatQuestions(AttemptResponse response) {
+            return response.getPassages().stream()
+                    .flatMap(p -> p.getQuestions().stream())
+                    .toList();
         }
 
         @Test
@@ -356,8 +386,19 @@ class QuizAttemptServiceTest {
             assertEquals(started.getSubmittedAt(), response.getSubmittedAt());
             assertEquals("Quiz A", response.getQuiz().getName());
 
-            // questions[] gồm mọi câu theo position, mỗi câu kèm options và câu trả lời
-            List<AttemptQuestionResponse> questions = response.getQuestions();
+            // Không còn questions[] phẳng: passages[] (kèm transcript) bọc questions[] = { question, answer }
+            verify(passageService).getPassageResponses(QUIZ_ID, true);
+            assertNull(response.getQuestions());
+            List<AttemptPassageResponse> passages = response.getPassages();
+            assertEquals(
+                    List.of(7L, 8L),
+                    passages.stream().map(AttemptPassageResponse::getId).toList());
+            assertEquals(2, passages.get(0).getQuestions().size());
+            assertEquals(1, passages.get(1).getQuestions().size());
+            assertEquals("Passage 8", passages.get(1).getContent());
+            assertEquals("https://a.mp3", passages.get(1).getAudioUrl());
+
+            List<AttemptQuestionResponse> questions = flatQuestions(response);
             assertEquals(
                     List.of(101L, 102L, 103L),
                     questions.stream().map(q -> q.getQuestion().getId()).toList());
@@ -435,11 +476,11 @@ class QuizAttemptServiceTest {
 
             assertEquals(0, response.getCorrectCount());
             assertEquals(3, response.getTotalQuestions());
-            assertEquals(3, response.getQuestions().size());
-            assertFalse(response.getQuestions().get(0).getAnswer().getIsCorrect());
-            assertFalse(response.getQuestions().get(1).getAnswer().getIsCorrect());
+            assertEquals(3, flatQuestions(response).size());
+            assertFalse(flatQuestions(response).get(0).getAnswer().getIsCorrect());
+            assertFalse(flatQuestions(response).get(1).getAnswer().getIsCorrect());
             // q3 không gửi lên → answer = null
-            assertNull(response.getQuestions().get(2).getAnswer());
+            assertNull(flatQuestions(response).get(2).getAnswer());
         }
 
         @Test
@@ -452,14 +493,14 @@ class QuizAttemptServiceTest {
                     USER_ID, ATTEMPT_ID, request(answer(q1.getId(), null, "   "), answer(q2.getId(), null, "  ")));
 
             assertEquals(0, response.getCorrectCount());
-            response.getQuestions().stream()
+            flatQuestions(response).stream()
                     .map(AttemptQuestionResponse::getAnswer)
                     .limit(2)
                     .forEach(a -> {
                         assertNull(a.getAnswerText());
                         assertFalse(a.getIsCorrect());
                     });
-            assertNull(response.getQuestions().get(2).getAnswer());
+            assertNull(flatQuestions(response).get(2).getAnswer());
         }
 
         @Test

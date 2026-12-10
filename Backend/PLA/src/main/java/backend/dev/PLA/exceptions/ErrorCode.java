@@ -42,7 +42,11 @@ public enum ErrorCode {
     EMAIL_EXISTED(1018, "Email này đã được sử dụng", HttpStatus.BAD_REQUEST),
     PHONE_EXISTED(1019, "Số điện thoại này đã được sử dụng", HttpStatus.BAD_REQUEST),
 
+<<<<<<< HEAD
     // Validation Errors - Score (0.0 - 10.0)
+=======
+    // Validation Errors - Score (current 0.0 - 9.0, target 0.0 - 10.0)
+>>>>>>> cd75b2b567526e3cb7f9e327226da3dc3ab6b5c2
     CURRENT_SCORE_MIN(1020, "Điểm hiện tại tối thiểu phải là 0.0", HttpStatus.BAD_REQUEST),
     CURRENT_SCORE_MAX(1021, "Điểm hiện tại tối đa không được vượt quá 10.0", HttpStatus.BAD_REQUEST),
     TARGET_SCORE_MIN(1022, "Điểm mục tiêu tối thiểu phải là 0.0", HttpStatus.BAD_REQUEST),
@@ -123,6 +127,7 @@ public enum ErrorCode {
     QUIZ_SKILL_TOPIC_MISMATCH(1072, "Topic không thuộc skill đã chọn", HttpStatus.BAD_REQUEST),
     QUIZ_FORMAT_INVALID(1073, "Dạng bài không tồn tại hoặc không thuộc skill đã chọn", HttpStatus.BAD_REQUEST),
     QUIZ_DIFFICULTY_OUT_OF_RANGE(1075, "độ khó của quiz phải từ 1 đến 5", HttpStatus.BAD_REQUEST),
+    QUIZ_DIFFICULTY_BLANK(1143, "độ khó của quiz không được để trống", HttpStatus.BAD_REQUEST),
     QUIZ_SORT_INVALID(
             1076,
             "sort không hợp lệ, dạng field,asc|desc với field là createdAt, title, difficulty",
@@ -182,6 +187,7 @@ public enum ErrorCode {
     ATTEMPT_IN_PROGRESS(
             1135, "Bạn đang có một lượt làm bài dở dang cho quiz này, vui lòng thử lại", HttpStatus.CONFLICT),
     ATTEMPT_DAYS_INVALID(1139, "days phải từ 1 đến 90", HttpStatus.BAD_REQUEST),
+    ATTEMPT_NOT_SUBMITTED(1140, "Lượt làm bài này chưa được nộp", HttpStatus.CONFLICT),
 
     // AI exception
     AI_GENERATION_FAILED(
@@ -198,9 +204,11 @@ public enum ErrorCode {
             "Bạn đang có một quiz đang được tạo, vui lòng đợi quiz đó hoàn tất rồi thử lại",
             HttpStatus.TOO_MANY_REQUESTS),
     TTS_FAILED(1138, "Không tạo được audio cho bài nghe, vui lòng thử lại sau", HttpStatus.SERVICE_UNAVAILABLE),
+    CUSTOM_TOPIC_INVALID(
+            1142, "Chủ đề tự nhập không hợp lệ hoặc không phù hợp để luyện tiếng Anh", HttpStatus.BAD_REQUEST),
 
     // Refresh token
-    REFRESH_TOKEN_BLANK(1135, "refresh token không được để trống", HttpStatus.BAD_REQUEST),
+    REFRESH_TOKEN_BLANK(1141, "refresh token không được để trống", HttpStatus.BAD_REQUEST),
     ;
 
     private final int code;

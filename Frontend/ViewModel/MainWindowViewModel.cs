@@ -60,9 +60,30 @@ namespace Frontend.ViewModel
 
         public MainWindowViewModel()
         {
-            ShowMainScreenCommand = new RelayCommand(_ => CurrentView = _mainScreenVM);
-            ShowLearnWithAICommand = new RelayCommand(_ => CurrentView = _learnWithAIVM);
-            ShowStatisticsCommand = new RelayCommand(_ => CurrentView = _statisticsVM);
+            ShowMainScreenCommand = new RelayCommand(async _ =>
+            {
+                CurrentView = _mainScreenVM;
+                await _mainScreenVM.LoadNewestResultsAsync();
+            });
+            ShowLearnWithAICommand = new RelayCommand(async _ =>
+            {
+                CurrentView = _learnWithAIVM;
+                await _learnWithAIVM.LoadAsync();   // tải kỹ năng, chủ đề và gợi ý ôn tập
+            });
+            ShowStatisticsCommand = new RelayCommand(async _ =>
+            {
+                CurrentView = _statisticsVM;
+                await _statisticsVM.LoadAsync();    // mỗi lần mở trang thì tải lại để thấy bài vừa nộp
+            });
+
+            // Từ màn xem lại bài làm ở Thống kê: chuyển sang Học với AI
+            _statisticsVM.RetryQuizRequested += async quiz =>
+            {
+                CurrentView = _learnWithAIVM;
+                await _learnWithAIVM.LoadAsync();
+                await _learnWithAIVM.RetryAsync(quiz);
+            };
+            _statisticsVM.NewQuizRequested += () => ShowLearnWithAICommand.Execute(null);
             ShowLearnWithFlashcardCommand = new RelayCommand(_ => CurrentView = _learnWithFlashcardVM);
             ShowAccountCommand = new RelayCommand(async _ =>
             {
@@ -75,6 +96,7 @@ namespace Frontend.ViewModel
             _accountVM.LoggedOut += () => LoggedOut?.Invoke();
 
             CurrentView = _mainScreenVM;
+            _ = _mainScreenVM.LoadNewestResultsAsync();
         }
     }
 }

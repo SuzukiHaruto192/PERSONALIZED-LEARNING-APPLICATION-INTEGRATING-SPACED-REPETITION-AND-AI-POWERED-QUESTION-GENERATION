@@ -1,6 +1,7 @@
 package backend.dev.PLA.services.quiz;
 
 import backend.dev.PLA.dto.request.Quiz.SkillRequest;
+import backend.dev.PLA.dto.response.quiz.QuizFormatResponse;
 import backend.dev.PLA.dto.response.quiz.SkillResponse;
 import backend.dev.PLA.dto.response.quiz.TopicGroupResponse;
 import backend.dev.PLA.entities.quiz.Skill;
@@ -8,8 +9,10 @@ import backend.dev.PLA.entities.quiz.Topic;
 import backend.dev.PLA.entities.quiz.TopicGroup;
 import backend.dev.PLA.exceptions.AppException;
 import backend.dev.PLA.exceptions.ErrorCode;
+import backend.dev.PLA.mapper.QuizFormatMapper;
 import backend.dev.PLA.mapper.SkillMapper;
 import backend.dev.PLA.mapper.TopicGroupMapper;
+import backend.dev.PLA.repositories.quiz.QuizFormatRepository;
 import backend.dev.PLA.repositories.quiz.SkillRepository;
 import backend.dev.PLA.repositories.quiz.TopicRepository;
 import java.util.Comparator;
@@ -30,6 +33,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class SkillService {
     SkillRepository skillRepository;
     TopicRepository topicRepository;
+    QuizFormatRepository quizFormatRepository;
 
     // Cùng thứ tự với findActiveBySkillIdWithGroup: group (sortOrder, id) rồi topic (sortOrder, id)
     private static final Comparator<Topic> GROUP_THEN_TOPIC_ORDER = Comparator.comparing(
@@ -59,6 +63,17 @@ public class SkillService {
     public SkillResponse getSkillById(Short id) {
         Skill skill = getSkill(id);
         return toSkillResponseWithTopics(skill, topicRepository.findActiveBySkillIdWithGroup(id));
+    }
+
+    /** Dạng bài (quiz_formats) của skill, sắp theo sortOrder rồi id. Skill không có dạng bài (vd GRAMMAR) trả rỗng. */
+    @Transactional(readOnly = true)
+    public List<QuizFormatResponse> getFormats(Short skillId) {
+        if (!skillRepository.existsById(skillId)) {
+            throw new AppException(ErrorCode.SKILL_NOT_FOUND);
+        }
+        return quizFormatRepository.findBySkillIdOrderBySortOrderAscIdAsc(skillId).stream()
+                .map(format -> QuizFormatMapper.toQuizFormatResponse(format, skillId))
+                .toList();
     }
 
     // topics đã được lọc và sắp xếp sẵn; gom theo group, giữ nguyên thứ tự

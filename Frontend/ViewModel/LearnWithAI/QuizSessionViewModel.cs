@@ -1,0 +1,340 @@
+using Frontend.DTO;
+using Frontend.DTO.Quiz;
+using System.Collections.ObjectModel;
+using System.Windows;
+using System.Windows.Input;
+using System.Windows.Threading;
+
+namespace Frontend.ViewModel.LearnWithAI
+{
+    public class OptionViewModel : BaseViewModel
+    {
+        public long Id { get; }
+        public string Label { get; }            // A, B, C, D
+        public string Content { get; }
+
+        public OptionViewModel(OptionDto dto, int index)
+        {
+            Id = dto.Id;
+            Label = ((char)('A' + index)).ToString();
+            Content = dto.Content;
+        }
+
+        private bool _isSelected;
+        public bool IsSelected { get => _isSelected; set => SetProperty(ref _isSelected, value); }
+    }
+
+    // Một câu hỏi trong lúc làm bài
+    public class QuestionViewModel : BaseViewModel
+    {
+        public const string BlankMarker = "___";
+
+        public long Id { get; }
+        public int Number { get; }               // số thứ tự trên toàn đề
+        public PassageViewModel Passage { get; }
+        public bool IsChoice { get; }
+        public bool IsFillBlank => !IsChoice;
+        public string Content { get; }
+        public List<OptionViewModel> Options { get; }
+
+        // Câu điền từ: tách quanh "___" để đặt ô nhập ngay trong câu
+        public string BlankBefore { get; } = "";
+        public string BlankAfter { get; } = "";
+        public bool HasInlineBlank { get; }
+
+        public ICommand SelectOptionCommand { get; }
+        public ICommand ToggleFlagCommand { get; }
+
+        public event Action? AnswerChanged;
+
+        public QuestionViewModel(QuestionDto dto, int number, PassageViewModel passage)
+        {
+            Id = dto.Id;
+            Number = number;
+            Passage = passage;
+            IsChoice = dto.Type != QuestionDto.FillBlank;
+            Content = dto.Content;
+            Options = dto.Options.OrderBy(o => o.Position).Select((o, i) => new OptionViewModel(o, i)).ToList();
+
+            int blank = Content.IndexOf(BlankMarker, StringComparison.Ordinal);
+            if (IsFillBlank && blank >= 0)
+            {
+                HasInlineBlank = true;
+                BlankBefore = Content[..blank];
+                BlankAfter = Content[(blank + BlankMarker.Length)..].TrimStart('_');
+            }
+
+            SelectOptionCommand = new RelayCommand(p => { if (p is OptionViewModel o) SelectedOption = o; });
+            ToggleFlagCommand = new RelayCommand(_ => IsFlagged = !IsFlagged);
+        }
+
+        private OptionViewModel? _selectedOption;
+        public OptionViewModel? SelectedOption
+        {
+            get => _selectedOption;
+            set
+            {
+                if (_selectedOption == value) return;
+                if (_selectedOption != null) _selectedOption.IsSelected = false;
+                _selectedOption = value;
+                if (value != null) value.IsSelected = true;
+                OnPropertyChanged();
+                NotifyAnswer();
+            }
+        }
+
+        private string _answerText = "";
+        public string AnswerText
+        {
+            get => _answerText;
+            set { if (SetProperty(ref _answerText, value)) NotifyAnswer(); }
+        }
+
+        public bool IsAnswered => IsChoice ? SelectedOption != null : !string.IsNullOrWhiteSpace(AnswerText);
+
+        private bool _isFlagged;
+        public bool IsFlagged { get => _isFlagged; set => SetProperty(ref _isFlagged, value); }
+
+        private bool _isCurrent;
+        public bool IsCurrent { get => _isCurrent; set => SetProperty(ref _isCurrent, value); }
+
+        private void NotifyAnswer()
+        {
+            OnPropertyChanged(nameof(IsAnswered));
+            AnswerChanged?.Invoke();
+        }
+
+        public AnswerRequest? ToRequest()
+        {
+            if (!IsAnswered) return null;
+            return IsChoice
+                ? new AnswerRequest { QuestionId = Id, OptionId = SelectedOption!.Id }
+                : new AnswerRequest { QuestionId = Id, AnswerText = AnswerText.Trim() };
+        }
+    }
+
+    // Một đoạn văn / bài nghe / phần ngữ pháp và các câu hỏi của nó
+    public class PassageViewModel : BaseViewModel
+    {
+        public int Index { get; }
+        public string TabTitle { get; }
+        public string Content { get; }
+        public string? AudioUrl { get; }
+        public bool HasContent => !string.IsNullOrWhiteSpace(Content);
+        public bool HasAudio => !string.IsNullOrWhiteSpace(AudioUrl);
+        public List<QuestionViewModel> Questions { get; } = new();
+        public string RangeText => Questions.Count == 0 ? "" :
+            Questions.Count == 1 ? $"Câu {Questions[0].Number}" : $"Câu {Questions[0].Number} – {Questions[^1].Number}";
+
+        public PassageViewModel(PassageDto dto, int index, string tabPrefix)
+        {
+            Index = index;
+            TabTitle = $"{tabPrefix} {index + 1}";
+            Content = dto.Content ?? "";
+            AudioUrl = dto.AudioUrl;
+        }
+
+        private bool _isSelected;
+        public bool IsSelected { get => _isSelected; set => SetProperty(ref _isSelected, value); }
+    }
+
+    // Màn hình làm bài
+    public class QuizSessionViewModel : BaseViewModel
+    {
+        private readonly Func<QuizSessionViewModel, AttemptDto, Task> _onSubmitted;
+        private readonly Action _onExit;
+        private readonly DispatcherTimer _timer;
+        private readonly DateTimeOffset _startedAt;
+
+        public QuizDto Quiz { get; }
+        public long AttemptId { get; }
+
+        public string Title => Quiz.Title;
+        public string SkillCode { get; }
+        public string SkillName => Quiz.Skill?.Name ?? "";
+        public string TopicText => Quiz.Topic?.Name ?? Quiz.CustomTopic ?? "";
+        public string? FormatName => Quiz.Format?.Name;
+        public bool HasFormat => !string.IsNullOrWhiteSpace(FormatName);
+        public string DifficultyText => Quiz.Difficulty is short d ? $"Độ khó {d}/5" : "";
+        public bool HasDifficulty => Quiz.Difficulty != null;
+
+        public bool IsListening => SkillCode == "LISTENING";
+        public bool IsReading => SkillCode == "READING";
+        public bool IsGrammar => !IsListening && !IsReading;
+
+        public ObservableCollection<PassageViewModel> Passages { get; } = new();
+        public List<QuestionViewModel> AllQuestions { get; } = new();
+        public bool HasManyPassages => Passages.Count > 1;
+
+        public ICommand SelectPassageCommand { get; }
+        public ICommand GoToQuestionCommand { get; }
+        public ICommand NextPassageCommand { get; }
+        public ICommand PreviousPassageCommand { get; }
+        public ICommand SubmitCommand { get; }
+        public ICommand ExitCommand { get; }
+
+        // View cuộn tới câu được chọn trong lưới số câu
+        public event Action<QuestionViewModel>? ScrollToQuestionRequested;
+
+        public QuizSessionViewModel(QuizDto quiz, AttemptDto attempt,
+                                    Func<QuizSessionViewModel, AttemptDto, Task> onSubmitted, Action onExit)
+        {
+            Quiz = quiz;
+            AttemptId = attempt.Id;
+            _onSubmitted = onSubmitted;
+            _onExit = onExit;
+            SkillCode = (quiz.Skill?.Code ?? "").ToUpperInvariant();
+            if (SkillCode == "" && quiz.Skill != null) SkillCode = quiz.Skill.Name.ToUpperInvariant();
+
+            string tabPrefix = IsListening ? "Bài nghe" : IsReading ? "Đoạn văn" : "Phần";
+            int number = 1;
+            var passages = (quiz.Passages ?? new()).OrderBy(p => p.Position).ToList();
+            for (int i = 0; i < passages.Count; i++)
+            {
+                var passage = new PassageViewModel(passages[i], i, tabPrefix);
+                foreach (var q in (passages[i].Questions ?? new()).OrderBy(q => q.Position))
+                {
+                    var question = new QuestionViewModel(q, number++, passage);
+                    question.AnswerChanged += OnAnswerChanged;
+                    passage.Questions.Add(question);
+                    AllQuestions.Add(question);
+                }
+                Passages.Add(passage);
+            }
+
+            SelectPassageCommand = new RelayCommand(p => { if (p is PassageViewModel pv) SelectedPassage = pv; });
+            GoToQuestionCommand = new RelayCommand(p => { if (p is QuestionViewModel q) GoToQuestion(q); });
+            NextPassageCommand = new RelayCommand(_ => MovePassage(1), _ => SelectedPassage != null && SelectedPassage.Index < Passages.Count - 1);
+            PreviousPassageCommand = new RelayCommand(_ => MovePassage(-1), _ => SelectedPassage != null && SelectedPassage.Index > 0);
+            SubmitCommand = new RelayCommand(async _ => await ExecuteSubmit(), _ => !IsSubmitting);
+            ExitCommand = new RelayCommand(_ => ExecuteExit(), _ => !IsSubmitting);
+
+            SelectedPassage = Passages.FirstOrDefault();
+            if (AllQuestions.Count > 0) AllQuestions[0].IsCurrent = true;
+
+            // Tiếp tục lượt dở dang thì tính giờ từ lúc bắt đầu thật
+            _startedAt = attempt.StartedAt is DateTimeOffset s && s <= DateTimeOffset.Now ? s : DateTimeOffset.Now;
+            _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+            _timer.Tick += (_, _) => OnPropertyChanged(nameof(ElapsedText));
+            _timer.Start();
+        }
+
+        #region Điều hướng
+        private PassageViewModel? _selectedPassage;
+        public PassageViewModel? SelectedPassage
+        {
+            get => _selectedPassage;
+            set
+            {
+                if (_selectedPassage == value) return;
+                if (_selectedPassage != null) _selectedPassage.IsSelected = false;
+                _selectedPassage = value;
+                if (value != null) value.IsSelected = true;
+                OnPropertyChanged();
+            }
+        }
+
+        private void MovePassage(int step)
+        {
+            if (SelectedPassage == null) return;
+            int index = Math.Clamp(SelectedPassage.Index + step, 0, Passages.Count - 1);
+            SelectedPassage = Passages[index];
+            if (SelectedPassage.Questions.Count > 0) GoToQuestion(SelectedPassage.Questions[0]);
+        }
+
+        private void GoToQuestion(QuestionViewModel question)
+        {
+            foreach (var q in AllQuestions) q.IsCurrent = q == question;
+            SelectedPassage = question.Passage;
+            ScrollToQuestionRequested?.Invoke(question);
+        }
+        #endregion
+
+        #region Tiến độ & thời gian
+        public int TotalCount => AllQuestions.Count;
+        public int AnsweredCount => AllQuestions.Count(q => q.IsAnswered);
+        public int UnansweredCount => TotalCount - AnsweredCount;
+        public double ProgressValue => TotalCount == 0 ? 0 : AnsweredCount * 100.0 / TotalCount;
+        public string ProgressText => $"{AnsweredCount}/{TotalCount} câu";
+
+        public string ElapsedText
+        {
+            get
+            {
+                var t = DateTimeOffset.Now - _startedAt;
+                if (t < TimeSpan.Zero) t = TimeSpan.Zero;
+                return t.TotalHours >= 1 ? t.ToString(@"h\:mm\:ss") : t.ToString(@"mm\:ss");
+            }
+        }
+
+        private void OnAnswerChanged()
+        {
+            OnPropertyChanged(nameof(AnsweredCount));
+            OnPropertyChanged(nameof(UnansweredCount));
+            OnPropertyChanged(nameof(ProgressValue));
+            OnPropertyChanged(nameof(ProgressText));
+            if (SubmitError != "") SubmitError = "";
+        }
+        #endregion
+
+        #region Nộp bài / thoát
+        private bool _isSubmitting;
+        public bool IsSubmitting { get => _isSubmitting; private set => SetProperty(ref _isSubmitting, value); }
+
+        private string _submitError = "";
+        public string SubmitError { get => _submitError; private set => SetProperty(ref _submitError, value); }
+
+        private async Task ExecuteSubmit()
+        {
+            var answers = AllQuestions.Select(q => q.ToRequest()).OfType<AnswerRequest>().ToList();
+            if (answers.Count == 0)
+            {
+                SubmitError = "Bạn chưa trả lời câu nào.";
+                return;
+            }
+
+            if (UnansweredCount > 0 &&
+                MessageBox.Show($"Bạn còn {UnansweredCount} câu chưa làm. Vẫn nộp bài?", "Nộp bài",
+                                MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+                return;
+
+            IsSubmitting = true;
+            SubmitError = "";
+            try
+            {
+                var result = await QuizApi.SubmitAttemptAsync(AttemptId, new SubmitAttemptRequest { Answers = answers });
+                if (result.IsSuccess && result.Data != null)
+                {
+                    Stop();
+                    await _onSubmitted(this, result.Data);
+                    return;
+                }
+
+                SubmitError = result.Code switch
+                {
+                    ErrorCodes.AttemptAlreadySubmitted => "Lượt làm bài này đã được nộp trước đó.",
+                    ErrorCodes.NetworkError => result.Message,
+                    _ => string.IsNullOrWhiteSpace(result.Message) ? "Nộp bài không thành công, vui lòng thử lại." : result.Message
+                };
+            }
+            finally
+            {
+                IsSubmitting = false;
+                CommandManager.InvalidateRequerySuggested();
+            }
+        }
+
+        private void ExecuteExit()
+        {
+            if (AnsweredCount > 0 &&
+                MessageBox.Show("Thoát bây giờ thì các câu trả lời chưa nộp sẽ bị mất. Vẫn thoát?", "Thoát bài làm",
+                                MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+                return;
+            Stop();
+            _onExit();
+        }
+
+        public void Stop() => _timer.Stop();
+        #endregion
+    }
+}

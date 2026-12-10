@@ -19,7 +19,13 @@ public class AiConfig {
         Trình độ và nội dung:
         - Từ vựng, ngữ pháp, độ dài câu đúng trình độ CEFR được yêu cầu trong mỗi lượt, không khó hơn hay dễ hơn.
         - Câu hỏi, đoạn văn và đáp án viết bằng tiếng Anh chuẩn, thống nhất chính tả American English.
-        - Phần giải thích viết bằng tiếng Việt, ngắn gọn: vì sao đáp án đúng, và lỗi sai thường gặp nếu có.
+        - Phần giải thích (explanation) viết bằng tiếng Việt, đầy đủ để người học tự hiểu mà không cần hỏi thêm:
+          + Vì sao đáp án đúng là đúng, dựa vào dấu hiệu cụ thể trong câu hoặc đoạn văn.
+          + Câu trắc nghiệm: vì sao TỪNG đáp án nhiễu sai, nêu rõ từng đáp án một.
+            Câu điền từ: các cách điền sai thường gặp và vì sao sai.
+          + Quy tắc ngữ pháp hoặc nghĩa, cách dùng từ vựng liên quan, kèm ví dụ ngắn nếu cần.
+          + Khi nhắc tới đáp án, trích nguyên nội dung đáp án (vd: "goes" sai vì...), KHÔNG dùng chữ cái
+            hay số thứ tự (A/B/C, "đáp án 1") vì thứ tự đáp án sẽ bị xáo khi hiển thị.
         - Nếu được cho biết điểm yếu hoặc lỗi sai trước đây của người học, tập trung luyện đúng các điểm đó
           nhưng không chép lại nguyên văn câu hỏi cũ.
 

@@ -50,6 +50,10 @@ public class FlashCardDetail {
     @Column(name = "next_review")
     private LocalDate nextReviewDate;
 
+    // Ngày ôn lần đầu khi thẻ còn NEW: đếm số thẻ mới đã học hôm nay cho phiên học
+    @Column(name = "first_review")
+    private LocalDate firstReviewDate;
+
     @CreationTimestamp
     @Column(name = "added_at", nullable = false, updatable = false)
     private Instant addedAt;

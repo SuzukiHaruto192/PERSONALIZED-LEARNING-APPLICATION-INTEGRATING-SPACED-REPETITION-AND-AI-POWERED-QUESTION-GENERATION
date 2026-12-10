@@ -81,6 +81,21 @@ public class QuizAttemptService {
         return PageResponse.of(attempts, AttemptMapper::toAttemptResponse);
     }
 
+    /**
+     * Các lượt đang làm dở (chưa nộp) của user, mới bắt đầu trước, kèm nháp đáp án để client hiện số câu đã làm.
+     * Lượt bỏ dở quá ATTEMPT_ABANDON_AFTER_DAYS ngày đã bị job dọn nên không còn ở đây.
+     */
+    @Transactional(readOnly = true)
+    public List<AttemptResponse> getInProgressAttempts(Long userId) {
+        return quizAttemptRepository.findByUserIdAndSubmittedAtIsNullOrderByStartedAtDescIdDesc(userId).stream()
+                .map(attempt -> {
+                    AttemptResponse response = AttemptMapper.toAttemptResponse(attempt);
+                    response.setDraftAnswers(readDraft(attempt.getDraftAnswers()));
+                    return response;
+                })
+                .toList();
+    }
+
     @Transactional(readOnly = true)
     public List<AttemptResponse> getRecentAttempts(Long userId, RecentAttemptRequest filter) {
         // `days` ngày lịch gần nhất tính cả hôm nay (theo múi giờ app): từ 0h của ngày (hôm nay - days + 1)

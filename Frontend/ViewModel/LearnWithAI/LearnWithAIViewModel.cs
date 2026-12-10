@@ -62,6 +62,11 @@ namespace Frontend.ViewModel.LearnWithAI
         public bool HasDueTopic => _dueTopic != null;
         #endregion
 
+        // Thông báo nhỏ ở đầu form (vd vừa lưu nháp khi thoát bài làm)
+        private string _notice = "";
+        public string Notice { get => _notice; private set => SetProperty(ref _notice, value); }
+        public ICommand DismissNoticeCommand { get; }
+
         #region Màn hình làm bài / kết quả (null = đang ở form tạo đề)
         private object? _screen;
         public object? Screen
@@ -79,6 +84,7 @@ namespace Frontend.ViewModel.LearnWithAI
         public ICommand ReloadCommand { get; }
         public ICommand PracticeDueCommand { get; }
 
+
         public LearnWithAIViewModel()
         {
             ShowListeningCommand = new RelayCommand(_ => CurrentSkill = Listening, _ => Listening != null);
@@ -86,6 +92,7 @@ namespace Frontend.ViewModel.LearnWithAI
             ShowGrammarCommand = new RelayCommand(_ => CurrentSkill = Grammar, _ => Grammar != null);
             ReloadCommand = new RelayCommand(async _ => { _loaded = false; await LoadAsync(); }, _ => !IsLoading);
             PracticeDueCommand = new RelayCommand(_ => PracticeDue(), _ => HasDueTopic);
+            DismissNoticeCommand = new RelayCommand(_ => Notice = "");
         }
 
         #region Tải kỹ năng & chủ đề
@@ -110,6 +117,13 @@ namespace Frontend.ViewModel.LearnWithAI
                     return;
                 }
 
+                // Lấy dạng bài kèm id thật từ GET /skills/{id}/formats (Grammar không có dạng bài)
+                foreach (var skill in result.Data.Where(s => !string.Equals(s.Code, "GRAMMAR", StringComparison.OrdinalIgnoreCase)))
+                {
+                    var formats = await QuizApi.GetFormatsAsync(skill.Id);
+                    if (formats.IsSuccess && formats.Data != null) skill.Formats = formats.Data;
+                }
+
                 QuizSetupViewModel? Make(string code)
                 {
                     var skill = result.Data.FirstOrDefault(s => string.Equals(s.Code, code, StringComparison.OrdinalIgnoreCase));
@@ -131,6 +145,17 @@ namespace Frontend.ViewModel.LearnWithAI
             }
 
             await LoadDueAsync();
+        }
+
+        // Làm tiếp một lượt dở dang (mở từ Thống kê → Lịch sử làm bài): backend trả lại đúng lượt đó kèm nháp
+        public async Task ContinueQuizAsync(long quizId)
+        {
+            var detail = await QuizApi.GetQuizAsync(quizId);
+            string? error = detail.IsSuccess && detail.Data != null
+                ? await OpenQuizAsync(detail.Data)
+                : (string.IsNullOrWhiteSpace(detail.Message) ? "Không tải được đề." : detail.Message);
+            if (error != null)
+                MessageBox.Show(error, "Không mở được bài làm", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
 
         private async Task LoadDueAsync()
@@ -164,6 +189,7 @@ namespace Frontend.ViewModel.LearnWithAI
         {
             if (_generatingSetup != null) return;
             _generatingSetup = setup;
+            Notice = "";
             setup.IsGenerating = true;
             setup.FormError = "";
             setup.GeneratingText = "Đang gửi yêu cầu…";
@@ -264,7 +290,12 @@ namespace Frontend.ViewModel.LearnWithAI
             if (!attempt.IsSuccess || attempt.Data == null)
                 return string.IsNullOrWhiteSpace(attempt.Message) ? "Không bắt đầu được lượt làm bài." : attempt.Message;
 
-            Screen = new QuizSessionViewModel(quiz, attempt.Data, OnSubmittedAsync, BackToSetup);
+            Notice = "";
+            Screen = new QuizSessionViewModel(quiz, attempt.Data, OnSubmittedAsync, onExit: () =>
+            {
+                BackToSetup();
+                Notice = $"Đã lưu nháp bài \"{quiz.Title}\". Bạn làm tiếp ở Thống kê kết quả → Lịch sử làm bài → Đang làm dở.";
+            });
             return null;
         }
 

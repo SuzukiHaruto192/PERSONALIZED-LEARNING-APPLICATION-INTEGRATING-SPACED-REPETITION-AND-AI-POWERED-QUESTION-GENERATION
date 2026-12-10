@@ -116,6 +116,7 @@ namespace Frontend.ViewModel.LearnWithAI
     // Một đoạn văn / bài nghe / phần ngữ pháp và các câu hỏi của nó
     public class PassageViewModel : BaseViewModel
     {
+        public long Id { get; }
         public int Index { get; }
         public string TabTitle { get; }
         public string Content { get; }
@@ -128,6 +129,7 @@ namespace Frontend.ViewModel.LearnWithAI
 
         public PassageViewModel(PassageDto dto, int index, string tabPrefix)
         {
+            Id = dto.Id;
             Index = index;
             TabTitle = $"{tabPrefix} {index + 1}";
             Content = dto.Content ?? "";
@@ -144,7 +146,11 @@ namespace Frontend.ViewModel.LearnWithAI
         private readonly Func<QuizSessionViewModel, AttemptDto, Task> _onSubmitted;
         private readonly Action _onExit;
         private readonly DispatcherTimer _timer;
+        private readonly DispatcherTimer _draftTimer;       // lưu nháp sau 1,5 giây kể từ lần sửa cuối
         private readonly DateTimeOffset _startedAt;
+        private bool _restoring;
+        private bool _draftDirty;
+        private bool _isSavingDraft;
 
         public QuizDto Quiz { get; }
         public long AttemptId { get; }
@@ -173,8 +179,26 @@ namespace Frontend.ViewModel.LearnWithAI
         public ICommand SubmitCommand { get; }
         public ICommand ExitCommand { get; }
 
+        #region Lưu từ vào flashcard
+        // Bôi đen từ lạ trong đoạn văn (Reading) hoặc lời thoại hiện khi bài nghe chưa có audio
+        public bool CanSaveWords => IsReading || IsListening;
+        public FlashcardSaver WordSaver { get; } = new();
+
+        private string _selectedPhrase = "";
+        public string SelectedPhrase
+        {
+            get => _selectedPhrase;
+            set { if (SetProperty(ref _selectedPhrase, value ?? "")) CommandManager.InvalidateRequerySuggested(); }
+        }
+
+        public ICommand SaveWordCommand { get; }
+        #endregion
+
         // View cuộn tới câu được chọn trong lưới số câu
         public event Action<QuestionViewModel>? ScrollToQuestionRequested;
+
+        // Đổi sang đoạn văn / bài nghe khác: View đưa các vùng cuộn về đầu
+        public event Action? PassageChanged;
 
         public QuizSessionViewModel(QuizDto quiz, AttemptDto attempt,
                                     Func<QuizSessionViewModel, AttemptDto, Task> onSubmitted, Action onExit)
@@ -202,15 +226,34 @@ namespace Frontend.ViewModel.LearnWithAI
                 Passages.Add(passage);
             }
 
-            SelectPassageCommand = new RelayCommand(p => { if (p is PassageViewModel pv) SelectedPassage = pv; });
+            // Bấm tab: giống nút Phần trước / Phần sau, về đầu đoạn và đánh dấu câu đầu tiên
+            SelectPassageCommand = new RelayCommand(p =>
+            {
+                if (p is not PassageViewModel pv) return;
+                SelectedPassage = pv;
+                if (pv.Questions.Count > 0)
+                    foreach (var q in AllQuestions) q.IsCurrent = q == pv.Questions[0];
+            });
             GoToQuestionCommand = new RelayCommand(p => { if (p is QuestionViewModel q) GoToQuestion(q); });
             NextPassageCommand = new RelayCommand(_ => MovePassage(1), _ => SelectedPassage != null && SelectedPassage.Index < Passages.Count - 1);
             PreviousPassageCommand = new RelayCommand(_ => MovePassage(-1), _ => SelectedPassage != null && SelectedPassage.Index > 0);
             SubmitCommand = new RelayCommand(async _ => await ExecuteSubmit(), _ => !IsSubmitting);
-            ExitCommand = new RelayCommand(_ => ExecuteExit(), _ => !IsSubmitting);
+            SaveWordCommand = new RelayCommand(
+                async _ => { if (SelectedPassage != null) await WordSaver.OpenAsync(SelectedPassage.Id, SelectedPhrase, SelectedPassage.Content); },
+                _ => CanSaveWords && SelectedPassage != null && !string.IsNullOrWhiteSpace(SelectedPhrase));
+            ExitCommand = new RelayCommand(async _ => await ExecuteExit(), _ => !IsSubmitting);
 
             SelectedPassage = Passages.FirstOrDefault();
             if (AllQuestions.Count > 0) AllQuestions[0].IsCurrent = true;
+
+            RestoreDraft(attempt.DraftAnswers);
+
+            _draftTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
+            _draftTimer.Tick += async (_, _) =>
+            {
+                _draftTimer.Stop();
+                await SaveDraftAsync();
+            };
 
             // Tiếp tục lượt dở dang thì tính giờ từ lúc bắt đầu thật
             _startedAt = attempt.StartedAt is DateTimeOffset s && s <= DateTimeOffset.Now ? s : DateTimeOffset.Now;
@@ -231,6 +274,8 @@ namespace Frontend.ViewModel.LearnWithAI
                 _selectedPassage = value;
                 if (value != null) value.IsSelected = true;
                 OnPropertyChanged();
+                SelectedPhrase = "";
+                PassageChanged?.Invoke();
             }
         }
 
@@ -267,6 +312,75 @@ namespace Frontend.ViewModel.LearnWithAI
             }
         }
 
+        #region Lưu nháp (làm dở thoát ra, lần sau vào lại vẫn còn câu trả lời)
+        private string _draftStatusText = "";
+        public string DraftStatusText { get => _draftStatusText; private set => SetProperty(ref _draftStatusText, value); }
+
+        private string _restoredText = "";
+        public string RestoredText { get => _restoredText; private set => SetProperty(ref _restoredText, value); }
+
+        // Nháp backend trả về khi tiếp tục lượt dở dang
+        private void RestoreDraft(List<DraftAnswerDto>? drafts)
+        {
+            if (drafts == null || drafts.Count == 0) return;
+            _restoring = true;
+            int restored = 0;
+            foreach (var d in drafts)
+            {
+                var q = AllQuestions.FirstOrDefault(x => x.Id == d.QuestionId);
+                if (q == null) continue;
+                if (q.IsChoice && d.OptionId != null)
+                {
+                    var option = q.Options.FirstOrDefault(o => o.Id == d.OptionId);
+                    if (option == null) continue;
+                    q.SelectedOption = option;
+                    restored++;
+                }
+                else if (q.IsFillBlank && !string.IsNullOrWhiteSpace(d.AnswerText))
+                {
+                    q.AnswerText = d.AnswerText;
+                    restored++;
+                }
+            }
+            _restoring = false;
+            OnAnswerChanged();
+            if (restored > 0)
+            {
+                RestoredText = $"Đã khôi phục {restored} câu trả lời từ lần làm trước, bạn làm tiếp nhé.";
+                DraftStatusText = "Đã khôi phục bản nháp";
+            }
+        }
+
+        private SubmitAttemptRequest BuildAnswers()
+            => new() { Answers = AllQuestions.Select(q => q.ToRequest()).OfType<AnswerRequest>().ToList() };
+
+        // Trả về false nếu lưu thất bại
+        private async Task<bool> SaveDraftAsync()
+        {
+            if (!_draftDirty) return true;
+            if (_isSavingDraft) return false;
+            _isSavingDraft = true;
+            _draftDirty = false;
+            DraftStatusText = "Đang lưu nháp…";
+            try
+            {
+                var result = await QuizApi.SaveDraftAsync(AttemptId, BuildAnswers());
+                if (result.IsSuccess)
+                {
+                    DraftStatusText = $"Đã lưu nháp lúc {DateTime.Now:HH:mm}";
+                    return true;
+                }
+                _draftDirty = true;
+                DraftStatusText = "Chưa lưu được nháp";
+                return false;
+            }
+            finally
+            {
+                _isSavingDraft = false;
+            }
+        }
+        #endregion
+
         private void OnAnswerChanged()
         {
             OnPropertyChanged(nameof(AnsweredCount));
@@ -274,6 +388,12 @@ namespace Frontend.ViewModel.LearnWithAI
             OnPropertyChanged(nameof(ProgressValue));
             OnPropertyChanged(nameof(ProgressText));
             if (SubmitError != "") SubmitError = "";
+
+            if (_restoring || _draftTimer == null) return;
+            _draftDirty = true;
+            DraftStatusText = "Có thay đổi chưa lưu…";
+            _draftTimer.Stop();
+            _draftTimer.Start();
         }
         #endregion
 
@@ -298,6 +418,7 @@ namespace Frontend.ViewModel.LearnWithAI
                                 MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
                 return;
 
+            _draftTimer.Stop();
             IsSubmitting = true;
             SubmitError = "";
             try
@@ -324,17 +445,24 @@ namespace Frontend.ViewModel.LearnWithAI
             }
         }
 
-        private void ExecuteExit()
+        // Thoát giữa chừng: lưu nháp trước, lần sau mở lại đề này sẽ làm tiếp đúng lượt đó
+        private async Task ExecuteExit()
         {
-            if (AnsweredCount > 0 &&
-                MessageBox.Show("Thoát bây giờ thì các câu trả lời chưa nộp sẽ bị mất. Vẫn thoát?", "Thoát bài làm",
-                                MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+            _draftTimer.Stop();
+            bool saved = await SaveDraftAsync();
+            if (!saved &&
+                MessageBox.Show("Chưa lưu được các câu trả lời lên máy chủ, thoát bây giờ có thể mất bài làm. Vẫn thoát?",
+                                "Thoát bài làm", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
                 return;
             Stop();
             _onExit();
         }
 
-        public void Stop() => _timer.Stop();
+        public void Stop()
+        {
+            _timer.Stop();
+            _draftTimer.Stop();
+        }
         #endregion
     }
 }

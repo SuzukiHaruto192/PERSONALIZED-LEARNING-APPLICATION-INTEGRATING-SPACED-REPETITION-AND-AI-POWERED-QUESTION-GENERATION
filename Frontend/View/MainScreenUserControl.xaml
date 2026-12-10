@@ -10,6 +10,8 @@
              FontFamily="Segoe UI">
 
     <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+        <local:InverseBoolToVisibilityConverter x:Key="InvBoolToVis"/>
         <!-- Tiêu đề mỗi thẻ -->
         <Style x:Key="SectionTitle" TargetType="TextBlock">
             <Setter Property="FontSize" Value="18"/>
@@ -258,8 +260,15 @@
             </Grid>
 
             <!-- ===== HÀNG 2: THỐNG KÊ NHANH ===== -->
-            <UniformGrid Grid.Row="1" Columns="4" Margin="0,20,0,0">
-                <Border Style="{StaticResource GeneralBorder}">
+            <Grid Grid.Row="1" Margin="0,20,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="2*"/>
+                </Grid.ColumnDefinitions>
+
+                <Border Grid.Column="0" Style="{StaticResource GeneralBorder}">
                     <StackPanel Orientation="Horizontal">
                         <Border Width="46" Height="46" CornerRadius="14" Background="#FFF4D6">
                             <TextBlock Text="🔥" FontSize="22" HorizontalAlignment="Center" VerticalAlignment="Center"/>
@@ -272,33 +281,21 @@
                     </StackPanel>
                 </Border>
 
-                <Border Style="{StaticResource GeneralBorder}">
+                <Border Grid.Column="1" Style="{StaticResource GeneralBorder}">
                     <StackPanel Orientation="Horizontal">
                         <Border Width="46" Height="46" CornerRadius="14" Background="#E6EEFB">
                             <TextBlock Text="📖" FontSize="22" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
-                            <TextBlock Text="Từ đã học" Style="{StaticResource StatLabel}" FontSize="12"/>
-                            <TextBlock Text="{Binding WordsLearned, FallbackValue=0}" 
-                                       Style="{StaticResource StatValue}" FontSize="20"/>
+                            <TextBlock Text="Thẻ từ vựng đã lưu" Style="{StaticResource StatLabel}" FontSize="12"/>
+                            <TextBlock Text="{Binding TotalCards}" Style="{StaticResource StatValue}" FontSize="20"/>
+                            <TextBlock Text="{Binding DeckCount, StringFormat='trong {0} bộ thẻ'}" FontSize="11.5"
+                                       Foreground="{StaticResource TextMuted}"/>
                         </StackPanel>
                     </StackPanel>
                 </Border>
 
-                <Border Style="{StaticResource GeneralBorder}">
-                    <StackPanel Orientation="Horizontal">
-                        <Border Width="46" Height="46" CornerRadius="14" Background="#E3F6EA">
-                            <TextBlock Text="🗂" FontSize="22" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
-                        <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
-                            <TextBlock Text="Số bộ Flashcard" Style="{StaticResource StatLabel}" FontSize="12"/>
-                            <TextBlock Text="{Binding Decks, FallbackValue=0}" 
-                                       Style="{StaticResource StatValue}" FontSize="20"/>
-                        </StackPanel>
-                    </StackPanel>
-                </Border>
-
-                <Border Style="{StaticResource GeneralBorder}">
+                <Border Grid.Column="2" Style="{StaticResource GeneralBorder}">
                     <StackPanel Orientation="Horizontal">
                         <Border Width="46" Height="46" CornerRadius="14" Background="#F0E9FB">
                             <TextBlock Text="🤖" FontSize="22" HorizontalAlignment="Center" VerticalAlignment="Center"/>
@@ -310,63 +307,121 @@
                         </StackPanel>
                     </StackPanel>
                 </Border>
-            </UniformGrid>
 
+                <!-- Flashcard cần học hôm nay: bấm "Ôn ngay" để vào phiên học của mọi bộ -->
+                <Border Grid.Column="3" Style="{StaticResource GeneralBorder}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Border Width="46" Height="46" CornerRadius="14" Background="#E3F6EA" VerticalAlignment="Center">
+                            <TextBlock Text="🃏" FontSize="22" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <StackPanel Grid.Column="1" Margin="14,0,12,0" VerticalAlignment="Center">
+                            <TextBlock Text="Flashcard cần học hôm nay" Style="{StaticResource StatLabel}" FontSize="12"/>
+                            <TextBlock Style="{StaticResource StatValue}" FontSize="20">
+                                <Run Text="{Binding FlashcardStudyToday, Mode=OneWay}"/><Run Text=" thẻ"/>
+                            </TextBlock>
+                            <TextBlock Text="{Binding FlashcardSummary}" FontSize="11.5" TextWrapping="Wrap"
+                                       Foreground="{StaticResource TextMuted}"/>
+                        </StackPanel>
+                        <Button Grid.Column="2" Style="{StaticResource GeneralButton}" Padding="16,8" VerticalAlignment="Center"
+                                Content="▶  Ôn ngay" Command="{Binding ReviewFlashcardsCommand}"
+                                Visibility="{Binding HasFlashcardStudy, Converter={StaticResource BoolToVis}}"/>
+                        <Button Grid.Column="2" Style="{StaticResource LinkButton}" VerticalAlignment="Center" FontSize="14"
+                                Command="{Binding OpenFlashcardsCommand}"
+                                Visibility="{Binding HasFlashcardStudy, Converter={StaticResource InvBoolToVis}}">
+                            <TextBlock Text="Mở bộ thẻ" TextDecorations="Underline"/>
+                        </Button>
+                    </Grid>
+                </Border>
+            </Grid>
+
+            <!-- ===== HÀNG 3: KẾT QUẢ LUYỆN THI MỚI NHẤT ===== -->
             <StackPanel Grid.Row="2">
-                <TextBlock Style="{StaticResource SectionTitle}" Margin="20,20,0,10" FontSize="20"
+                <TextBlock Style="{StaticResource SectionTitle}" Margin="12,20,0,4" FontSize="20"
                            Text="Kết quả luyện thi mới nhất"/>
-                
+
                 <ItemsControl ItemsSource="{Binding NewestResults}">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
-                            <UniformGrid Columns="6"/>
+                            <UniformGrid Columns="3"/>
                         </ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
 
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <Border Style="{StaticResource GeneralBorder}" Margin="6">
-                                <StackPanel>
-                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                                        <TextBlock Text="Chủ đề: " FontSize="18" FontWeight="Bold" Margin="0,2,0,10"
-                                                   TextWrapping="Wrap" Foreground="{StaticResource PrimaryDark}"/>
-                                        <TextBlock Text="{Binding Topic}" Margin="0,2,0,10"
-                                               FontSize="18" FontWeight="Bold" TextWrapping="Wrap"
-                                               Foreground="{StaticResource PrimaryDark}"/>
-                                    </StackPanel>
-                                    
-                                    <DockPanel Margin="0,5,0,10">
-                                        <TextBlock Text="Ngày làm bài:" FontSize="15" Foreground="{StaticResource PrimaryMid}" FontWeight="SemiBold"/>
-                                        <TextBlock Text="{Binding CompletedAt}" DockPanel.Dock="Right" HorizontalAlignment="Right"
-                                                   FontSize="15" Foreground="{StaticResource TextMuted}" FontWeight="SemiBold"/>
-                                    </DockPanel>
-
-                                    <DockPanel Margin="0,5,0,10">
-                                        <TextBlock Text="Thời gian làm:" FontSize="15" Foreground="{StaticResource PrimaryMid}" FontWeight="SemiBold"/>
-                                        <TextBlock Text="{Binding DurationSeconds, StringFormat={}{0:HH:mm:ss}}" DockPanel.Dock="Right" HorizontalAlignment="Right"
-                                                   FontSize="15" Foreground="{StaticResource TextMuted}" FontWeight="SemiBold"/>
-                                    </DockPanel>
-
-                                    <DockPanel Margin="0,5,0,10">
-                                        <TextBlock Text="Điểm đạt được:" FontSize="15" Foreground="{StaticResource PrimaryMid}" FontWeight="SemiBold"/>
-                                        <TextBlock Text="{Binding Score}" DockPanel.Dock="Right" HorizontalAlignment="Right"
-                                                   FontSize="15" Foreground="{StaticResource TextMuted}" FontWeight="SemiBold"/>
-                                    </DockPanel>
-
-                                    <DockPanel Margin=" 0,5,0,0">
-                                        <Border Style="{StaticResource Chip}" Background="#33CC33">
-                                            <TextBlock Text="{Binding Type}"
-                                                       FontSize="13" FontWeight="SemiBold" Foreground="White"/>
+                            <Border Style="{StaticResource GeneralBorder}" Padding="18,16">
+                                <DockPanel>
+                                    <!-- Kỹ năng + ngày nộp -->
+                                    <DockPanel DockPanel.Dock="Top">
+                                        <Border CornerRadius="10" Padding="10,3" Background="{Binding TypeBackground}">
+                                            <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="{Binding TypeForeground}">
+                                                <Run Text="{Binding TypeIcon, Mode=OneWay}"/><Run Text=" "/><Run Text="{Binding Type, Mode=OneWay}"/>
+                                            </TextBlock>
                                         </Border>
-                                        <Button DockPanel.Dock="Right" HorizontalAlignment="Right" Style="{StaticResource LinkButton}">
-                                            <TextBlock Text="Xem chi tiết" TextDecorations="Underline" FontSize="15"/>
-                                        </Button>
+                                        <TextBlock Text="{Binding CompletedAtFull}" FontSize="12" HorizontalAlignment="Right"
+                                                   VerticalAlignment="Center" Foreground="{StaticResource TextMuted}"/>
                                     </DockPanel>
-                                </StackPanel>
+
+                                    <!-- Điểm, số câu đúng, thời gian, xem chi tiết -->
+                                    <Grid DockPanel.Dock="Bottom" Margin="0,12,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock VerticalAlignment="Bottom">
+                                            <Run Text="{Binding ScoreText, Mode=OneWay}" FontSize="28" FontWeight="Bold"
+                                                 Foreground="{Binding ScoreForeground}"/><Run Text=" /10" FontSize="13"
+                                                 Foreground="{StaticResource TextMuted}"/>
+                                        </TextBlock>
+                                        <StackPanel Grid.Column="1" Margin="14,0,8,4" VerticalAlignment="Bottom">
+                                            <TextBlock Text="{Binding CorrectText, StringFormat='✓ {0}'}" FontSize="12.5"
+                                                       Foreground="{StaticResource PrimaryMid}" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Text="{Binding DurationSeconds, StringFormat='⏱ {0}'}" FontSize="12.5"
+                                                       Foreground="{StaticResource TextMuted}"/>
+                                        </StackPanel>
+                                        <Button Grid.Column="2" Style="{StaticResource LinkButton}" VerticalAlignment="Bottom"
+                                                Margin="0,0,0,4" Command="{Binding OpenDetailCommand}">
+                                            <TextBlock Text="Xem chi tiết" TextDecorations="Underline" FontSize="13.5"/>
+                                        </Button>
+                                    </Grid>
+
+                                    <!-- Tên đề và chủ đề: xuống dòng tối đa 2 dòng, rê chuột để xem đầy đủ -->
+                                    <StackPanel Margin="0,12,0,0">
+                                        <TextBlock Text="{Binding QuizTitle}" FontSize="15.5" FontWeight="Bold"
+                                                   TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="44"
+                                                   ToolTip="{Binding QuizTitle}" Foreground="{StaticResource PrimaryDark}"
+                                                   Visibility="{Binding HasQuizTitle, Converter={StaticResource BoolToVis}}"/>
+                                        <TextBlock FontSize="13" Margin="0,4,0,0" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
+                                                   MaxHeight="38" ToolTip="{Binding TopicText}" Foreground="{StaticResource TextMuted}">
+                                            <Run Text="Chủ đề: "/><Run Text="{Binding TopicText, Mode=OneWay}" FontWeight="SemiBold"
+                                                 Foreground="{StaticResource PrimaryMid}"/>
+                                        </TextBlock>
+                                    </StackPanel>
+                                </DockPanel>
                             </Border>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
+
+                <!-- Chưa có bài làm nào -->
+                <TextBlock Text="Bạn chưa nộp bài nào. Vào “Học với AI” để làm đề đầu tiên nhé!" Margin="14,6,0,0"
+                           FontSize="14" Foreground="{StaticResource TextMuted}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding NewestResults.Count}" Value="0">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
             </StackPanel>
         </Grid>
     </ScrollViewer>

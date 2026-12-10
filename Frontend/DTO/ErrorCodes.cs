@@ -30,6 +30,16 @@
         public const int QuizGenerationInProgress = 1137;
         #endregion
 
+        #region Flashcard
+        public const int FlashcardDetailExisted = 1028;     // thẻ đã có trong bộ này
+        public const int FlashcardNotFound = 1031;
+        public const int DeckExisted = 1045;                // trùng tên bộ thẻ
+        public const int DeckNotFound = 1046;
+        public const int PassageNotFound = 1079;
+        public const int FlashcardDetailNotFound = 1120;
+        public const int FlashcardContentExisted = 1121;    // đã có thẻ khác cùng nội dung
+        #endregion
+
         #region Đổi mật khẩu
         public const int OldPasswordRequired = 1100;
         public const int OldPasswordIncorrect = 1101;

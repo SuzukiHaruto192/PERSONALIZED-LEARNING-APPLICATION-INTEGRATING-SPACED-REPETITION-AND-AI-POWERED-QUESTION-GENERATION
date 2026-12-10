@@ -72,7 +72,8 @@
 
             <StackPanel Grid.Column="1" Margin="16,0" VerticalAlignment="Center">
                 <Grid>
-                    <TextBlock x:Name="statusText" Text="🎧 Bấm phát để nghe" FontSize="12.5" Foreground="White"/>
+                    <TextBlock x:Name="statusText" Text="🎧 Bấm phát để nghe" FontSize="12.5" Foreground="White"
+                               TextTrimming="CharacterEllipsis" Margin="0,0,110,0"/>
                     <TextBlock x:Name="timeText" Text="00:00 / 00:00" FontSize="12" FontFamily="Consolas"
                                Foreground="#C9D8F2" HorizontalAlignment="Right"/>
                 </Grid>

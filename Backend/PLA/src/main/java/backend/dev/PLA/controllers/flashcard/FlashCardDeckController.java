@@ -9,6 +9,7 @@ import backend.dev.PLA.dto.response.flashcard.AddFlashCardsResponse;
 import backend.dev.PLA.dto.response.flashcard.DeckFlashCardResponse;
 import backend.dev.PLA.dto.response.flashcard.FlashCardDeckDetailResponse;
 import backend.dev.PLA.dto.response.flashcard.FlashCardDeckResponse;
+import backend.dev.PLA.dto.response.flashcard.StudySessionResponse;
 import backend.dev.PLA.security.CustomUserDetail;
 import backend.dev.PLA.services.flashcard.FlashCardDeckService;
 import backend.dev.PLA.services.flashcard.FlashCardService;
@@ -36,7 +37,11 @@ public class FlashCardDeckController {
     FlashCardService flashCardService;
 
     @GetMapping("")
-    @Operation(summary = "Danh sách deck của tôi", description = "Deck tạo sau đứng trước.")
+    @Operation(
+            summary = "Danh sách deck của tôi",
+            description = "Deck tạo sau đứng trước, kèm stats: totalCards, dueToday, newCards, learning, review, "
+                    + "relearning, newIntroducedToday (thẻ mới đã học hôm nay), newAvailableToday (thẻ mới còn được "
+                    + "học hôm nay) và studyToday = dueToday + newAvailableToday.")
     public ResponseEntity<ApiResponse<List<FlashCardDeckResponse>>> getMyDecks(
             @AuthenticationPrincipal CustomUserDetail userDetail) {
         return ResponseEntity.ok(ApiResponse.<List<FlashCardDeckResponse>>builder()
@@ -139,5 +144,16 @@ public class FlashCardDeckController {
             @PathVariable Long deckId,
             @PathVariable Long flashCardId) {
         return ResponseEntity.ok(ApiResponse.success(flashCardService.resetFlashCard(userDetail, deckId, flashCardId)));
+    }
+
+    @GetMapping("/{deckId}/study")
+    @Operation(
+            summary = "Phiên học hôm nay của một deck",
+            description = "Thẻ đến hạn (quá hạn lâu nhất trước, tối đa app.flashcard.max-due-per-session) rồi tới tối đa "
+                    + "app.flashcard.new-cards-per-day thẻ mới một ngày (trừ số thẻ mới đã ôn lần đầu hôm nay), thẻ "
+                    + "thêm vào trước đứng trước. Lỗi: DECK_NOT_FOUND (1046).")
+    public ResponseEntity<ApiResponse<StudySessionResponse>> getStudySession(
+            @AuthenticationPrincipal CustomUserDetail userDetail, @PathVariable Long deckId) {
+        return ResponseEntity.ok(ApiResponse.success(flashCardService.getStudySession(userDetail, deckId)));
     }
 }

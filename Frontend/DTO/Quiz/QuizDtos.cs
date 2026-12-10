@@ -70,6 +70,9 @@ namespace Frontend.DTO.Quiz
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public short? FormatId { get; set; }
 
+        // Độ khó người dùng chọn 1 (dễ) - 5 (khó); server chỉnh ±1 theo trình độ và lịch ôn
+        public short Difficulty { get; set; }
+
         public int QuestionCount { get; set; }          // 20 - 40
     }
 
@@ -138,6 +141,34 @@ namespace Frontend.DTO.Quiz
         public int? CorrectCount { get; set; }
         public int? TotalQuestions { get; set; }
         public double? Score { get; set; }              // thang 10
+        // Lịch sử theo đề (GET /quizzes/{id}/attempts): câu hỏi xếp phẳng
+        public List<AttemptQuestionDto>? Questions { get; set; }
+
+        // Nộp bài / chi tiết một lượt: câu hỏi lồng trong từng đoạn văn (kèm lời thoại Listening)
+        public List<AttemptPassageDto>? Passages { get; set; }
+
+        // Mọi cặp { câu hỏi, câu trả lời } dù backend trả dạng phẳng hay lồng trong passage
+        public IEnumerable<AttemptQuestionDto> AllQuestionPairs()
+            => (Questions ?? Enumerable.Empty<AttemptQuestionDto>())
+               .Concat((Passages ?? new()).SelectMany(p => p.Questions ?? new()));
+
+        // Nháp đáp án của lượt chưa nộp (trả về khi bắt đầu lại lượt dở dang)
+        public List<DraftAnswerDto>? DraftAnswers { get; set; }
+    }
+
+    public class DraftAnswerDto
+    {
+        public long QuestionId { get; set; }
+        public long? OptionId { get; set; }
+        public string? AnswerText { get; set; }
+    }
+
+    public class AttemptPassageDto
+    {
+        public long Id { get; set; }
+        public short Position { get; set; }
+        public string? Content { get; set; }
+        public string? AudioUrl { get; set; }
         public List<AttemptQuestionDto>? Questions { get; set; }
     }
 

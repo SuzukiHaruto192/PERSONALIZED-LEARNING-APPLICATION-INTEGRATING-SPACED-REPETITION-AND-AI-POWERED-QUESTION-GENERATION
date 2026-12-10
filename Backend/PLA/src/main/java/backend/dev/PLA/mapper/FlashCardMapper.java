@@ -29,6 +29,8 @@ public interface FlashCardMapper {
                 .frontContent(card.getFrontContent())
                 .backContent(card.getBackContent())
                 .example(card.getExample())
+                .phonetic(card.getPhonetic())
+                .exampleMeaning(card.getExampleMeaning())
                 .sourcePassageId(
                         card.getSourcePassage() != null
                                 ? card.getSourcePassage().getId()

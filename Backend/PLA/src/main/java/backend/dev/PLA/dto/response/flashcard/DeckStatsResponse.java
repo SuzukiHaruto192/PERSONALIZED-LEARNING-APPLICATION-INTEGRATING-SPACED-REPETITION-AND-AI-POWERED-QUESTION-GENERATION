@@ -15,4 +15,10 @@ public class DeckStatsResponse {
     long learning;
     long review;
     long relearning;
+    // Số thẻ mới đã học lần đầu hôm nay
+    long newIntroducedToday;
+    // Số thẻ mới còn được học hôm nay: min(newCards, giới hạn mỗi ngày - newIntroducedToday)
+    long newAvailableToday;
+    // Số thẻ của phiên học hôm nay: dueToday + newAvailableToday
+    long studyToday;
 }

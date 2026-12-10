@@ -6,6 +6,18 @@ namespace Frontend.DTO.Quiz
         public static Task<APIResponse<List<SkillDto>>> GetSkillsAsync()
             => APIClient.GetAsync<List<SkillDto>>("/api/v1/skills");
 
+        // Dạng bài của một kỹ năng, kèm id thật trong DB (Grammar trả mảng rỗng)
+        public static Task<APIResponse<List<FormatDto>>> GetFormatsAsync(short skillId)
+            => APIClient.GetAsync<List<FormatDto>>($"/api/v1/skills/{skillId}/formats");
+
+        // Đề do mình tạo, mới nhất trước
+        public static Task<APIResponse<PageDto<QuizDto>>> GetMyQuizzesAsync(int size)
+            => APIClient.GetAsync<PageDto<QuizDto>>($"/api/v1/quizzes?page=0&size={size}&sort=createdAt,desc");
+
+        // Lưu tạm đáp án của lượt đang làm (ghi đè toàn bộ nháp cũ)
+        public static Task<APIResponse<AttemptDto>> SaveDraftAsync(long attemptId, SubmitAttemptRequest request)
+            => APIClient.PutAsync<AttemptDto>($"/api/v1/quizzes/attempts/{attemptId}/draft", request);
+
         // Trả ngay quiz ở trạng thái GENERATING (HTTP 202)
         public static Task<APIResponse<QuizDto>> CreateQuizAsync(CreateQuizRequest request)
             => APIClient.PostAsync<QuizDto>("/api/v1/quizzes", request);
@@ -27,6 +39,10 @@ namespace Frontend.DTO.Quiz
         // Các lượt đã nộp trong N ngày gần nhất (1 - 90), mới nhất trước
         public static Task<APIResponse<List<AttemptDto>>> GetRecentAttemptsAsync(int days)
             => APIClient.GetAsync<List<AttemptDto>>($"/api/v1/quizzes/attempts/recent?days={days}");
+
+        // Các lượt đã bắt đầu nhưng chưa nộp (kèm nháp), mới bắt đầu trước
+        public static Task<APIResponse<List<AttemptDto>>> GetInProgressAttemptsAsync()
+            => APIClient.GetAsync<List<AttemptDto>>("/api/v1/quizzes/attempts/in-progress");
 
         // Tất cả lượt đã nộp, phân trang
         public static Task<APIResponse<PageDto<AttemptDto>>> GetAttemptsAsync(int page, int size)

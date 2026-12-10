@@ -46,6 +46,73 @@
                 </Setter>
             </Style>
 
+            <!-- Tab nhóm chủ đề -->
+            <Style x:Key="GroupTab" TargetType="Button">
+                <Setter Property="Cursor" Value="Hand"/>
+                <Setter Property="FontSize" Value="13"/>
+                <Setter Property="FontWeight" Value="SemiBold"/>
+                <Setter Property="Margin" Value="0,0,8,8"/>
+                <Setter Property="Foreground" Value="{StaticResource PrimaryDark}"/>
+                <Setter Property="Background" Value="White"/>
+                <Setter Property="BorderBrush" Value="{StaticResource LineColor}"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Border x:Name="bd" Background="{TemplateBinding Background}" CornerRadius="10" Padding="12,7"
+                                    BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1">
+                                <ContentPresenter VerticalAlignment="Center"/>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="bd" Property="BorderBrush" Value="{StaticResource PrimaryMid}"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                        <Setter Property="Background" Value="{StaticResource PrimaryDark}"/>
+                        <Setter Property="BorderBrush" Value="{StaticResource PrimaryDark}"/>
+                        <Setter Property="Foreground" Value="White"/>
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+
+            <!-- Thẻ chủ đề -->
+            <Style x:Key="TopicCard" TargetType="Button">
+                <Setter Property="Cursor" Value="Hand"/>
+                <Setter Property="Width" Value="224"/>
+                <Setter Property="Height" Value="58"/>
+                <Setter Property="Margin" Value="0,0,8,8"/>
+                <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                <Setter Property="Background" Value="White"/>
+                <Setter Property="BorderBrush" Value="{StaticResource LineColor}"/>
+                <Setter Property="BorderThickness" Value="1"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Border x:Name="bd" Background="{TemplateBinding Background}" CornerRadius="10" Padding="12,6"
+                                    BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
+                                <ContentPresenter VerticalAlignment="Center"/>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="bd" Property="BorderBrush" Value="#9FB4D6"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                        <Setter Property="Background" Value="#EEF4FD"/>
+                        <Setter Property="BorderBrush" Value="{StaticResource PrimaryMid}"/>
+                        <Setter Property="BorderThickness" Value="2"/>
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+
             <!-- Chữ gợi ý mờ khi ô nhập trống -->
             <Style x:Key="Placeholder" TargetType="TextBlock">
                 <Setter Property="Margin" Value="14,0"/>
@@ -91,40 +158,101 @@
                     <ScrollViewer Grid.Row="1" Margin="0,22,0,0" VerticalScrollBarVisibility="Auto">
                         <StackPanel IsEnabled="{Binding IsEditable}" Margin="0,0,12,0">
 
-                            <!-- Chủ đề có sẵn -->
-                            <TextBlock Text="Chọn chủ đề" Style="{StaticResource FieldLabel}"/>
-                            <ItemsControl ItemsSource="{Binding TopicGroups}"
-                                          Visibility="{Binding HasTopics, Converter={StaticResource BoolToVis}}">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <StackPanel Margin="0,0,0,6">
-                                            <TextBlock FontSize="12" Foreground="{StaticResource TextMuted}" Margin="2,0,0,6">
-                                                <Run Text="{Binding Icon, Mode=OneWay}"/> <Run Text="{Binding Name, Mode=OneWay}"/>
-                                            </TextBlock>
-                                            <ItemsControl ItemsSource="{Binding Topics}">
-                                                <ItemsControl.ItemsPanel>
-                                                    <ItemsPanelTemplate>
-                                                        <WrapPanel/>
-                                                    </ItemsPanelTemplate>
-                                                </ItemsControl.ItemsPanel>
-                                                <ItemsControl.ItemTemplate>
-                                                    <DataTemplate>
-                                                        <Button Style="{StaticResource TopicChip}" ToolTip="{Binding ToolTip}"
-                                                                Command="{Binding DataContext.CurrentSkill.SelectTopicCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                                CommandParameter="{Binding}">
-                                                            <StackPanel Orientation="Horizontal">
-                                                                <TextBlock Text="{Binding Name}"/>
-                                                                <TextBlock Text="{Binding Level}" FontSize="10.5" Opacity="0.7"
-                                                                           Margin="6,1,0,0" VerticalAlignment="Center"/>
-                                                            </StackPanel>
-                                                        </Button>
-                                                    </DataTemplate>
-                                                </ItemsControl.ItemTemplate>
-                                            </ItemsControl>
-                                        </StackPanel>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
+                            <!-- Chủ đề có sẵn: tab nhóm ở trên, thẻ chủ đề của nhóm đang xem ở dưới -->
+                            <Grid Margin="0,0,0,10">
+                                <TextBlock Text="Chọn chủ đề" Style="{StaticResource FieldLabel}" Margin="0" VerticalAlignment="Center"/>
+                                <Border HorizontalAlignment="Right" Background="#E7F6EE" CornerRadius="12" Padding="10,4"
+                                        Visibility="{Binding HasSelectedTopic, Converter={StaticResource BoolToVis}}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE73E;" FontSize="11" Foreground="#2E8B57"
+                                                   Margin="0,2,6,0"/>
+                                        <TextBlock FontSize="12" Foreground="#1E6B43">
+                                            <Run Text="Đã chọn:"/> <Run Text="{Binding SelectedTopicText, Mode=OneWay}" FontWeight="SemiBold"/>
+                                        </TextBlock>
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+
+                            <StackPanel Visibility="{Binding HasTopics, Converter={StaticResource BoolToVis}}">
+                                <!-- Tab nhóm chủ đề -->
+                                <ItemsControl ItemsSource="{Binding TopicGroups}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <WrapPanel/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Button Style="{StaticResource GroupTab}"
+                                                    Command="{Binding DataContext.CurrentSkill.SelectGroupCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding}">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="{Binding Icon}" Margin="0,0,6,0"/>
+                                                    <TextBlock Text="{Binding Name}"/>
+                                                    <Border x:Name="countBadge" CornerRadius="8" Padding="6,0" Margin="8,0,0,0"
+                                                            Background="#E3EAF6" VerticalAlignment="Center">
+                                                        <TextBlock x:Name="countText" Text="{Binding Count}" FontSize="11"
+                                                                   Foreground="{StaticResource TextMuted}"/>
+                                                    </Border>
+                                                    <Ellipse x:Name="selDot" Width="7" Height="7" Fill="#2E8B57" Margin="6,0,0,0"
+                                                             VerticalAlignment="Center" Visibility="Collapsed"/>
+                                                </StackPanel>
+                                            </Button>
+                                            <DataTemplate.Triggers>
+                                                <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                    <Setter TargetName="countBadge" Property="Background" Value="#33FFFFFF"/>
+                                                    <Setter TargetName="countText" Property="Foreground" Value="White"/>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding ContainsSelection}" Value="True">
+                                                    <Setter TargetName="selDot" Property="Visibility" Value="Visible"/>
+                                                </DataTrigger>
+                                            </DataTemplate.Triggers>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+
+                                <!-- Thẻ chủ đề của nhóm đang xem -->
+                                <Border Background="{StaticResource SoftBg}" CornerRadius="14" Padding="14,14,6,6" Margin="0,4,0,0"
+                                        BorderBrush="{StaticResource LineColor}" BorderThickness="1">
+                                    <ItemsControl ItemsSource="{Binding SelectedGroup.Topics}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <WrapPanel/>
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Button Style="{StaticResource TopicCard}" ToolTip="{Binding ToolTip}"
+                                                        Command="{Binding DataContext.CurrentSkill.SelectTopicCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        CommandParameter="{Binding}">
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="*"/>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <StackPanel VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding Name}" FontSize="13.5" FontWeight="SemiBold"
+                                                                       Foreground="{StaticResource PrimaryDark}" TextTrimming="CharacterEllipsis"/>
+                                                            <TextBlock Text="{Binding NameEn}" FontSize="11.5" Margin="0,2,0,0"
+                                                                       Foreground="{StaticResource TextMuted}" TextTrimming="CharacterEllipsis"
+                                                                       Visibility="{Binding HasNameEn, Converter={StaticResource BoolToVis}}"/>
+                                                        </StackPanel>
+                                                        <TextBlock x:Name="check" Grid.Column="1" FontFamily="Segoe MDL2 Assets" Text="&#xE73E;"
+                                                                   FontSize="12" Foreground="{StaticResource PrimaryMid}" VerticalAlignment="Center"
+                                                                   Margin="8,0,0,0" Visibility="Collapsed"/>
+                                                    </Grid>
+                                                </Button>
+                                                <DataTemplate.Triggers>
+                                                    <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                        <Setter TargetName="check" Property="Visibility" Value="Visible"/>
+                                                    </DataTrigger>
+                                                </DataTemplate.Triggers>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </Border>
+                            </StackPanel>
+
                             <Border Background="{StaticResource SoftBg}" CornerRadius="10" Padding="12,8" Margin="0,0,0,4"
                                     Visibility="{Binding HasTopics, Converter={StaticResource InvBoolToVis}}">
                                 <TextBlock Style="{StaticResource MutedText}"
@@ -198,10 +326,21 @@
                             </Grid>
 
                             <!-- Độ khó do máy chủ tự tính -->
-                            <Border Background="#FFF8E6" CornerRadius="10" Padding="12,9" Margin="0,22,0,0"
+                            <!-- Độ khó: người dùng chọn, máy chủ chỉnh nhẹ ±1 -->
+                            <TextBlock Text="Độ khó" Margin="0,22,0,10" Style="{StaticResource FieldLabel}"/>
+                            <ListBox Style="{StaticResource ChipList}" ItemsSource="{Binding Difficulties}"
+                                     SelectedItem="{Binding SelectedDifficulty, Mode=TwoWay}">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Name}"/>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                            <TextBlock Text="{Binding DifficultyError}" Style="{StaticResource ErrorText}"/>
+                            <Border Background="#FFF8E6" CornerRadius="10" Padding="12,9" Margin="0,6,0,0"
                                     HorizontalAlignment="Left">
                                 <TextBlock FontSize="12.5" Foreground="#8A5A00" TextWrapping="Wrap"
-                                           Text="✨ Độ khó được tự điều chỉnh theo trình độ hiện tại và lịch sử ôn tập của bạn."/>
+                                           Text="✨ Máy chủ sẽ chỉnh nhẹ độ khó (±1 bậc) theo trình độ hiện tại và lịch ôn tập của bạn."/>
                             </Border>
                         </StackPanel>
                     </ScrollViewer>
@@ -296,7 +435,7 @@
                         </StackPanel>
                     </Border>
 
-                    <StackPanel>
+                    <StackPanel DockPanel.Dock="Top">
                         <RadioButton Style="{StaticResource SkillNavButton}" Command="{Binding ShowListeningCommand}"
                                      IsChecked="{Binding IsListeningSelected, Mode=OneWay}">
                             <StackPanel Orientation="Horizontal">
@@ -336,12 +475,41 @@
                             </StackPanel>
                         </RadioButton>
                     </StackPanel>
+
                 </DockPanel>
             </Border>
 
             <!-- Cột phải: form của kỹ năng đang chọn -->
             <Border Grid.Column="2" Style="{StaticResource QuizCard}" Padding="28,24">
                 <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- Thông báo (vd đã lưu nháp khi thoát bài làm) -->
+                    <Border Background="#E7F6EE" BorderBrush="#BFE5CF" BorderThickness="1" CornerRadius="10"
+                            Padding="12,8" Margin="0,0,0,14">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Notice}" Value="">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE711;" Width="28" Height="28"
+                                    FontSize="10" Command="{Binding DismissNoticeCommand}" ToolTip="Ẩn"/>
+                            <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE74E;" Foreground="#2E8B57" Margin="0,2,10,0"
+                                       VerticalAlignment="Center"/>
+                            <TextBlock Text="{Binding Notice}" FontSize="12.5" Foreground="#1E6B43" TextWrapping="Wrap"
+                                       VerticalAlignment="Center"/>
+                        </DockPanel>
+                    </Border>
+
+                    <Grid Grid.Row="1">
                     <ContentControl Content="{Binding CurrentSkill}" Focusable="False"
                                     HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
 
@@ -371,6 +539,7 @@
                         <Button Content="Thử lại" Style="{StaticResource OutlineButton}" HorizontalAlignment="Center"
                                 Command="{Binding ReloadCommand}"/>
                     </StackPanel>
+                    </Grid>
                 </Grid>
             </Border>
         </Grid>

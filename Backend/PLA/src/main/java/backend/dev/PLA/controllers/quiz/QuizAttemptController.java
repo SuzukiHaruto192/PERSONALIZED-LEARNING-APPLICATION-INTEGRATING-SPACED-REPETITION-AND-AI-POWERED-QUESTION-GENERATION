@@ -401,8 +401,7 @@ public class QuizAttemptController {
                         description = "ATTEMPT_ALREADY_SUBMITTED (code 1134): lượt làm đã nộp")
             })
     public ResponseEntity<ApiResponse<AttemptResponse>> getAttemptDraft(
-            @AuthenticationPrincipal CustomUserDetail userDetail,
-            @PathVariable Long attemptId) {
+            @AuthenticationPrincipal CustomUserDetail userDetail, @PathVariable Long attemptId) {
         return ResponseEntity.ok(ApiResponse.success(quizAttemptService.getDraft(userDetail.getId(), attemptId)));
     }
 }

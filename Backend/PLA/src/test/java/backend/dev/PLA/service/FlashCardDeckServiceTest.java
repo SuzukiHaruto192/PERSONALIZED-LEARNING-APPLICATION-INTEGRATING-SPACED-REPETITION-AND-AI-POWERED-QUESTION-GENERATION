@@ -11,6 +11,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import backend.dev.PLA.configurations.FlashCardStudySettings;
 import backend.dev.PLA.dto.request.flashcard.DeckFlashCardSearchRequest;
 import backend.dev.PLA.dto.request.flashcard.NewDeckRequest;
 import backend.dev.PLA.dto.response.PageResponse;
@@ -36,7 +37,6 @@ import backend.dev.PLA.repositories.flashcard.FlashCardRepository;
 import backend.dev.PLA.repositories.user.UserRepository;
 import backend.dev.PLA.security.CustomUserDetail;
 import backend.dev.PLA.services.flashcard.FlashCardDeckService;
-import backend.dev.PLA.services.flashcard.FlashCardStudySettings;
 import backend.dev.PLA.support.TestClocks;
 import java.time.LocalDate;
 import java.util.List;
@@ -87,7 +87,7 @@ public class FlashCardDeckServiceTest {
                 userRepository,
                 flashCardDeckMapper,
                 flashCardMapper,
-                new FlashCardStudySettings(),
+                new FlashCardStudySettings(20, 50),
                 TestClocks.VN_MORNING);
         user = User.builder().id(1L).username("test").password("123456").build();
         customUserDetail = new CustomUserDetail(user);

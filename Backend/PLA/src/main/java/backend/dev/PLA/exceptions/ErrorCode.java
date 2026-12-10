@@ -42,7 +42,7 @@ public enum ErrorCode {
     EMAIL_EXISTED(1018, "Email này đã được sử dụng", HttpStatus.BAD_REQUEST),
     PHONE_EXISTED(1019, "Số điện thoại này đã được sử dụng", HttpStatus.BAD_REQUEST),
 
-    // Validation Errors - Score (current 0.0 - 9.0, target 0.0 - 10.0)
+    // Validation Errors - Score (current và target cùng thang 0.0 - 10.0)
     CURRENT_SCORE_MIN(1020, "Điểm hiện tại tối thiểu phải là 0.0", HttpStatus.BAD_REQUEST),
     CURRENT_SCORE_MAX(1021, "Điểm hiện tại tối đa không được vượt quá 10.0", HttpStatus.BAD_REQUEST),
     TARGET_SCORE_MIN(1022, "Điểm mục tiêu tối thiểu phải là 0.0", HttpStatus.BAD_REQUEST),
@@ -64,6 +64,8 @@ public enum ErrorCode {
     FLASHCARD_CONTENT_EXISTED(1121, "Bạn đã có thẻ với nội dung này", HttpStatus.BAD_REQUEST),
     FLASHCARD_IDS_EMPTY(1124, "Danh sách thẻ không được để trống", HttpStatus.BAD_REQUEST),
     FLASHCARD_IDS_TOO_MANY(1125, "Mỗi lần thêm tối đa 100 thẻ", HttpStatus.BAD_REQUEST),
+    FLASHCARD_PHONETIC_SIZE(1144, "Phiên âm tối đa 100 kí tự", HttpStatus.BAD_REQUEST),
+    FLASHCARD_EXAMPLE_MEANING_SIZE(1145, "Nghĩa của câu ví dụ tối đa 1000 kí tự", HttpStatus.BAD_REQUEST),
     // validation Errors - quiz
     TOPIC_BLANK(1032, "Topic không được để trống ", HttpStatus.BAD_REQUEST),
     SKILL_BLANK(1033, "Skill không được để trống ", HttpStatus.BAD_REQUEST),
@@ -205,8 +207,6 @@ public enum ErrorCode {
 
     // Refresh token
     REFRESH_TOKEN_BLANK(1141, "refresh token không được để trống", HttpStatus.BAD_REQUEST),
-    FLASHCARD_PHONETIC_SIZE(1144, "Phiên âm tối đa 100 kí tự", HttpStatus.BAD_REQUEST),
-    FLASHCARD_EXAMPLE_MEANING_SIZE(1145, "Nghĩa của câu ví dụ tối đa 1000 kí tự", HttpStatus.BAD_REQUEST),
     ;
 
     private final int code;

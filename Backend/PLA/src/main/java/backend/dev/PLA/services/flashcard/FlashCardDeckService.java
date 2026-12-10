@@ -1,5 +1,6 @@
 package backend.dev.PLA.services.flashcard;
 
+import backend.dev.PLA.configurations.FlashCardStudySettings;
 import backend.dev.PLA.dto.request.flashcard.DeckFlashCardSearchRequest;
 import backend.dev.PLA.dto.request.flashcard.NewDeckRequest;
 import backend.dev.PLA.dto.response.PageResponse;

@@ -340,6 +340,56 @@ public class FlashCardControllerTest {
     }
 
     @Test
+    void createFlashCard_phoneticAndExampleMeaningTooLong() throws Exception {
+        newFlashCardRequest.setPhonetic("a".repeat(101));
+        newFlashCardRequest.setExampleMeaning("b".repeat(1001));
+
+        mockMvc.perform(post("/api/v1/flashcards")
+                        .with(user(customUserDetail))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(newFlashCardRequest)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(ErrorCode.INVALID_INPUT.getCode()))
+                .andExpect(jsonPath("$.errors.phonetic").value("FLASHCARD_PHONETIC_SIZE"))
+                .andExpect(jsonPath("$.errors.exampleMeaning").value("FLASHCARD_EXAMPLE_MEANING_SIZE"));
+
+        Mockito.verifyNoInteractions(flashCardService);
+    }
+
+    @Test
+    void createFlashCard_phoneticAndExampleMeaningAtLimit_passValidation() throws Exception {
+        newFlashCardRequest.setPhonetic("a".repeat(100));
+        newFlashCardRequest.setExampleMeaning("b".repeat(1000));
+
+        mockMvc.perform(post("/api/v1/flashcards")
+                        .with(user(customUserDetail))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(newFlashCardRequest)))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
+    void updateFlashCard_phoneticAndExampleMeaningTooLong() throws Exception {
+        UpdateFlashCardRequest request = UpdateFlashCardRequest.builder()
+                .frontContent("apple")
+                .backContent("táo")
+                .phonetic("a".repeat(101))
+                .exampleMeaning("b".repeat(1001))
+                .build();
+
+        mockMvc.perform(put("/api/v1/flashcards/1")
+                        .with(user(customUserDetail))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(ErrorCode.INVALID_INPUT.getCode()))
+                .andExpect(jsonPath("$.errors.phonetic").value("FLASHCARD_PHONETIC_SIZE"))
+                .andExpect(jsonPath("$.errors.exampleMeaning").value("FLASHCARD_EXAMPLE_MEANING_SIZE"));
+
+        Mockito.verifyNoInteractions(flashCardService);
+    }
+
+    @Test
     void getDueFlashCards_pageOutOfRange() throws Exception {
         mockMvc.perform(get("/api/v1/flashcards/due")
                         .param("page", "-1")

@@ -1,5 +1,7 @@
 package backend.dev.PLA.services.quiz;
 
+import backend.dev.PLA.annotation.EvictCatalogCache;
+import backend.dev.PLA.configurations.CacheNames;
 import backend.dev.PLA.dto.request.Quiz.TopicRequest;
 import backend.dev.PLA.dto.request.Quiz.UpdateTopicRequest;
 import backend.dev.PLA.dto.response.quiz.TopicResponse;
@@ -18,6 +20,7 @@ import java.util.Set;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,6 +33,7 @@ public class TopicService {
     TopicGroupRepository topicGroupRepository;
     SkillRepository skillRepository;
 
+    @EvictCatalogCache
     @Transactional(rollbackFor = Exception.class)
     public TopicResponse createTopic(TopicRequest request) {
         TopicGroup group = findTopicGroupById(request.getIdTopicGroup());
@@ -49,6 +53,7 @@ public class TopicService {
     }
 
     /** includeInactive = true (admin) lấy cả topic đang tắt để còn bật lại; user thường chỉ thấy topic đang bật. */
+    @Cacheable(cacheNames = CacheNames.TOPICS, key = "'all:' + #includeInactive")
     @Transactional(readOnly = true)
     public List<TopicResponse> getTopics(boolean includeInactive) {
         List<Topic> topics =
@@ -56,6 +61,7 @@ public class TopicService {
         return topics.stream().map(TopicMapper::topicToTopicResponse).toList();
     }
 
+    @Cacheable(cacheNames = CacheNames.TOPICS, key = "'group:' + #groupId + ':' + #includeInactive")
     @Transactional(readOnly = true)
     public List<TopicResponse> getTopicsByGroup(Long groupId, boolean includeInactive) {
         if (!topicGroupRepository.existsById(groupId)) {
@@ -76,6 +82,7 @@ public class TopicService {
         return TopicMapper.topicToTopicResponse(topic);
     }
 
+    @EvictCatalogCache
     @Transactional(rollbackFor = Exception.class)
     public TopicResponse updateTopic(Long id, UpdateTopicRequest request) {
         Topic topic = findTopicById(id);
@@ -93,6 +100,7 @@ public class TopicService {
         }
     }
 
+    @EvictCatalogCache
     @Transactional(rollbackFor = Exception.class)
     public TopicResponse updateTopicActive(Long id, boolean active) {
         Topic topic = findTopicById(id);
@@ -100,6 +108,7 @@ public class TopicService {
         return TopicMapper.topicToTopicResponse(topicRepository.save(topic));
     }
 
+    @EvictCatalogCache
     @Transactional(rollbackFor = Exception.class)
     public Void deleteTopic(Long id) {
         Topic topic = findTopicById(id);

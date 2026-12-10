@@ -1,5 +1,7 @@
 package backend.dev.PLA.services.quiz;
 
+import backend.dev.PLA.annotation.EvictCatalogCache;
+import backend.dev.PLA.configurations.CacheNames;
 import backend.dev.PLA.dto.request.Quiz.TopicGroupRequest;
 import backend.dev.PLA.dto.request.Quiz.UpdateTopicGroupRequest;
 import backend.dev.PLA.dto.response.quiz.TopicGroupResponse;
@@ -15,6 +17,7 @@ import java.util.List;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,6 +29,7 @@ public class TopicGroupService {
 
     TopicGroupRepository topicGroupRepository;
 
+    @EvictCatalogCache
     @Transactional(rollbackFor = Exception.class)
     public TopicGroupResponse createTopicGroup(TopicGroupRequest topicGroupRequest) {
         checkExistsTopicGroup(topicGroupRequest);
@@ -46,6 +50,7 @@ public class TopicGroupService {
      * Trả mọi topic group kèm các topic thuộc group đó. includeInactive = true (admin) lấy cả topic đang tắt; user
      * thường chỉ thấy topic đang bật. Group chưa có topic vẫn trả về với topics rỗng.
      */
+    @Cacheable(cacheNames = CacheNames.TOPIC_GROUPS, key = "'all:' + #includeInactive")
     @Transactional(readOnly = true)
     public List<TopicGroupResponse> getTopicGroup(boolean includeInactive) {
         // Không lọc is_active trong JOIN FETCH được (làm sai collection), nên lọc ở đây
@@ -59,6 +64,7 @@ public class TopicGroupService {
                 .toList();
     }
 
+    @EvictCatalogCache
     @Transactional(rollbackFor = Exception.class)
     public TopicGroupResponse updateTopicGroup(Long id, UpdateTopicGroupRequest request) {
         TopicGroup topicGroup = getTopicGroup(id);
@@ -79,6 +85,7 @@ public class TopicGroupService {
         }
     }
 
+    @EvictCatalogCache
     @Transactional(rollbackFor = Exception.class)
     public Void DeleteTopicGroup(Long id) {
         TopicGroup topicGroup = getTopicGroup(id);

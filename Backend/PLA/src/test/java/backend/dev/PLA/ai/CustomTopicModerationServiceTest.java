@@ -9,6 +9,7 @@ import static org.mockito.Mockito.*;
 import backend.dev.PLA.exceptions.AppException;
 import backend.dev.PLA.exceptions.ErrorCode;
 import backend.dev.PLA.services.ai.CustomTopicModerationService;
+import backend.dev.PLA.services.ai.TopicModerationClient;
 import com.google.genai.errors.ClientException;
 import com.google.genai.errors.ServerException;
 import org.junit.jupiter.api.BeforeEach;
@@ -20,7 +21,7 @@ class CustomTopicModerationServiceTest {
     ChatClient chatClient = mock(ChatClient.class);
     ChatClient.ChatClientRequestSpec spec = mock(ChatClient.ChatClientRequestSpec.class);
     ChatClient.CallResponseSpec response = mock(ChatClient.CallResponseSpec.class);
-    CustomTopicModerationService service = new CustomTopicModerationService(chatClient, true);
+    CustomTopicModerationService service = new CustomTopicModerationService(new TopicModerationClient(chatClient), true);
 
     @BeforeEach
     void setUp() {
@@ -122,7 +123,8 @@ class CustomTopicModerationServiceTest {
 
     @Test
     void disabled_doesNotCallModel() {
-        CustomTopicModerationService disabled = new CustomTopicModerationService(chatClient, false);
+        CustomTopicModerationService disabled =
+                new CustomTopicModerationService(new TopicModerationClient(chatClient), false);
         clearInvocations(chatClient);
 
         disabled.check("Du lịch");

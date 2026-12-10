@@ -17,6 +17,21 @@ services:
       timeout: 5s
       retries: 10
 
+  # Chỉ làm cache nên không lưu ra đĩa; đầy bộ nhớ thì tự bỏ key ít dùng
+  redis:
+    image: redis:7-alpine
+    container_name: pla-redis
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
+    # Không có mật khẩu nên chỉ mở cho máy này (chạy app từ IDE)
+    ports:
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   app:
     build: .
     image: pla-backend:latest
@@ -25,11 +40,14 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      redis:
+        condition: service_healthy
     environment:
       SPRING_PROFILES_ACTIVE: prod
       DB_URL: jdbc:postgresql://db:5432/${DB_NAME:-PLA}
       DB_USERNAME: ${DB_USERNAME:-postgres}
       DB_PASSWORD: ${DB_PASSWORD}
+      REDIS_HOST: redis
       JWT_BASE64_SECRET: ${JWT_BASE64_SECRET:?JWT_BASE64_SECRET is required}
       JWT_VALIDITY_SECONDS: ${JWT_VALIDITY_SECONDS:-86400}
       CLOUDINARY_URL: ${CLOUDINARY_URL:-}

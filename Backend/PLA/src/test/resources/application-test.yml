@@ -14,6 +14,9 @@ spring:
 
 # TTS giả: test không gọi Gemini TTS thật (mock TtsProvider / QuizAudioService)
 app:
+  # Test không cần Redis; test riêng cho cache tự bật lại (CatalogCacheIntegrationTest)
+  cache:
+    enabled: false
   tts:
     api-key: test-key
     model: gemini-tts-test

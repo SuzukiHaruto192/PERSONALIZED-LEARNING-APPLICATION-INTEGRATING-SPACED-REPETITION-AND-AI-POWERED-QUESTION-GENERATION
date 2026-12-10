@@ -42,11 +42,7 @@ public enum ErrorCode {
     EMAIL_EXISTED(1018, "Email này đã được sử dụng", HttpStatus.BAD_REQUEST),
     PHONE_EXISTED(1019, "Số điện thoại này đã được sử dụng", HttpStatus.BAD_REQUEST),
 
-<<<<<<< HEAD
-    // Validation Errors - Score (0.0 - 10.0)
-=======
     // Validation Errors - Score (current 0.0 - 9.0, target 0.0 - 10.0)
->>>>>>> cd75b2b567526e3cb7f9e327226da3dc3ab6b5c2
     CURRENT_SCORE_MIN(1020, "Điểm hiện tại tối thiểu phải là 0.0", HttpStatus.BAD_REQUEST),
     CURRENT_SCORE_MAX(1021, "Điểm hiện tại tối đa không được vượt quá 10.0", HttpStatus.BAD_REQUEST),
     TARGET_SCORE_MIN(1022, "Điểm mục tiêu tối thiểu phải là 0.0", HttpStatus.BAD_REQUEST),

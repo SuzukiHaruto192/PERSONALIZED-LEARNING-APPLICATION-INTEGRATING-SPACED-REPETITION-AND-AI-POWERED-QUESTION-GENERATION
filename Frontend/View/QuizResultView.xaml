@@ -1,0 +1,377 @@
+<UserControl x:Class="Frontend.View.QuizResultView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:local="clr-namespace:Frontend.View"
+             mc:Ignorable="d"
+             d:DesignHeight="760" d:DesignWidth="1300"
+             FontFamily="Segoe UI">
+
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Styles/QuizStyles.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+
+            <local:ProgressToArcConverter x:Key="ArcConverter"/>
+
+            <!-- Nút lọc dạng phân đoạn -->
+            <Style x:Key="FilterButton" TargetType="RadioButton">
+                <Setter Property="Cursor" Value="Hand"/>
+                <Setter Property="FontSize" Value="13"/>
+                <Setter Property="FontWeight" Value="SemiBold"/>
+                <Setter Property="Foreground" Value="{StaticResource TextMuted}"/>
+                <Setter Property="GroupName" Value="ResultFilter"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="RadioButton">
+                            <Border x:Name="bd" CornerRadius="9" Padding="14,6" Background="Transparent">
+                                <ContentPresenter/>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsChecked" Value="True">
+                                    <Setter TargetName="bd" Property="Background" Value="White"/>
+                                    <Setter Property="Foreground" Value="{StaticResource PrimaryDark}"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <!-- Ô thống kê nhỏ -->
+            <Style x:Key="StatBox" TargetType="Border">
+                <Setter Property="CornerRadius" Value="12"/>
+                <Setter Property="Padding" Value="14,10"/>
+                <Setter Property="Margin" Value="0,0,10,0"/>
+                <Setter Property="MinWidth" Value="96"/>
+            </Style>
+
+            <!-- ===== Thẻ xem lại một câu ===== -->
+            <DataTemplate x:Key="ResultQuestionTemplate">
+                <Border x:Name="card" Background="White" CornerRadius="12" Margin="0,0,0,12"
+                        BorderBrush="{StaticResource LineColor}" BorderThickness="1" ClipToBounds="True">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="5"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Border x:Name="strip" Background="#A0AEC0" CornerRadius="11,0,0,11"/>
+
+                        <StackPanel Grid.Column="1" Margin="16,14,18,14">
+                            <!-- Đầu thẻ -->
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                                <Border Style="{StaticResource TagBorder}">
+                                    <TextBlock Style="{StaticResource TagText}">
+                                        <Run Text="Câu"/> <Run Text="{Binding Number, Mode=OneWay}"/>
+                                    </TextBlock>
+                                </Border>
+                                <Border x:Name="statePill" CornerRadius="10" Padding="9,3" Background="#EEF1F5">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock x:Name="stateIcon" FontFamily="Segoe MDL2 Assets" Text="&#xE738;" FontSize="10"
+                                                   Foreground="{StaticResource TextMuted}" Margin="0,2,5,0"/>
+                                        <TextBlock x:Name="stateText" Text="{Binding StateText}" FontSize="11.5" FontWeight="SemiBold"
+                                                   Foreground="{StaticResource TextMuted}"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource TagBorder}" Background="#F3EEFF" Margin="6,0,0,0"
+                                        Visibility="{Binding HasGrammarTopic, Converter={StaticResource BoolToVis}}">
+                                    <TextBlock Text="{Binding GrammarTopic}" Style="{StaticResource TagText}" Foreground="#5B3CC4"/>
+                                </Border>
+                            </StackPanel>
+
+                            <TextBlock Text="{Binding Content}" FontSize="14.5" FontWeight="SemiBold" TextWrapping="Wrap"
+                                       Foreground="{StaticResource PrimaryDark}" LineHeight="22" Margin="0,0,0,10"/>
+
+                            <!-- Trắc nghiệm: tô màu đáp án -->
+                            <ItemsControl ItemsSource="{Binding Options}"
+                                          Visibility="{Binding IsChoice, Converter={StaticResource BoolToVis}}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border x:Name="opt" CornerRadius="9" Padding="10,7" Margin="0,0,0,6"
+                                                Background="White" BorderBrush="{StaticResource LineColor}" BorderThickness="1">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock x:Name="label" Text="{Binding Label}" FontWeight="Bold" FontSize="13"
+                                                           Foreground="{StaticResource TextMuted}" Width="20"/>
+                                                <TextBlock Grid.Column="1" Text="{Binding Content}" FontSize="13.5" TextWrapping="Wrap"
+                                                           Foreground="{StaticResource PrimaryDark}"/>
+                                                <TextBlock x:Name="mark" Grid.Column="2" FontSize="12" FontWeight="SemiBold" Margin="10,0,0,0"/>
+                                            </Grid>
+                                        </Border>
+                                        <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding State}" Value="Correct">
+                                                <Setter TargetName="opt" Property="Background" Value="#E7F6EE"/>
+                                                <Setter TargetName="opt" Property="BorderBrush" Value="#8FD3AE"/>
+                                                <Setter TargetName="label" Property="Foreground" Value="#2E8B57"/>
+                                                <Setter TargetName="mark" Property="Text" Value="✓ Đáp án đúng"/>
+                                                <Setter TargetName="mark" Property="Foreground" Value="#2E8B57"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding State}" Value="WrongChosen">
+                                                <Setter TargetName="opt" Property="Background" Value="#FDECEC"/>
+                                                <Setter TargetName="opt" Property="BorderBrush" Value="#F3A9A9"/>
+                                                <Setter TargetName="label" Property="Foreground" Value="#D32F2F"/>
+                                                <Setter TargetName="mark" Property="Text" Value="✗ Bạn chọn"/>
+                                                <Setter TargetName="mark" Property="Foreground" Value="#D32F2F"/>
+                                            </DataTrigger>
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <!-- Điền từ: câu trả lời của bạn và đáp án -->
+                            <Grid Visibility="{Binding IsFillBlank, Converter={StaticResource BoolToVis}}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="10"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Border x:Name="userBox" CornerRadius="9" Padding="12,8" Background="#EEF1F5">
+                                    <StackPanel>
+                                        <TextBlock Text="Bạn trả lời" FontSize="11.5" Foreground="{StaticResource TextMuted}"/>
+                                        <TextBlock x:Name="userText" Text="{Binding UserAnswerText}" FontSize="14" FontWeight="SemiBold"
+                                                   Foreground="{StaticResource PrimaryDark}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Grid.Column="2" CornerRadius="9" Padding="12,8" Background="#E7F6EE">
+                                    <StackPanel>
+                                        <TextBlock Text="Đáp án đúng" FontSize="11.5" Foreground="#2E8B57"/>
+                                        <TextBlock Text="{Binding CorrectText}" FontSize="14" FontWeight="SemiBold"
+                                                   Foreground="#1E6B43" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+
+                            <!-- Giải thích -->
+                            <Border Background="#FFF8E6" CornerRadius="9" Padding="12,9" Margin="0,8,0,0"
+                                    Visibility="{Binding HasExplanation, Converter={StaticResource BoolToVis}}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="💡" Margin="0,0,8,0"/>
+                                    <TextBlock Grid.Column="1" Text="{Binding Explanation}" FontSize="13" TextWrapping="Wrap"
+                                               Foreground="#6B4A00" LineHeight="20"/>
+                                </Grid>
+                            </Border>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+                <DataTemplate.Triggers>
+                    <DataTrigger Binding="{Binding StateKey}" Value="Correct">
+                        <Setter TargetName="strip" Property="Background" Value="#2E8B57"/>
+                        <Setter TargetName="statePill" Property="Background" Value="#E7F6EE"/>
+                        <Setter TargetName="stateIcon" Property="Text" Value="&#xE73E;"/>
+                        <Setter TargetName="stateIcon" Property="Foreground" Value="#2E8B57"/>
+                        <Setter TargetName="stateText" Property="Foreground" Value="#2E8B57"/>
+                        <Setter TargetName="userBox" Property="Background" Value="#E7F6EE"/>
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding StateKey}" Value="Wrong">
+                        <Setter TargetName="strip" Property="Background" Value="#D32F2F"/>
+                        <Setter TargetName="statePill" Property="Background" Value="#FDECEC"/>
+                        <Setter TargetName="stateIcon" Property="Text" Value="&#xE711;"/>
+                        <Setter TargetName="stateIcon" Property="Foreground" Value="#D32F2F"/>
+                        <Setter TargetName="stateText" Property="Foreground" Value="#D32F2F"/>
+                        <Setter TargetName="userBox" Property="Background" Value="#FDECEC"/>
+                        <Setter TargetName="userText" Property="Foreground" Value="#B71C1C"/>
+                    </DataTrigger>
+                </DataTemplate.Triggers>
+            </DataTemplate>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- ===================== TỔNG KẾT ===================== -->
+        <Border Style="{StaticResource QuizCard}" Padding="24,20" Margin="0,0,0,16">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <!-- Vòng điểm -->
+                <Grid Width="140" Height="140">
+                    <Ellipse Stroke="#E3EAF6" StrokeThickness="12" Margin="6"/>
+                    <Path x:Name="ring" StrokeThickness="12" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                          Data="{Binding ScoreRatio, Converter={StaticResource ArcConverter}, ConverterParameter='140,12'}">
+                        <Path.Style>
+                            <Style TargetType="Path">
+                                <Setter Property="Stroke" Value="#D32F2F"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Level}" Value="Fair">
+                                        <Setter Property="Stroke" Value="#F5A623"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Level}" Value="Good">
+                                        <Setter Property="Stroke" Value="#2E8B57"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Path.Style>
+                    </Path>
+                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding ScoreText}" FontSize="36" FontWeight="Bold" Foreground="{StaticResource PrimaryDark}"
+                                   HorizontalAlignment="Center"/>
+                        <TextBlock Text="/ 10 điểm" FontSize="12" Foreground="{StaticResource TextMuted}" HorizontalAlignment="Center"/>
+                    </StackPanel>
+                </Grid>
+
+                <StackPanel Grid.Column="1" Margin="28,0,20,0" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding VerdictText}" FontSize="22" FontWeight="Bold" Foreground="{StaticResource PrimaryDark}"/>
+                    <TextBlock FontSize="13.5" Foreground="{StaticResource TextMuted}" Margin="0,4,0,0"
+                               TextTrimming="CharacterEllipsis">
+                        <Run Text="{Binding Title, Mode=OneWay}"/> <Run Text="{Binding SubmittedText, Mode=OneWay}" Foreground="#9AA8C2"/>
+                    </TextBlock>
+
+                    <!-- Thống kê -->
+                    <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+                        <Border Style="{StaticResource StatBox}" Background="#E7F6EE">
+                            <StackPanel>
+                                <TextBlock Text="Đúng" FontSize="12" Foreground="#2E8B57"/>
+                                <TextBlock Text="{Binding CorrectCount}" FontSize="20" FontWeight="Bold" Foreground="#1E6B43"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource StatBox}" Background="#FDECEC">
+                            <StackPanel>
+                                <TextBlock Text="Sai" FontSize="12" Foreground="#D32F2F"/>
+                                <TextBlock Text="{Binding WrongCount}" FontSize="20" FontWeight="Bold" Foreground="#B71C1C"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource StatBox}" Background="#EEF1F5">
+                            <StackPanel>
+                                <TextBlock Text="Bỏ qua" FontSize="12" Foreground="{StaticResource TextMuted}"/>
+                                <TextBlock Text="{Binding SkippedCount}" FontSize="20" FontWeight="Bold" Foreground="{StaticResource PrimaryDark}"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource StatBox}" Background="#E6EEFB">
+                            <StackPanel>
+                                <TextBlock Text="Thời gian" FontSize="12" Foreground="{StaticResource PrimaryMid}"/>
+                                <TextBlock Text="{Binding DurationText}" FontSize="15" FontWeight="Bold" Foreground="{StaticResource PrimaryDark}"
+                                           Margin="0,3,0,0"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                        <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE787;" FontSize="12" Foreground="{StaticResource PrimaryMid}"
+                                   Margin="0,2,8,0"/>
+                        <TextBlock Text="{Binding ProgressNote}" FontSize="12.5" Foreground="{StaticResource TextMuted}"/>
+                    </StackPanel>
+                </StackPanel>
+
+                <StackPanel Grid.Column="2" VerticalAlignment="Center" Width="200">
+                    <Button Style="{StaticResource OutlineButton}" Command="{Binding BackCommand}" Margin="0,0,0,10" Height="44"
+                            Visibility="{Binding HasBack, Converter={StaticResource BoolToVis}}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE72B;" Margin="0,2,8,0"/>
+                            <TextBlock Text="Quay lại thống kê"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource PrimaryButton}" Command="{Binding NewQuizCommand}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="✨" Margin="0,0,8,0"/>
+                            <TextBlock Text="Tạo đề mới"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource OutlineButton}" Command="{Binding RetryCommand}" Margin="0,10,0,0" Height="44">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE72C;" Margin="0,2,8,0"/>
+                            <TextBlock Text="Làm lại đề này"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- ===================== XEM LẠI BÀI LÀM ===================== -->
+        <Border Grid.Row="1" Style="{StaticResource QuizCard}" Padding="22,16">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <Grid Margin="0,0,0,14">
+                    <TextBlock Text="Xem lại bài làm" FontSize="17" FontWeight="Bold" Foreground="{StaticResource PrimaryDark}"
+                               VerticalAlignment="Center"/>
+                    <Border HorizontalAlignment="Right" Background="{StaticResource SoftBg}" CornerRadius="11" Padding="3"
+                            BorderBrush="{StaticResource LineColor}" BorderThickness="1">
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton Style="{StaticResource FilterButton}" Command="{Binding ShowAllCommand}"
+                                         IsChecked="{Binding IsFilterAll, Mode=OneWay}">
+                                <TextBlock>
+                                    <Run Text="Tất cả"/> <Run Text="{Binding TotalCount, Mode=OneWay, StringFormat='({0})'}"/>
+                                </TextBlock>
+                            </RadioButton>
+                            <RadioButton Style="{StaticResource FilterButton}" Command="{Binding ShowWrongCommand}"
+                                         IsChecked="{Binding IsFilterWrong, Mode=OneWay}">
+                                <TextBlock>
+                                    <Run Text="Sai"/> <Run Text="{Binding WrongCount, Mode=OneWay, StringFormat='({0})'}"/>
+                                </TextBlock>
+                            </RadioButton>
+                            <RadioButton Style="{StaticResource FilterButton}" Command="{Binding ShowSkippedCommand}"
+                                         IsChecked="{Binding IsFilterSkipped, Mode=OneWay}">
+                                <TextBlock>
+                                    <Run Text="Bỏ qua"/> <Run Text="{Binding SkippedCount, Mode=OneWay, StringFormat='({0})'}"/>
+                                </TextBlock>
+                            </RadioButton>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                    <Grid>
+                        <ItemsControl ItemsSource="{Binding Passages}" Margin="0,0,10,0">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Margin="0,0,0,8" Visibility="{Binding HasVisible, Converter={StaticResource BoolToVis}}">
+                                        <!-- Đoạn văn / lời thoại / hướng dẫn -->
+                                        <Border Background="{StaticResource SoftBg}" CornerRadius="12" Padding="16,10" Margin="0,0,0,12"
+                                                Visibility="{Binding HasContent, Converter={StaticResource BoolToVis}}">
+                                            <StackPanel>
+                                                <Grid>
+                                                    <TextBlock Text="{Binding Title}" FontSize="13.5" FontWeight="SemiBold"
+                                                               Foreground="{StaticResource PrimaryDark}" VerticalAlignment="Center"/>
+                                                    <Button Content="{Binding ToggleText}" Style="{StaticResource OutlineButton}" Height="30"
+                                                            HorizontalAlignment="Right" Command="{Binding ToggleContentCommand}"/>
+                                                </Grid>
+                                                <StackPanel Visibility="{Binding IsContentExpanded, Converter={StaticResource BoolToVis}}"
+                                                            Margin="0,10,0,4">
+                                                    <local:AudioPlayer Source="{Binding AudioUrl}" Margin="0,0,0,10"
+                                                                       Visibility="{Binding HasAudio, Converter={StaticResource BoolToVis}}"/>
+                                                    <TextBlock Text="{Binding Content}" FontSize="14" TextWrapping="Wrap" LineHeight="24"
+                                                               Foreground="#1F2A44"/>
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </Border>
+
+                                        <ItemsControl ItemsSource="{Binding VisibleQuestions}"
+                                                      ItemTemplate="{StaticResource ResultQuestionTemplate}"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <StackPanel HorizontalAlignment="Center" Margin="0,40,0,0"
+                                    Visibility="{Binding HasVisible, Converter={StaticResource InvBoolToVis}}">
+                            <TextBlock Text="🎉" FontSize="30" HorizontalAlignment="Center"/>
+                            <TextBlock Text="Không có câu nào trong mục này" Style="{StaticResource MutedText}" FontSize="14"
+                                       Margin="0,8,0,0"/>
+                        </StackPanel>
+                    </Grid>
+                </ScrollViewer>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

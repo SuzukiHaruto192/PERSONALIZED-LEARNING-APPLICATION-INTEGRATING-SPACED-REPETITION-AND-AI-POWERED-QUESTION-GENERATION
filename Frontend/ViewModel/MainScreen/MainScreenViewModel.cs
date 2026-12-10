@@ -1,4 +1,5 @@
-﻿using Frontend.Model;
+﻿using Frontend.DTO.Quiz;
+using Frontend.Model;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -32,12 +33,6 @@ namespace Frontend.ViewModel
                 new() { Title = "Speaking với AI", Duration = "15 phút", Frequency="Thứ 6" }
             };
 
-            var newestResultData = new List<TestResult>()
-            {
-                new() {Type = Model.TestType.Listening, Topic = "Phỏng vấn",
-                       CompletedAt = DateTimeOffset.ParseExact("10/04/2026", "dd/MM/yyyy", CultureInfo.InvariantCulture), DurationSeconds = 15000, Score = 8},
-
-            };
             //end du lieu mau
 
             foreach (var item in studyScheduleData)
@@ -45,10 +40,17 @@ namespace Frontend.ViewModel
                 TodaySchedule.Add(new StudyScheduleViewModel(item));
             }
 
-            foreach (var item in newestResultData)
-            {
+        }
+
+        // "Kết quả luyện thi mới nhất": 6 lượt nộp gần nhất từ Backend
+        public async Task LoadNewestResultsAsync()
+        {
+            var result = await QuizApi.GetAttemptsAsync(0, 6);
+            if (!result.IsSuccess || result.Data == null) return;   // lỗi thì giữ nguyên danh sách cũ
+
+            NewestResults.Clear();
+            foreach (var item in AttemptMapper.ToTestResults(result.Data.Content))
                 NewestResults.Add(new TestResultItemViewModel(item));
-            }
         }
 
         private void ExecuteTaskComplete(object? parameter)

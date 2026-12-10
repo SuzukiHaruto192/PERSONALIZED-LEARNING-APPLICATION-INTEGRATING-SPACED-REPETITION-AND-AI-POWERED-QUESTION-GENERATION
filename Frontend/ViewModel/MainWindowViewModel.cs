@@ -1,6 +1,7 @@
 ﻿using System.Windows.Input;
 using Frontend.DTO;
 using Frontend.ViewModel.Account;
+using Frontend.ViewModel.StudyPlans;
 using Frontend.ViewModel.LearnWithAI;
 using Frontend.ViewModel.LearnWithFlashcard;   // chỉ cần nếu bạn chọn cách 2 ở câu trước
 
@@ -14,6 +15,7 @@ namespace Frontend.ViewModel
         private readonly StatisticsViewModel _statisticsVM = new();
         private readonly LearnWithFlashcardViewModel _learnWithFlashcardVM= new();
         private readonly AccountViewModel _accountVM = new();
+        private readonly StudyPlanViewModel _studyPlanVM = new();
         #endregion
 
         #region Commands
@@ -22,6 +24,7 @@ namespace Frontend.ViewModel
         public ICommand ShowStatisticsCommand { get; }
         public ICommand ShowLearnWithFlashcardCommand { get; }
         public ICommand ShowAccountCommand { get; }
+        public ICommand ShowStudyPlanCommand { get; }
         #endregion
 
         #region Trạng thái sáng của các tab
@@ -29,6 +32,7 @@ namespace Frontend.ViewModel
         public bool IsStatisticsActive => CurrentView == _statisticsVM;
         public bool IsLearnWithFlashcardActive => CurrentView == _learnWithFlashcardVM;
         public bool IsAccountActive => CurrentView == _accountVM;
+        public bool IsStudyPlanActive => CurrentView == _studyPlanVM;
         #endregion
 
         // Chữ cái đầu của username hiện trên nút tài khoản
@@ -49,15 +53,37 @@ namespace Frontend.ViewModel
                     OnPropertyChanged(nameof(IsStatisticsActive));
                     OnPropertyChanged(nameof(IsLearnWithFlashcardActive));
                     OnPropertyChanged(nameof(IsAccountActive));
+                    OnPropertyChanged(nameof(IsStudyPlanActive));
                 }
             }
         }
 
         public MainWindowViewModel()
         {
-            ShowMainScreenCommand = new RelayCommand(_ => CurrentView = _mainScreenVM);
-            ShowLearnWithAICommand = new RelayCommand(_ => CurrentView = _learnWithAIVM);
-            ShowStatisticsCommand = new RelayCommand(_ => CurrentView = _statisticsVM);
+            ShowMainScreenCommand = new RelayCommand(async _ =>
+            {
+                CurrentView = _mainScreenVM;
+                await _mainScreenVM.LoadNewestResultsAsync();
+            });
+            ShowLearnWithAICommand = new RelayCommand(async _ =>
+            {
+                CurrentView = _learnWithAIVM;
+                await _learnWithAIVM.LoadAsync();   // tải kỹ năng, chủ đề và gợi ý ôn tập
+            });
+            ShowStatisticsCommand = new RelayCommand(async _ =>
+            {
+                CurrentView = _statisticsVM;
+                await _statisticsVM.LoadAsync();    // mỗi lần mở trang thì tải lại để thấy bài vừa nộp
+            });
+
+            // Từ màn xem lại bài làm ở Thống kê: chuyển sang Học với AI
+            _statisticsVM.RetryQuizRequested += async quiz =>
+            {
+                CurrentView = _learnWithAIVM;
+                await _learnWithAIVM.LoadAsync();
+                await _learnWithAIVM.RetryAsync(quiz);
+            };
+            _statisticsVM.NewQuizRequested += () => ShowLearnWithAICommand.Execute(null);
             ShowLearnWithFlashcardCommand = new RelayCommand(_ => CurrentView = _learnWithFlashcardVM);
             ShowAccountCommand = new RelayCommand(async _ =>
             {
@@ -65,9 +91,12 @@ namespace Frontend.ViewModel
                 await _accountVM.LoadAsync();   // mỗi lần mở trang thì lấy dữ liệu mới nhất
             });
 
+            ShowStudyPlanCommand = new RelayCommand(_ => CurrentView = _studyPlanVM);
+
             _accountVM.LoggedOut += () => LoggedOut?.Invoke();
 
             CurrentView = _mainScreenVM;
+            _ = _mainScreenVM.LoadNewestResultsAsync();
         }
     }
 }

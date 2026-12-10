@@ -9,12 +9,13 @@ import backend.dev.PLA.dto.response.ApiResponse;
 import backend.dev.PLA.dto.response.PageResponse;
 import backend.dev.PLA.dto.response.flashcard.DeckFlashCardResponse;
 import backend.dev.PLA.dto.response.flashcard.FlashCardResponse;
-import backend.dev.PLA.dto.response.flashcard.StudySessionResponse;
 import backend.dev.PLA.security.CustomUserDetail;
 import backend.dev.PLA.services.flashcard.FlashCardService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import java.util.List;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -61,17 +62,6 @@ public class FlashCardController {
                         .build());
     }
 
-    @GetMapping("/flashcards/study")
-    @Operation(
-            summary = "Phiên học hôm nay của mọi deck",
-            description = "Thẻ đến hạn của mọi deck (quá hạn lâu nhất trước, tối đa app.flashcard.max-due-per-session) "
-                    + "rồi tới thẻ mới: mỗi deck tối đa app.flashcard.new-cards-per-day thẻ mới một ngày, trừ số thẻ "
-                    + "mới đã ôn lần đầu hôm nay. Chấm điểm từng thẻ bằng POST /flashcards/review với deckId của thẻ.")
-    public ResponseEntity<ApiResponse<StudySessionResponse>> getStudySession(
-            @AuthenticationPrincipal CustomUserDetail userDetail) {
-        return ResponseEntity.ok(ApiResponse.success(flashCardService.getStudySession(userDetail, null)));
-    }
-
     @GetMapping("/flashcards/due")
     @Operation(
             summary = "Thẻ đến hạn ôn",
@@ -83,6 +73,23 @@ public class FlashCardController {
             @AuthenticationPrincipal CustomUserDetail userDetail,
             @ParameterObject @Validated @ModelAttribute DueFlashCardSearchRequest request) {
         return ResponseEntity.ok(ApiResponse.success(flashCardService.getDueFlashCards(userDetail, request)));
+    }
+
+    @GetMapping("/flashcards/new")
+    @Operation(
+            summary = "Thẻ mới còn được học hôm nay",
+            description = "Thẻ chưa ôn lần nào (fsrsState = NEW), không phân trang. Mỗi deck tối đa "
+                    + "app.flashcard.new-cards-per-day thẻ mới một ngày (mặc định 20, trừ số thẻ mới đã ôn lần đầu hôm "
+                    + "nay), tổng tối đa app.flashcard.max-new-per-session thẻ (mặc định 50). Bỏ deckId để lấy mọi deck "
+                    + "(deck tạo sau đứng trước, trong deck thẻ thêm vào trước đứng trước). Đã học đủ giới hạn hôm nay "
+                    + "→ []. Thẻ đến hạn lấy ở GET /flashcards/due; chấm điểm bằng POST /flashcards/review với deckId "
+                    + "của thẻ. Lỗi: deck không phải của tôi → DECK_NOT_FOUND (1046).")
+    public ResponseEntity<ApiResponse<List<DeckFlashCardResponse>>> getNewFlashCards(
+            @AuthenticationPrincipal CustomUserDetail userDetail,
+            @Parameter(description = "Chỉ lấy 1 deck; bỏ trống = mọi deck của tôi", example = "3")
+                    @RequestParam(required = false)
+                    Long deckId) {
+        return ResponseEntity.ok(ApiResponse.success(flashCardService.getNewCardsForToday(userDetail, deckId)));
     }
 
     @PostMapping("/flashcards/review")

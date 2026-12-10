@@ -63,16 +63,6 @@ namespace Frontend.DTO.Flashcard
         public string? ExampleMeaning { get; set; }
     }
 
-    // Phiên học hôm nay: thẻ đến hạn trước, thẻ mới sau
-    public class StudySessionDto
-    {
-        public long DueTotal { get; set; }
-        public int DueCount { get; set; }
-        public int NewCount { get; set; }
-        public int NewCardsPerDay { get; set; }
-        public List<DeckFlashcardDto> Cards { get; set; } = new();
-    }
-
     public class DeckRequest
     {
         public string Name { get; set; } = "";

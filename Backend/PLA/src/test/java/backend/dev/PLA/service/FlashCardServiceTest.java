@@ -16,6 +16,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import backend.dev.PLA.configurations.FlashCardStudySettings;
 import backend.dev.PLA.dto.fsrs.FSRSResult;
 import backend.dev.PLA.dto.request.flashcard.AddFlashCardsRequest;
 import backend.dev.PLA.dto.request.flashcard.DueFlashCardSearchRequest;
@@ -46,13 +47,13 @@ import backend.dev.PLA.repositories.user.UserRepository;
 import backend.dev.PLA.security.CustomUserDetail;
 import backend.dev.PLA.services.flashcard.FlashCardDeckService;
 import backend.dev.PLA.services.flashcard.FlashCardService;
-import backend.dev.PLA.services.flashcard.FlashCardStudySettings;
 import backend.dev.PLA.services.quiz.QuizAccessService;
 import backend.dev.PLA.services.repetition.SpacedRepetitionService;
 import backend.dev.PLA.support.TestClocks;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
@@ -119,7 +120,7 @@ public class FlashCardServiceTest {
                 flashCardDeckService,
                 passageRepository,
                 quizAccessService,
-                new FlashCardStudySettings(),
+                new FlashCardStudySettings(20, 50),
                 TestClocks.VN_MORNING);
         newFlashCardRequest = NewFlashCardRequest.builder()
                 .deckId(1L)
@@ -348,6 +349,50 @@ public class FlashCardServiceTest {
     }
 
     // ===================== due =====================
+
+    @Test
+    public void getNewCardsForToday_allDecks_stopsAtSessionLimit() {
+        FlashCardDeck d1 = FlashCardDeck.builder().id(11L).build();
+        FlashCardDeck d2 = FlashCardDeck.builder().id(12L).build();
+        FlashCardDeck d3 = FlashCardDeck.builder().id(13L).build();
+        when(flashCardDeckService.getStatsByDeck(1L)).thenReturn(Map.of());
+        when(flashCardDeckService.getOwnedDecks(1L)).thenReturn(List.of(d1, d2, d3));
+        // Mỗi deck còn 30 thẻ mới được học hôm nay, tổng tối đa 50 (max-new-per-session)
+        when(flashCardDeckService.newAvailableToday(any())).thenReturn(30L);
+        when(flashCardDetailRepository.findByDeckIdAndState(anyLong(), eq(FsrsState.NEW), any(Pageable.class)))
+                .thenAnswer(inv -> newDetails(inv.getArgument(2, Pageable.class).getPageSize()));
+
+        List<DeckFlashCardResponse> cards = flashCardService.getNewCardsForToday(customUserDetail, null);
+
+        assertEquals(50, cards.size());
+        verify(flashCardDetailRepository).findByDeckIdAndState(11L, FsrsState.NEW, PageRequest.of(0, 30));
+        verify(flashCardDetailRepository).findByDeckIdAndState(12L, FsrsState.NEW, PageRequest.of(0, 20));
+        verify(flashCardDetailRepository, never()).findByDeckIdAndState(eq(13L), any(), any());
+    }
+
+    @Test
+    public void getNewCardsForToday_oneDeck_usesDeckStats_andSkipsQueryWhenNothingLeft() {
+        when(flashCardDeckService.getOwnedDeck(1L, 1L)).thenReturn(deck);
+        when(flashCardDeckService.newAvailableToday(any())).thenReturn(0L);
+
+        List<DeckFlashCardResponse> cards = flashCardService.getNewCardsForToday(customUserDetail, 1L);
+
+        assertTrue(cards.isEmpty());
+        verify(flashCardDetailRepository).countStatsByDeck(eq(deck.getId()), any(LocalDate.class));
+        verify(flashCardDeckService, never()).getStatsByDeck(anyLong());
+        verify(flashCardDetailRepository, never()).findByDeckIdAndState(anyLong(), any(), any());
+    }
+
+    @Test
+    public void getNewCardsForToday_deckOfAnotherUser() {
+        when(flashCardDeckService.getOwnedDeck(1L, 9L)).thenThrow(new AppException(ErrorCode.DECK_NOT_FOUND));
+
+        AppException exception =
+                assertThrows(AppException.class, () -> flashCardService.getNewCardsForToday(customUserDetail, 9L));
+
+        assertEquals(ErrorCode.DECK_NOT_FOUND, exception.getErrorCode());
+        verify(flashCardDetailRepository, never()).findByDeckIdAndState(anyLong(), any(), any());
+    }
 
     @Test
     public void getDueFlashCards_pagedDueCards() {
@@ -646,6 +691,12 @@ public class FlashCardServiceTest {
                 .id(passageId)
                 .quiz(Quiz.builder().id(quizId).build())
                 .build();
+    }
+
+    private List<FlashCardDetail> newDetails(int count) {
+        return java.util.stream.LongStream.rangeClosed(1, count)
+                .mapToObj(id -> detailWithCard(id, FsrsState.NEW, null))
+                .toList();
     }
 
     private FlashCardDetail detailWithCard(Long cardId, FsrsState state, LocalDate nextReview) {

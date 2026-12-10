@@ -1,5 +1,7 @@
 package backend.dev.PLA.services.quiz;
 
+import backend.dev.PLA.annotation.EvictCatalogCache;
+import backend.dev.PLA.configurations.CacheNames;
 import backend.dev.PLA.dto.request.Quiz.SkillRequest;
 import backend.dev.PLA.dto.response.quiz.QuizFormatResponse;
 import backend.dev.PLA.dto.response.quiz.SkillResponse;
@@ -23,6 +25,7 @@ import java.util.stream.Collectors;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -46,6 +49,8 @@ public class SkillService {
      * Trả mọi skill kèm cây topic group -> topic của skill đó. includeInactive = true (admin) lấy cả topic đang tắt;
      * user thường chỉ thấy topic đang bật. Skill chưa có topic trả topicGroups rỗng.
      */
+    // Key có includeInactive: user thường không được nhận bản của admin (có topic đang tắt)
+    @Cacheable(cacheNames = CacheNames.SKILLS, key = "'all:' + #includeInactive")
     @Transactional(readOnly = true)
     public List<SkillResponse> getSkills(boolean includeInactive) {
         // Không lọc is_active trong JOIN FETCH (skill.topics sẽ bị nạp thiếu), nên lọc ở đây
@@ -59,6 +64,7 @@ public class SkillService {
                 .toList();
     }
 
+    @Cacheable(cacheNames = CacheNames.SKILL_DETAIL, key = "#id")
     @Transactional(readOnly = true)
     public SkillResponse getSkillById(Short id) {
         Skill skill = getSkill(id);
@@ -66,6 +72,7 @@ public class SkillService {
     }
 
     /** Dạng bài (quiz_formats) của skill, sắp theo sortOrder rồi id. Skill không có dạng bài (vd GRAMMAR) trả rỗng. */
+    @Cacheable(cacheNames = CacheNames.QUIZ_FORMATS, key = "#skillId")
     @Transactional(readOnly = true)
     public List<QuizFormatResponse> getFormats(Short skillId) {
         if (!skillRepository.existsById(skillId)) {
@@ -90,6 +97,7 @@ public class SkillService {
         return response;
     }
 
+    @EvictCatalogCache
     @Transactional(rollbackFor = Exception.class)
     public SkillResponse saveSkill(SkillRequest skillRequest) {
         normalize(skillRequest);
@@ -103,6 +111,7 @@ public class SkillService {
         }
     }
 
+    @EvictCatalogCache
     @Transactional(rollbackFor = Exception.class)
     public SkillResponse updateSkill(Short id, SkillRequest skillRequest) {
         Skill skill = getSkill(id);
@@ -120,6 +129,7 @@ public class SkillService {
         }
     }
 
+    @EvictCatalogCache
     @Transactional(rollbackFor = Exception.class)
     public Void deleteSkill(Short id) {
         Skill skill = getSkill(id);

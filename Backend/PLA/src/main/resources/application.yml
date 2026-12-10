@@ -21,6 +21,16 @@ spring:
       mode: force
   config:
     import: optional:file:.env[.properties],optional:file:PLA/.env[.properties]   # đọc file .env khi chạy local
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      # Redis chỉ là cache: chờ ngắn rồi đọc thẳng DB, không để request treo khi Redis chết
+      connect-timeout: 1s
+      timeout: 1s
+      repositories:
+        enabled: false
   ai:
     google:
       genai:
@@ -38,10 +48,18 @@ ldq:
 app:
   # Múi giờ nghiệp vụ (TimeConfig): xác định "hôm nay" cho lịch ôn FSRS, thẻ / topic đến hạn
   timezone: ${APP_TIMEZONE:Asia/Ho_Chi_Minh}
+  cache:
+    # false = không dùng Redis, mọi request đọc thẳng DB (CacheConfig)
+    enabled: ${CACHE_ENABLED:true}
+    # Skill / topic group / topic / quiz format: admin sửa là xoá ngay, TTL chỉ là lưới an toàn
+    catalog-ttl: ${CACHE_CATALOG_TTL:30m}
+    # Kết quả AI kiểm duyệt chủ đề tự nhập
+    topic-moderation-ttl: ${CACHE_TOPIC_MODERATION_TTL:1d}
   flashcard:
-    # Phiên học: số thẻ mới tối đa học lần đầu mỗi ngày (tính riêng từng deck) và số thẻ đến hạn tối đa mỗi phiên
+    # GET /flashcards/new: số thẻ mới tối đa học lần đầu mỗi ngày (tính riêng từng deck) và tổng số thẻ mới tối đa mỗi
+    # lần gọi (gộp mọi deck). Thẻ đến hạn lấy ở GET /flashcards/due (có phân trang) nên không giới hạn ở đây
     new-cards-per-day: ${FLASHCARD_NEW_CARDS_PER_DAY:20}
-    max-due-per-session: ${FLASHCARD_MAX_DUE_PER_SESSION:200}
+    max-new-per-session: ${FLASHCARD_MAX_NEW_PER_SESSION:50}
   attempt:
     # Lượt làm bài chưa nộp quá số ngày này sẽ bị job dọn lúc 3h sáng xoá (AbandonedAttemptCleanupJob)
     abandon-after-days: ${ATTEMPT_ABANDON_AFTER_DAYS:7}

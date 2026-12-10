@@ -985,6 +985,80 @@ class QuizAttemptControllerIntegrationTest {
 
     // ===================== GET /quizzes/attempts (phân trang) =====================
 
+    // ===================== GET /quizzes/attempts/in-progress =====================
+
+    @Nested
+    class InProgress {
+        @Test
+        void listsMyUnsubmitted_newestFirst_withAndWithoutDraft() throws Exception {
+            long withDraft = start(quizId, userA);
+            mockMvc.perform(json(
+                                    put("/api/v1/quizzes/attempts/{attemptId}/draft", withDraft),
+                                    body(answer(q1, o2, null)))
+                            .with(as(userA)))
+                    .andExpect(status().isOk());
+
+            long quizB = insertQuiz(userA, "READY", "Quiz B");
+            insertQuestion(quizB, 1, "SINGLE_CHOICE");
+            long noDraft = start(quizB, userA);
+
+            Instant now = Instant.now(clock);
+            setStartedAt(withDraft, now.minus(2, ChronoUnit.HOURS));
+            setStartedAt(noDraft, now.minus(1, ChronoUnit.HOURS));
+
+            mockMvc.perform(get("/api/v1/quizzes/attempts/in-progress").with(as(userA)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.code").value(1000))
+                    .andExpect(jsonPath("$.data", hasSize(2)))
+                    .andExpect(jsonPath("$.data[0].id").value(noDraft))
+                    .andExpect(jsonPath("$.data[0].quiz.id").value(quizB))
+                    .andExpect(jsonPath("$.data[0].submittedAt").value(nullValue()))
+                    .andExpect(jsonPath("$.data[0].draftAnswers", hasSize(0)))
+                    .andExpect(jsonPath("$.data[1].id").value(withDraft))
+                    .andExpect(jsonPath("$.data[1].quiz.id").value(quizId))
+                    .andExpect(jsonPath("$.data[1].skill.code").value("READING"))
+                    .andExpect(jsonPath("$.data[1].draftAnswers", hasSize(1)))
+                    .andExpect(jsonPath("$.data[1].draftAnswers[0].questionId").value(q1))
+                    .andExpect(jsonPath("$.data[1].draftAnswers[0].optionId").value(o2));
+        }
+
+        @Test
+        void excludesSubmittedAttempts() throws Exception {
+            insertAttemptOf(userA, quizId);
+            long submitted = start(quizId, userA);
+            mockMvc.perform(submitReq(submitted, body(answer(q1, o2, null))).with(as(userA)))
+                    .andExpect(status().isOk());
+
+            mockMvc.perform(get("/api/v1/quizzes/attempts/in-progress").with(as(userA)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data", hasSize(0)));
+        }
+
+        @Test
+        void excludesAttemptsOfOtherUsers() throws Exception {
+            long quizOfB = insertQuiz(userB, "READY", "Quiz of B");
+            insertQuestion(quizOfB, 1, "SINGLE_CHOICE");
+            long attemptOfB = start(quizOfB, userB);
+            long attemptOfA = start(quizId, userA);
+
+            mockMvc.perform(get("/api/v1/quizzes/attempts/in-progress").with(as(userA)))
+                    .andExpect(jsonPath("$.data", hasSize(1)))
+                    .andExpect(jsonPath("$.data[0].id").value(attemptOfA));
+            mockMvc.perform(get("/api/v1/quizzes/attempts/in-progress").with(as(userB)))
+                    .andExpect(jsonPath("$.data", hasSize(1)))
+                    .andExpect(jsonPath("$.data[0].id").value(attemptOfB));
+        }
+
+        @Test
+        void unauthenticated_returns401() throws Exception {
+            mockMvc.perform(get("/api/v1/quizzes/attempts/in-progress")).andExpect(status().isUnauthorized());
+        }
+
+        void setStartedAt(long attemptId, Instant startedAt) {
+            jdbc.update("UPDATE quiz_attempts SET started_at = ? WHERE id = ?", Timestamp.from(startedAt), attemptId);
+        }
+    }
+
     @Nested
     class ListAll {
         @Test

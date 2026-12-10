@@ -1,5 +1,6 @@
 package backend.dev.PLA.services.flashcard;
 
+import backend.dev.PLA.configurations.FlashCardStudySettings;
 import backend.dev.PLA.dto.fsrs.FSRSResult;
 import backend.dev.PLA.dto.request.flashcard.AddFlashCardsRequest;
 import backend.dev.PLA.dto.request.flashcard.DueFlashCardSearchRequest;
@@ -11,7 +12,6 @@ import backend.dev.PLA.dto.response.PageResponse;
 import backend.dev.PLA.dto.response.flashcard.AddFlashCardsResponse;
 import backend.dev.PLA.dto.response.flashcard.DeckFlashCardResponse;
 import backend.dev.PLA.dto.response.flashcard.FlashCardResponse;
-import backend.dev.PLA.dto.response.flashcard.StudySessionResponse;
 import backend.dev.PLA.entities.flashcard.FlashCard;
 import backend.dev.PLA.entities.flashcard.FlashCardDeck;
 import backend.dev.PLA.entities.flashcard.FlashCardDetail;
@@ -22,6 +22,7 @@ import backend.dev.PLA.exceptions.AppException;
 import backend.dev.PLA.exceptions.ErrorCode;
 import backend.dev.PLA.mapper.FlashCardMapper;
 import backend.dev.PLA.repositories.flashcard.DeckStatsRowView;
+import backend.dev.PLA.repositories.flashcard.DeckStatsView;
 import backend.dev.PLA.repositories.flashcard.FlashCardDetailRepository;
 import backend.dev.PLA.repositories.flashcard.FlashCardRepository;
 import backend.dev.PLA.repositories.quiz.PassageRepository;
@@ -41,7 +42,6 @@ import java.util.Set;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -78,43 +78,47 @@ public class FlashCardService {
     }
 
     /**
-     * Phiên học hôm nay của một deck ({@code deckId}) hoặc mọi deck ({@code deckId = null}): thẻ đến hạn (quá hạn lâu
-     * nhất trước, tối đa app.flashcard.max-due-per-session) rồi tới thẻ mới, mỗi deck tối đa
-     * app.flashcard.new-cards-per-day thẻ mới một ngày (trừ số thẻ mới đã ôn lần đầu hôm nay).
+     * Thẻ mới (chưa ôn lần nào) còn được học hôm nay của một deck ({@code deckId}) hoặc mọi deck ({@code deckId =
+     * null}, deck tạo sau đứng trước). Mỗi deck tối đa app.flashcard.new-cards-per-day thẻ mới một ngày (trừ số thẻ
+     * mới đã ôn lần đầu hôm nay), tổng tối đa app.flashcard.max-new-per-session thẻ; trong deck thẻ thêm vào trước
+     * đứng trước. Thẻ đến hạn lấy riêng ở GET /flashcards/due.
      */
     @Transactional(readOnly = true)
-    public StudySessionResponse getStudySession(CustomUserDetail userDetail, Long deckId) {
+    public List<DeckFlashCardResponse> getNewCardsForToday(CustomUserDetail userDetail, Long deckId) {
         Long userId = userDetail.getId();
-        List<FlashCardDeck> decks = deckId != null
-                ? List.of(flashCardDeckService.getOwnedDeck(userId, deckId))
-                : flashCardDeckService.getOwnedDecks(userId);
         LocalDate today = LocalDate.now(clock);
+        int remaining = studySettings.getMaxNewPerSession();
+        List<DeckFlashCardResponse> cards = new ArrayList<>();
 
-        Page<FlashCardDetail> due = flashCardDetailRepository.findDue(
-                userId, deckId, today, PageRequest.of(0, studySettings.getMaxDuePerSession()));
-        List<DeckFlashCardResponse> cards = new ArrayList<>(due.getContent().stream()
-                .map(detail -> flashCardMapper.detailToResponse(detail, today))
-                .toList());
-        int dueCount = cards.size();
-
-        Map<Long, DeckStatsRowView> statsByDeck = flashCardDeckService.getStatsByDeck(userId);
-        for (FlashCardDeck deck : decks) {
-            long available = flashCardDeckService.newAvailableToday(statsByDeck.get(deck.getId()));
-            if (available <= 0) {
-                continue;
-            }
-            flashCardDetailRepository
-                    .findByDeckIdAndState(deck.getId(), FsrsState.NEW, PageRequest.of(0, (int) available))
-                    .forEach(detail -> cards.add(flashCardMapper.detailToResponse(detail, today)));
+        if (deckId != null) {
+            FlashCardDeck deck = flashCardDeckService.getOwnedDeck(userId, deckId);
+            DeckStatsView stats = flashCardDetailRepository.countStatsByDeck(deck.getId(), today);
+            addNewCards(cards, deck.getId(), flashCardDeckService.newAvailableToday(stats), remaining, today);
+            return cards;
         }
 
-        return StudySessionResponse.builder()
-                .dueTotal(due.getTotalElements())
-                .dueCount(dueCount)
-                .newCount(cards.size() - dueCount)
-                .newCardsPerDay(studySettings.getNewCardsPerDay())
-                .cards(cards)
-                .build();
+        Map<Long, DeckStatsRowView> statsByDeck = flashCardDeckService.getStatsByDeck(userId);
+        for (FlashCardDeck deck : flashCardDeckService.getOwnedDecks(userId)) {
+            if (remaining <= 0) {
+                break;
+            }
+            long available = flashCardDeckService.newAvailableToday(statsByDeck.get(deck.getId()));
+            remaining -= addNewCards(cards, deck.getId(), available, remaining, today);
+        }
+        return cards;
+    }
+
+    /** Thêm tối đa min(available, remaining) thẻ mới của deck vào {@code cards}; trả số thẻ đã thêm. */
+    private int addNewCards(
+            List<DeckFlashCardResponse> cards, Long deckId, long available, int remaining, LocalDate today) {
+        int take = (int) Math.min(available, remaining);
+        if (take <= 0) {
+            return 0;
+        }
+        List<FlashCardDetail> details =
+                flashCardDetailRepository.findByDeckIdAndState(deckId, FsrsState.NEW, PageRequest.of(0, take));
+        details.forEach(detail -> cards.add(flashCardMapper.detailToResponse(detail, today)));
+        return details.size();
     }
 
     /** Tạo thẻ từ từ lạ trong passage: người học phải xem được quiz chứa passage. */

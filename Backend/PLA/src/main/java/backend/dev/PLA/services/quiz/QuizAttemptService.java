@@ -1,22 +1,9 @@
 package backend.dev.PLA.services.quiz;
 
-import backend.dev.PLA.dto.request.Quiz.AttemptAnswerRequest;
-import backend.dev.PLA.dto.request.Quiz.AttemptRequest;
-import backend.dev.PLA.dto.request.Quiz.AttemptSearchRequest;
-import backend.dev.PLA.dto.request.Quiz.DraftAttemptRequest;
-import backend.dev.PLA.dto.request.Quiz.RecentAttemptRequest;
+import backend.dev.PLA.dto.request.Quiz.*;
 import backend.dev.PLA.dto.response.PageResponse;
-import backend.dev.PLA.dto.response.quiz.AttemptResponse;
-import backend.dev.PLA.dto.response.quiz.DraftAnswerResponse;
-import backend.dev.PLA.dto.response.quiz.PassageResponse;
-import backend.dev.PLA.dto.response.quiz.QuestionResponse;
-import backend.dev.PLA.dto.response.quiz.QuizAttemptHistoryResponse;
-import backend.dev.PLA.dto.response.quiz.QuizResponse;
-import backend.dev.PLA.entities.quiz.AttemptAnswer;
-import backend.dev.PLA.entities.quiz.Option;
-import backend.dev.PLA.entities.quiz.Question;
-import backend.dev.PLA.entities.quiz.Quiz;
-import backend.dev.PLA.entities.quiz.QuizAttempt;
+import backend.dev.PLA.dto.response.quiz.*;
+import backend.dev.PLA.entities.quiz.*;
 import backend.dev.PLA.enums.QuestionType;
 import backend.dev.PLA.enums.QuizStatus;
 import backend.dev.PLA.exceptions.AppException;

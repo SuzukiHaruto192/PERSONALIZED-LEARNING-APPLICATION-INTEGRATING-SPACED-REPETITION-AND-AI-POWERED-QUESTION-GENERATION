@@ -172,6 +172,129 @@ class TopicProgressControllerIntegrationTest {
         }
     }
 
+    // ===================== GET /progress/schedule =====================
+
+    @Nested
+    class Schedule {
+        @Test
+        void inRangeOnly_sortedByDate_onlyMine_activeOnly() throws Exception {
+            long yesterday = insertTopic("yesterday");
+            long todayTopic = insertTopic("today");
+            long mid = insertTopic("mid");
+            long lastDay = insertTopic("last-day");
+            long afterRange = insertTopic("after-range");
+            long hidden = insertTopic("hidden");
+            long fresh = insertTopic("fresh");
+            insertProgress(userA, readingId, yesterday, today.minusDays(1), today.minusDays(6), "50.00");
+            insertProgress(userA, listeningId, lastDay, today.plusDays(6), today.minusDays(2), "60.00");
+            insertProgress(userA, readingId, todayTopic, today, today.minusDays(4), "40.00");
+            insertProgress(userA, listeningId, mid, today.plusDays(3), today.minusDays(3), "70.00");
+            insertProgress(userA, readingId, afterRange, today.plusDays(7), today.minusDays(1), "90.00");
+            // topic đã tắt và topic chưa có lịch ôn: không trả
+            insertProgress(userA, readingId, hidden, today.plusDays(1), today.minusDays(5), "30.00");
+            jdbc.update("UPDATE topics SET is_active = false WHERE id = ?", hidden);
+            insertProgress(userA, readingId, fresh, null, null, "0.00");
+            // lịch của user khác không được lẫn vào
+            insertProgress(userB, readingId, mid, today.plusDays(2), today.minusDays(4), "20.00");
+
+            mockMvc.perform(get("/api/v1/progress/schedule")
+                            .param("startDate", today.toString())
+                            .param("endDate", today.plusDays(6).toString())
+                            .with(as(userA)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.code").value(1000))
+                    .andExpect(jsonPath("$.data", hasSize(3)))
+                    .andExpect(jsonPath("$.data[*].dueTopicProgressResponse.topic.id")
+                            .value(contains((int) todayTopic, (int) mid, (int) lastDay)))
+                    .andExpect(jsonPath("$.data[*].nextReviewDate")
+                            .value(contains(
+                                    today.toString(),
+                                    today.plusDays(3).toString(),
+                                    today.plusDays(6).toString())))
+                    .andExpect(jsonPath("$.data[1].dueTopicProgressResponse.skill.id").value(listeningId))
+                    .andExpect(jsonPath("$.data[1].dueTopicProgressResponse.skill.name").exists())
+                    .andExpect(jsonPath("$.data[1].dueTopicProgressResponse.topic.slug").value("mid"))
+                    .andExpect(jsonPath("$.data[*].dueTopicProgressResponse.overdueDays").value(contains(0, 0, 0)));
+        }
+
+        @Test
+        void rangeInPast_reportsOverdueDays() throws Exception {
+            long old = insertTopic("old");
+            long recent = insertTopic("recent");
+            insertProgress(userA, readingId, recent, today.minusDays(1), today.minusDays(5), "50.00");
+            insertProgress(userA, readingId, old, today.minusDays(3), today.minusDays(9), "50.00");
+
+            mockMvc.perform(get("/api/v1/progress/schedule")
+                            .param("startDate", today.minusDays(3).toString())
+                            .param("endDate", today.toString())
+                            .with(as(userA)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data[*].dueTopicProgressResponse.topic.id")
+                            .value(contains((int) old, (int) recent)))
+                    .andExpect(jsonPath("$.data[*].dueTopicProgressResponse.overdueDays").value(contains(3, 1)));
+        }
+
+        @Test
+        void nothingScheduled_returnsEmptyList() throws Exception {
+            mockMvc.perform(get("/api/v1/progress/schedule")
+                            .param("startDate", today.toString())
+                            .param("endDate", today.plusDays(6).toString())
+                            .with(as(userA)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.code").value(1000))
+                    .andExpect(jsonPath("$.data", hasSize(0)));
+        }
+
+        @Test
+        void missingDates_returns1006() throws Exception {
+            mockMvc.perform(get("/api/v1/progress/schedule").with(as(userA)))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value(ErrorCode.INVALID_INPUT.getCode()))
+                    .andExpect(jsonPath("$.errors.startDate").value("SCHEDULE_DATE_REQUIRED"))
+                    .andExpect(jsonPath("$.errors.endDate").value("SCHEDULE_DATE_REQUIRED"));
+        }
+
+        @Test
+        void startAfterEnd_returns1006() throws Exception {
+            mockMvc.perform(get("/api/v1/progress/schedule")
+                            .param("startDate", today.toString())
+                            .param("endDate", today.minusDays(1).toString())
+                            .with(as(userA)))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value(ErrorCode.INVALID_INPUT.getCode()))
+                    .andExpect(jsonPath("$.errors.endDate").value("SCHEDULE_DATE_RANGE_INVALID"));
+        }
+
+        @Test
+        void rangeTooLong_returns1006() throws Exception {
+            mockMvc.perform(get("/api/v1/progress/schedule")
+                            .param("startDate", today.toString())
+                            .param("endDate", today.plusDays(9).toString())
+                            .with(as(userA)))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errors.endDate").value("SCHEDULE_DATE_RANGE_INVALID"));
+        }
+
+        @Test
+        void malformedDate_returns400() throws Exception {
+            mockMvc.perform(get("/api/v1/progress/schedule")
+                            .param("startDate", "13/12/2026")
+                            .param("endDate", today.toString())
+                            .with(as(userA)))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value(ErrorCode.INVALID_INPUT.getCode()))
+                    .andExpect(jsonPath("$.errors.startDate").exists());
+        }
+
+        @Test
+        void anonymous_isRejected() throws Exception {
+            mockMvc.perform(get("/api/v1/progress/schedule")
+                            .param("startDate", today.toString())
+                            .param("endDate", today.toString()))
+                    .andExpect(status().isUnauthorized());
+        }
+    }
+
     // ===================== helpers =====================
 
     RequestPostProcessor as(long userId) {

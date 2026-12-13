@@ -8,8 +8,10 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import backend.dev.PLA.dto.request.Quiz.DueProgressSearchRequest;
+import backend.dev.PLA.dto.request.Quiz.WeekScheduleRequest;
 import backend.dev.PLA.dto.response.PageResponse;
 import backend.dev.PLA.dto.response.quiz.DueTopicProgressResponse;
+import backend.dev.PLA.dto.response.quiz.WeekScheduleResponse;
 import backend.dev.PLA.entities.quiz.Skill;
 import backend.dev.PLA.entities.quiz.Topic;
 import backend.dev.PLA.entities.quiz.UserTopicProgress;
@@ -87,6 +89,59 @@ class TopicProgressQueryServiceTest {
 
         assertEquals(0L, page.getTotalElements());
         assertTrue(page.getContent().isEmpty());
+    }
+
+    // ===================== getWeekSchedule =====================
+
+    @Test
+    void getWeekSchedule_passesRangeAndKeepsRepositoryOrder() {
+        LocalDate start = TestClocks.VN_TODAY;
+        LocalDate end = start.plusDays(6);
+        when(repository.getScheduleByDay(USER_ID, start, end))
+                .thenReturn(List.of(progress(12L, start), progress(13L, start.plusDays(4))));
+
+        List<WeekScheduleResponse> schedule = service.getWeekSchedule(
+                USER_ID, WeekScheduleRequest.builder().startDate(start).endDate(end).build());
+
+        assertEquals(2, schedule.size());
+        assertEquals(start, schedule.get(0).getNextReviewDate());
+        assertEquals(12L, schedule.get(0).getDueTopicProgressResponse().getTopic().getId());
+        assertEquals(start.plusDays(4), schedule.get(1).getNextReviewDate());
+        assertEquals(13L, schedule.get(1).getDueTopicProgressResponse().getTopic().getId());
+        assertEquals("Reading", schedule.get(1).getDueTopicProgressResponse().getSkill().getName());
+        verify(repository).getScheduleByDay(USER_ID, start, end);
+    }
+
+    @Test
+    void getWeekSchedule_overdueDaysUseBusinessClock() {
+        // VN_MORNING: đã sang 27/11 giờ VN nhưng UTC vẫn 26/11 -> ngày 26/11 phải quá hạn 1 ngày
+        LocalDate start = TestClocks.VN_TODAY.minusDays(2);
+        LocalDate end = TestClocks.VN_TODAY.plusDays(2);
+        when(repository.getScheduleByDay(USER_ID, start, end))
+                .thenReturn(List.of(
+                        progress(12L, TestClocks.VN_TODAY.minusDays(1)),
+                        progress(13L, TestClocks.VN_TODAY),
+                        progress(14L, TestClocks.VN_TODAY.plusDays(2))));
+
+        List<WeekScheduleResponse> schedule = service.getWeekSchedule(
+                USER_ID, WeekScheduleRequest.builder().startDate(start).endDate(end).build());
+
+        assertEquals(
+                List.of(1L, 0L, 0L),
+                schedule.stream()
+                        .map(r -> r.getDueTopicProgressResponse().getOverdueDays())
+                        .toList());
+    }
+
+    @Test
+    void getWeekSchedule_nothingScheduled_returnsEmptyList() {
+        LocalDate start = TestClocks.VN_TODAY;
+        when(repository.getScheduleByDay(USER_ID, start, start)).thenReturn(List.of());
+
+        List<WeekScheduleResponse> schedule = service.getWeekSchedule(
+                USER_ID, WeekScheduleRequest.builder().startDate(start).endDate(start).build());
+
+        assertTrue(schedule.isEmpty());
     }
 
     private UserTopicProgress progress(Long topicId, LocalDate nextReview) {

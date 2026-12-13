@@ -31,6 +31,7 @@ namespace Frontend.DTO.Quiz
         public string NameEn { get; set; } = "";
         public string? Icon { get; set; }
         public string? Level { get; set; }              // CEFR: A1 … C2
+        public string? CefrLevel { get; set; }          // cùng ý nghĩa, tên trường trong /progress/due và /progress/schedule
         public string? Description { get; set; }
         public bool? IsActive { get; set; }
     }
@@ -215,6 +216,14 @@ namespace Frontend.DTO.Quiz
         public RefDto? Skill { get; set; }
         public TopicDto? Topic { get; set; }
         public int OverdueDays { get; set; }
+    }
+
+    // ===== GET /api/v1/progress/schedule =====
+    // Một chủ đề có ngày ôn (nextReviewDate) nằm trong khoảng ngày được hỏi
+    public class WeekScheduleDto
+    {
+        public DateOnly NextReviewDate { get; set; }
+        public DueTopicDto? DueTopicProgressResponse { get; set; }
     }
 
     public class PageDto<T>

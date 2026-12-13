@@ -54,5 +54,13 @@ namespace Frontend.DTO.Quiz
 
         public static Task<APIResponse<PageDto<DueTopicDto>>> GetDueTopicsAsync()
             => APIClient.GetAsync<PageDto<DueTopicDto>>("/api/v1/progress/due?size=3");
+
+        // Số ngày tối đa giữa startDate và endDate mà backend chấp nhận (@CheckDateSchedule maxDays)
+        public const int MaxScheduleRangeDays = 8;
+
+        // Chủ đề có lịch ôn trong [start, end] (tính cả hai đầu), ngày sớm trước
+        public static Task<APIResponse<List<WeekScheduleDto>>> GetWeekScheduleAsync(DateOnly start, DateOnly end)
+            => APIClient.GetAsync<List<WeekScheduleDto>>(
+                $"/api/v1/progress/schedule?startDate={start:yyyy-MM-dd}&endDate={end:yyyy-MM-dd}");
     }
 }

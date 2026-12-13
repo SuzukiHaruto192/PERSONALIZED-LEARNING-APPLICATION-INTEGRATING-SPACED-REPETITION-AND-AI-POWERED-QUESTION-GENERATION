@@ -176,11 +176,17 @@ namespace Frontend.ViewModel.LearnWithAI
         private void PracticeDue()
         {
             if (_dueTopic?.Topic == null) return;
+            PracticeTopic(_dueTopic.Skill?.Id, _dueTopic.Topic.Id);
+        }
+
+        // Mở form tạo đề của kỹ năng đó với chủ đề chọn sẵn (dùng cả từ lịch ôn ở Màn hình chính)
+        public void PracticeTopic(long? skillId, long topicId)
+        {
             var setup = new[] { Listening, Reading, Grammar }
-                .FirstOrDefault(s => s != null && s.SkillId == _dueTopic.Skill?.Id);
+                .FirstOrDefault(s => s != null && s.SkillId == skillId);
             if (setup == null) return;
             CurrentSkill = setup;
-            setup.SelectTopicById(_dueTopic.Topic.Id);
+            setup.SelectTopicById(topicId);
         }
         #endregion
 

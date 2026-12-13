@@ -4,6 +4,7 @@ import backend.dev.PLA.entities.quiz.UserTopicProgress;
 import backend.dev.PLA.entities.quiz.UserTopicProgressId;
 import jakarta.persistence.LockModeType;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -46,4 +47,14 @@ public interface UserTopicProgressRepository extends JpaRepository<UserTopicProg
             ORDER BY p.nextReviewDate ASC, p.mastery ASC, p.id.skillId ASC, p.id.topicId ASC
             """)
     Page<UserTopicProgress> findDue(@Param("userId") Long userId, @Param("today") LocalDate today, Pageable pageable);
+
+    @Query("""
+            SELECT p FROM UserTopicProgress p
+            WHERE p.id.userId = :userId
+              AND p.nextReviewDate <= :toDay
+              AND p.nextReviewDate >= :fromDay
+              AND p.topic.isActive = true
+              ORDER BY p.nextReviewDate
+""")
+    List<UserTopicProgress> getScheduleByDay(@Param("userId") Long userId , @Param("fromDay") LocalDate fromDay, @Param("toDay") LocalDate toDay);
 }

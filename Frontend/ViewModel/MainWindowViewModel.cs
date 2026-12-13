@@ -104,6 +104,13 @@ namespace Frontend.ViewModel
                 await _learnWithFlashcardVM.StartReviewAsync(null);
             };
             _mainScreenVM.OpenFlashcardsRequested += () => ShowLearnWithFlashcardCommand.Execute(null);
+            // Màn hình chính: bấm một chủ đề trong lịch ôn tập -> mở form tạo đề với chủ đề đó chọn sẵn
+            _mainScreenVM.PracticeTopicRequested += async (skillId, topicId) =>
+            {
+                CurrentView = _learnWithAIVM;
+                await _learnWithAIVM.LoadAsync();
+                _learnWithAIVM.PracticeTopic(skillId, topicId);
+            };
             // Màn hình chính: "Xem chi tiết" một kết quả gần đây
             _mainScreenVM.OpenResultRequested += async result =>
             {

@@ -8,7 +8,7 @@ namespace Frontend.ViewModel
 {
     class MainScreenViewModel : BaseViewModel
     {
-        public ICommand TaskCompleteCommand { get; }
+        public ICommand PracticeTopicCommand { get; }
         public ICommand ReviewFlashcardsCommand { get; }
         public ICommand OpenFlashcardsCommand { get; }
 
@@ -16,10 +16,43 @@ namespace Frontend.ViewModel
         public event Action? ReviewFlashcardsRequested;
         public event Action? OpenFlashcardsRequested;
         public event Action<TestResult>? OpenResultRequested;
+        public event Action<long?, long>? PracticeTopicRequested;    // (skillId, topicId)
 
         #region Properties
-        public ObservableCollection<StudyScheduleViewModel> TodaySchedule {  get; } = new ObservableCollection<StudyScheduleViewModel>();
         public ObservableCollection<TestResultItemViewModel> NewestResults { get; } = new ObservableCollection<TestResultItemViewModel>();
+        #endregion
+
+        #region Lịch ôn tập 7 ngày tới (GET /progress/schedule)
+        // Số ngày xem trước, tính cả hôm nay (backend cho tối đa QuizApi.MaxScheduleRangeDays ngày chênh lệch)
+        public const int ScheduleDays = 7;
+        // Số ô hiện trên thẻ
+        private const int ScheduleTiles = 4;
+
+        public ObservableCollection<ReviewScheduleItemViewModel> ReviewSchedule { get; } = new();
+
+        private int _scheduleTotal, _scheduleToday;
+
+        private bool _isScheduleLoaded;
+        public bool IsScheduleLoaded { get => _isScheduleLoaded; private set => SetProperty(ref _isScheduleLoaded, value); }
+
+        private string _scheduleError = "";
+        public string ScheduleError
+        {
+            get => _scheduleError;
+            private set { if (SetProperty(ref _scheduleError, value)) OnPropertyChanged(nameof(HasScheduleError)); }
+        }
+        public bool HasScheduleError => !string.IsNullOrEmpty(ScheduleError);
+
+        // Đã tải xong, không lỗi và không có chủ đề nào
+        public bool IsScheduleEmpty => IsScheduleLoaded && !HasScheduleError && _scheduleTotal == 0;
+
+        public string ScheduleSummary => _scheduleTotal == 0
+            ? ""
+            : _scheduleToday > 0
+                ? $"{_scheduleToday} chủ đề hôm nay · {_scheduleTotal} chủ đề trong {ScheduleDays} ngày"
+                : $"{_scheduleTotal} chủ đề trong {ScheduleDays} ngày";
+
+        public string ScheduleMoreText => _scheduleTotal > ScheduleTiles ? $"+{_scheduleTotal - ScheduleTiles} chủ đề khác" : "";
         #endregion
 
         #region Flashcard hôm nay
@@ -54,30 +87,50 @@ namespace Frontend.ViewModel
 
         public MainScreenViewModel() 
         {
-            TaskCompleteCommand = new RelayCommand(ExecuteTaskComplete);
+            PracticeTopicCommand = new RelayCommand(p =>
+            {
+                if (p is ReviewScheduleItemViewModel item && item.TopicId > 0)
+                    PracticeTopicRequested?.Invoke(item.SkillId, item.TopicId);
+            });
             ReviewFlashcardsCommand = new RelayCommand(_ => ReviewFlashcardsRequested?.Invoke(), _ => HasFlashcardStudy);
             OpenFlashcardsCommand = new RelayCommand(_ => OpenFlashcardsRequested?.Invoke());
-
-            //Du lieu mau
-            var studyScheduleData = new List<StudySchedule>()
-            {
-                new() { Title = "Từ vựng",   Duration = "20 phút", Frequency="Hằng ngày", IsDone = true },
-                new() { Title = "Listening", Duration = "30 phút", Frequency ="Thứ 2, 3, 4" },
-                new() { Title = "Writing",   Duration = "45 phút", Frequency = "Chủ nhật"},
-                new() { Title = "Speaking với AI", Duration = "15 phút", Frequency="Thứ 6" }
-            };
-
-            //end du lieu mau
-
-            foreach (var item in studyScheduleData)
-            {
-                TodaySchedule.Add(new StudyScheduleViewModel(item));
-            }
-
         }
 
         // Gọi mỗi lần mở Màn hình chính
-        public Task LoadAsync() => Task.WhenAll(LoadNewestResultsAsync(), LoadFlashcardSummaryAsync());
+        public Task LoadAsync() => Task.WhenAll(LoadNewestResultsAsync(), LoadFlashcardSummaryAsync(), LoadReviewScheduleAsync());
+
+        // Chủ đề đến lịch ôn từ hôm nay tới hết ngày thứ 7 (ngày sớm trước)
+        public async Task LoadReviewScheduleAsync()
+        {
+            DateOnly today = StudyPlans.StudyDays.Today;
+            var result = await QuizApi.GetWeekScheduleAsync(today, today.AddDays(ScheduleDays - 1));
+            if (!result.IsSuccess || result.Data == null)
+            {
+                // Lỗi thì giữ nguyên danh sách cũ, chỉ báo lỗi
+                ScheduleError = string.IsNullOrWhiteSpace(result.Message) ? "Không tải được lịch ôn tập." : result.Message;
+                IsScheduleLoaded = true;
+                OnPropertyChanged(nameof(IsScheduleEmpty));
+                return;
+            }
+
+            var items = result.Data
+                .Where(d => d.DueTopicProgressResponse?.Topic != null)
+                .OrderBy(d => d.NextReviewDate)
+                .Select(d => new ReviewScheduleItemViewModel(d, today))
+                .ToList();
+
+            _scheduleTotal = items.Count;
+            _scheduleToday = items.Count(i => i.IsDueToday);
+            ReviewSchedule.Clear();
+            foreach (var item in items.Take(ScheduleTiles))
+                ReviewSchedule.Add(item);
+
+            ScheduleError = "";
+            IsScheduleLoaded = true;
+            OnPropertyChanged(nameof(IsScheduleEmpty));
+            OnPropertyChanged(nameof(ScheduleSummary));
+            OnPropertyChanged(nameof(ScheduleMoreText));
+        }
 
         // "Kết quả luyện thi mới nhất": 6 lượt nộp gần nhất từ Backend
         public async Task LoadNewestResultsAsync()
@@ -104,12 +157,6 @@ namespace Frontend.ViewModel
             FlashcardStudyToday = stats.Sum(s => s!.StudyToday);
             OnPropertyChanged(nameof(FlashcardSummary));
             CommandManager.InvalidateRequerySuggested();
-        }
-
-        private void ExecuteTaskComplete(object? parameter)
-        {
-            if (parameter is StudyScheduleViewModel item)
-                item.IsDone = !item.IsDone;
         }
     }
 }

@@ -14,6 +14,21 @@ namespace Frontend.DTO.Quiz
         public static Task<APIResponse<PageDto<QuizDto>>> GetMyQuizzesAsync(int size)
             => APIClient.GetAsync<PageDto<QuizDto>>($"/api/v1/quizzes?page=0&size={size}&sort=createdAt,desc");
 
+        // Trang "Quiz của tôi": phân trang + lọc theo kỹ năng, trạng thái, từ khoá trong tiêu đề
+        public static Task<APIResponse<PageDto<QuizDto>>> SearchMyQuizzesAsync(
+            int page, int size, short? skillId, string? status, string? keyword)
+        {
+            var url = $"/api/v1/quizzes?page={page}&size={size}&sort=createdAt,desc";
+            if (skillId != null) url += $"&skillId={skillId}";
+            if (!string.IsNullOrEmpty(status)) url += $"&status={status}";
+            if (!string.IsNullOrWhiteSpace(keyword)) url += $"&keyword={Uri.EscapeDataString(keyword.Trim())}";
+            return APIClient.GetAsync<PageDto<QuizDto>>(url);
+        }
+
+        // Xoá đề (backend từ chối nếu đề đã có lượt làm hoặc đang được tạo)
+        public static Task<APIResponse<object>> DeleteQuizAsync(long id)
+            => APIClient.DeleteAsync($"/api/v1/quizzes/{id}");
+
         // Lưu tạm đáp án của lượt đang làm (ghi đè toàn bộ nháp cũ)
         public static Task<APIResponse<AttemptDto>> SaveDraftAsync(long attemptId, SubmitAttemptRequest request)
             => APIClient.PutAsync<AttemptDto>($"/api/v1/quizzes/attempts/{attemptId}/draft", request);

@@ -90,6 +90,7 @@ namespace Frontend.DTO.Quiz
         public short? Difficulty { get; set; }
         public string Status { get; set; } = "";        // GENERATING / READY / FAILED
         public long QuestionCount { get; set; }
+        public DateTimeOffset? CreatedAt { get; set; }
         public List<PassageDto>? Passages { get; set; }
 
         public const string Generating = "GENERATING";

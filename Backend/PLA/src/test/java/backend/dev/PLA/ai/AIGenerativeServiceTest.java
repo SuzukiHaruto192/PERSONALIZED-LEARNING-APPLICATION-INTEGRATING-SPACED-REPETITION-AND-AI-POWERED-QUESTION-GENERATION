@@ -168,13 +168,16 @@ class AIGenerativeServiceTest {
                         "<learner_progress>",
                         "<output_format>",
                         "<mastery>30.00 / 100</mastery>");
-        assertThat(prompt)
-                .contains(
-                        "<learner_level>",
-                        "<current_score>5.5 / 9.0 (IELTS band)</current_score>",
-                        "<estimated_cefr>B2</estimated_cefr>");
+        // Điểm người dùng chỉ dùng trong computeDifficulty, không đưa vào prompt (tránh model tự hạ độ khó lần nữa)
+        assertThat(prompt).doesNotContain("<learner_level>", "<current_score>", "<target_score>", "<estimated_cefr>");
         // Mức chọn 3, score 5.5 giữ nguyên, đang yếu (mastery 30, lapses 3) -> 2
-        assertThat(prompt).contains("<difficulty>2 (thang 1 dễ nhất - 5 khó nhất, theo mức người học tự chọn");
+        // Chỉ đưa mô tả độ khó (GRAMMAR, mức 2) đã quy đổi, không đưa con số 1-5
+        assertThat(prompt).doesNotContain("<difficulty>");
+        assertThat(prompt).contains("<difficulty_rubric>B1+: hoàn thành, bị động, câu điều kiện loại 1-2");
+        // cefr của chủ đề chỉ là bối cảnh; tiến độ yếu không được kéo đề dễ hơn
+        assertThat(prompt)
+                .contains("<cefr_note>", "GIỮ NGUYÊN độ khó")
+                .doesNotContain("câu hỏi rõ ràng", "Bắt đầu từ kiến thức nền tảng", "A2-B1", "/ 10.0");
         // skill / topic chỉ đưa name, không đưa code
         assertThat(prompt)
                 .contains("<skill>Grammar</skill>", "<topic>Present Simple</topic>", "<cefr_level>A2</cefr_level>")
@@ -203,6 +206,15 @@ class AIGenerativeServiceTest {
                 .extracting(e -> ((AppException) e).getErrorCode())
                 .isEqualTo(ErrorCode.QUIZ_SKILL_TOPIC_MISMATCH);
         verifyNoInteractions(saveService, worker);
+    }
+
+    @Test
+    void rubricFor_returnsSkillLine_orFallbackForUnknownSkill() {
+        assertThat(QuizPromptService.rubricFor("READING", 3)).startsWith("IELTS band 6.0-6.5 (B2)");
+        assertThat(QuizPromptService.rubricFor("LISTENING", 1)).startsWith("IELTS band 4.0-4.5, kiểu Part 1");
+        // Skill chưa có trong map hoặc thiếu code: vẫn có mô tả độ khó, không trả null
+        assertThat(QuizPromptService.rubricFor("SPEAKING", 4)).startsWith("Độ khó 4/5 theo chuẩn IELTS Academic");
+        assertThat(QuizPromptService.rubricFor(null, 2)).startsWith("Độ khó 2/5");
     }
 
     @Test

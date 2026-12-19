@@ -82,7 +82,7 @@ public class AIGenerativeService {
 
         // B2 + B3: prompt sinh quiz + ràng buộc định dạng đầu ra
         QuizPromptInput promptInput = quizPromptService.toPromptInput(
-                request, user, skill, topic, format, progress, difficulty, needsPassage);
+                request, skill, topic, format, progress, difficulty, needsPassage);
         String prompt = quizPromptService.buildPrompt(promptInput);
 
         // B4: tạo quiz rỗng GENERATING (transaction ngắn, commit ngay) để có id trả cho client

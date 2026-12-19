@@ -19,6 +19,8 @@ import lombok.experimental.FieldDefaults;
 public class QuizPromptInput {
     // <quiz_spec>
     String skillName;
+    // Chỉ dùng để tra DIFFICULTY_RUBRIC trong QuizPromptService, KHÔNG in vào prompt
+    String skillCode;
     String formatName;
     short difficulty;
     int questionCount;
@@ -29,10 +31,6 @@ public class QuizPromptInput {
     String title;
     String description;
     String customTopic;
-
-    // <learner_level> – từ bảng users
-    BigDecimal currentScore;
-    BigDecimal targetScore;
 
     // <learner_progress> – từ user_topic_progress; hasProgress = false nếu chưa luyện topic này
     boolean hasProgress;

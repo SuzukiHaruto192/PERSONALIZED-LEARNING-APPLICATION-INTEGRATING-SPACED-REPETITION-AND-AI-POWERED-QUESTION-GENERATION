@@ -3,7 +3,8 @@ using Frontend.DTO;
 using Frontend.ViewModel.Account;
 using Frontend.ViewModel.StudyPlans;
 using Frontend.ViewModel.LearnWithAI;
-using Frontend.ViewModel.LearnWithFlashcard;   // chỉ cần nếu bạn chọn cách 2 ở câu trước
+using Frontend.ViewModel.LearnWithFlashcard;
+using Frontend.ViewModel.MyQuizzes;   // chỉ cần nếu bạn chọn cách 2 ở câu trước
 
 namespace Frontend.ViewModel
 {
@@ -16,6 +17,7 @@ namespace Frontend.ViewModel
         private readonly LearnWithFlashcardViewModel _learnWithFlashcardVM= new();
         private readonly AccountViewModel _accountVM = new();
         private readonly StudyPlanViewModel _studyPlanVM = new();
+        private readonly MyQuizzesViewModel _myQuizzesVM = new();
         #endregion
 
         #region Commands
@@ -25,6 +27,7 @@ namespace Frontend.ViewModel
         public ICommand ShowLearnWithFlashcardCommand { get; }
         public ICommand ShowAccountCommand { get; }
         public ICommand ShowStudyPlanCommand { get; }
+        public ICommand ShowMyQuizzesCommand { get; }
         #endregion
 
         #region Trạng thái sáng của các tab
@@ -33,6 +36,7 @@ namespace Frontend.ViewModel
         public bool IsLearnWithFlashcardActive => CurrentView == _learnWithFlashcardVM;
         public bool IsAccountActive => CurrentView == _accountVM;
         public bool IsStudyPlanActive => CurrentView == _studyPlanVM;
+        public bool IsMyQuizzesActive => CurrentView == _myQuizzesVM;
         #endregion
 
         // Chữ cái đầu của username hiện trên nút tài khoản
@@ -54,6 +58,7 @@ namespace Frontend.ViewModel
                     OnPropertyChanged(nameof(IsLearnWithFlashcardActive));
                     OnPropertyChanged(nameof(IsAccountActive));
                     OnPropertyChanged(nameof(IsStudyPlanActive));
+                    OnPropertyChanged(nameof(IsMyQuizzesActive));
                 }
             }
         }
@@ -125,6 +130,20 @@ namespace Frontend.ViewModel
             });
 
             ShowStudyPlanCommand = new RelayCommand(_ => CurrentView = _studyPlanVM);
+
+            ShowMyQuizzesCommand = new RelayCommand(async _ =>
+            {
+                CurrentView = _myQuizzesVM;
+                await _myQuizzesVM.LoadAsync();     // mỗi lần mở trang thì tải lại để thấy đề vừa tạo xong
+            });
+            // Quiz của tôi: "Làm bài" mở đề ở Học với AI (có lượt dở dang thì backend trả lại lượt đó)
+            _myQuizzesVM.StartQuizRequested += async quizId =>
+            {
+                CurrentView = _learnWithAIVM;
+                await _learnWithAIVM.LoadAsync();
+                await _learnWithAIVM.ContinueQuizAsync(quizId);
+            };
+            _myQuizzesVM.NewQuizRequested += () => ShowLearnWithAICommand.Execute(null);
 
             _accountVM.LoggedOut += () => LoggedOut?.Invoke();
 

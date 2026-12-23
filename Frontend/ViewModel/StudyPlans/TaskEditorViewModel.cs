@@ -1,4 +1,5 @@
-using Frontend.Model;
+using Frontend.DTO;
+using Frontend.DTO.StudyPlans;
 using System.Collections.ObjectModel;
 using System.Windows.Input;
 
@@ -28,28 +29,47 @@ namespace Frontend.ViewModel.StudyPlans
         }
     }
 
-    // Hộp thoại thêm / chỉnh sửa việc cần làm
+    // Hộp thoại thêm việc cần làm (chỉnh sửa, xóa: chờ backend có API)
     class TaskEditorViewModel : BaseViewModel
     {
         private bool _hasTriedSave;
+        private readonly DateOnly _startDate;
+        private readonly DateOnly _endDate;
 
-        public bool IsNew { get; }
         public string PlanTitle { get; }
-        public string DialogTitle => IsNew ? "Thêm việc cần làm" : "Chỉnh sửa việc cần làm";
-        public string SaveText => IsNew ? "Thêm việc" : "Lưu thay đổi";
+        public string DialogTitle => "Thêm việc cần làm";
+        public string SaveText => IsSaving ? "Đang lưu…" : "Thêm việc";
 
+        // Chỉ gồm các thứ còn lại của tuần đang xem: thứ 7 thì còn T7, CN; thứ 3 thì còn T3 … CN
         public ObservableCollection<DayToggleViewModel> Days { get; } = new();
+        public bool HasWeekdays => Days.Any(d => d.Day != DayOfWeek.Saturday && d.Day != DayOfWeek.Sunday);
+        public bool HasWeekend => Days.Any(d => d.Day == DayOfWeek.Saturday || d.Day == DayOfWeek.Sunday);
+
+        public string WeekText
+        {
+            get
+            {
+                DateOnly monday = StudyDays.StartOfWeek(_startDate);
+                return $"Chỉ thêm cho tuần {StudyDays.FormatDate(monday, "dd/MM")} – {StudyDays.FormatDate(monday.AddDays(6), "dd/MM/yyyy")}, không lặp lại ở tuần khác";
+            }
+        }
 
         // Các mức thời lượng hay dùng
         public int[] QuickDurations { get; } = { 15, 30, 45, 60, 90 };
 
         public ICommand SaveCommand { get; }
         public ICommand CancelCommand { get; }
-        public ICommand DeleteCommand { get; }
         public ICommand SelectEveryDayCommand { get; }
         public ICommand SelectWeekdaysCommand { get; }
         public ICommand SelectWeekendCommand { get; }
         public ICommand SetDurationCommand { get; }
+
+        private bool _isSaving;
+        public bool IsSaving
+        {
+            get => _isSaving;
+            private set { if (SetProperty(ref _isSaving, value)) OnPropertyChanged(nameof(SaveText)); }
+        }
 
         private string _title = "";
         public string Title
@@ -78,38 +98,59 @@ namespace Frontend.ViewModel.StudyPlans
 
         private string _daysError = "";
         public string DaysError { get => _daysError; set => SetProperty(ref _daysError, value); }
+
+        // Lỗi chung khi lưu (mất mạng, lỗi máy chủ, …)
+        private string _saveError = "";
+        public string SaveError { get => _saveError; private set => SetProperty(ref _saveError, value); }
         #endregion
 
-        public TaskEditorViewModel(string planTitle, StudyTask? existing, DayOfWeek? defaultDay,
-                                   Action<TaskEditorViewModel> onSave, Action onCancel, Action? onDelete)
+        // onSave gọi API, xong thì tự đóng hộp thoại; lỗi thì báo lại qua ShowServerError
+        // dates: các ngày của tuần đang xem còn thêm việc được, tăng dần, ít nhất một ngày
+        public TaskEditorViewModel(string planTitle, IReadOnlyList<DateOnly> dates, DayOfWeek? defaultDay,
+                                   Func<StudyTaskRequest, Task> onSave, Action onCancel)
         {
-            IsNew = existing == null;
             PlanTitle = planTitle;
+            _startDate = dates[0];
+            _endDate = dates[^1];
 
-            if (existing != null)
-            {
-                _title = existing.Title;
-                _durationText = existing.DurationMinutes.ToString();
-            }
+            foreach (var date in dates)
+                Days.Add(new DayToggleViewModel(date.DayOfWeek, date.DayOfWeek == defaultDay || dates.Count == 1, OnDaysChanged));
 
-            foreach (var day in StudyDays.WeekOrder)
-            {
-                bool selected = existing != null ? existing.Days.Contains(day) : day == defaultDay;
-                Days.Add(new DayToggleViewModel(day, selected, OnDaysChanged));
-            }
-
-            SaveCommand = new RelayCommand(_ =>
+            SaveCommand = new RelayCommand(async _ =>
             {
                 _hasTriedSave = true;
-                if (ValidateTitle() & ValidateDuration() & ValidateDays()) onSave(this);
-            });
-            CancelCommand = new RelayCommand(_ => onCancel());
-            DeleteCommand = new RelayCommand(_ => onDelete?.Invoke(), _ => onDelete != null);
+                SaveError = "";
+                if (!(ValidateTitle() & ValidateDuration() & ValidateDays())) return;
+
+                IsSaving = true;
+                try { await onSave(ToRequest()); }
+                finally
+                {
+                    IsSaving = false;
+                    CommandManager.InvalidateRequerySuggested();
+                }
+            }, _ => !IsSaving);
+            CancelCommand = new RelayCommand(_ => onCancel(), _ => !IsSaving);
 
             SelectEveryDayCommand = new RelayCommand(_ => SelectDays(d => true));
             SelectWeekdaysCommand = new RelayCommand(_ => SelectDays(d => d != DayOfWeek.Saturday && d != DayOfWeek.Sunday));
             SelectWeekendCommand = new RelayCommand(_ => SelectDays(d => d == DayOfWeek.Saturday || d == DayOfWeek.Sunday));
             SetDurationCommand = new RelayCommand(p => DurationText = p?.ToString() ?? DurationText);
+        }
+
+        // Các buổi học chỉ nằm trong tuần đang xem
+        private StudyTaskRequest ToRequest()
+            => StudyPlanMapper.ToTaskRequest(Title, DurationMinutes, SelectedDays, _startDate, _endDate);
+
+        public void ShowServerError<T>(APIResponse<T> result)
+        {
+            TitleError = result.GetFieldError("title");
+            DurationError = result.GetFieldError("durationMinutes");
+            DaysError = result.GetFieldError("daysOfWeek");
+            if (DaysError == "") DaysError = result.GetFieldError("savedDates");
+
+            bool shownOnField = TitleError != "" || DurationError != "" || DaysError != "";
+            SaveError = shownOnField ? "" : StudyPlanViewModel.MessageOf(result, "Không thêm được việc cần làm.");
         }
 
         private void SelectDays(Func<DayOfWeek, bool> predicate)

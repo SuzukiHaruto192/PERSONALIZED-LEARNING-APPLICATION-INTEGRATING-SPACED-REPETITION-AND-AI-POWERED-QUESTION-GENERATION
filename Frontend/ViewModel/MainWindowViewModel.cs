@@ -129,7 +129,11 @@ namespace Frontend.ViewModel
                 await _accountVM.LoadAsync();   // mỗi lần mở trang thì lấy dữ liệu mới nhất
             });
 
-            ShowStudyPlanCommand = new RelayCommand(_ => CurrentView = _studyPlanVM);
+            ShowStudyPlanCommand = new RelayCommand(async _ =>
+            {
+                CurrentView = _studyPlanVM;
+                await _studyPlanVM.LoadAsync();     // mỗi lần mở trang thì tải lại lịch học từ backend
+            });
 
             ShowMyQuizzesCommand = new RelayCommand(async _ =>
             {

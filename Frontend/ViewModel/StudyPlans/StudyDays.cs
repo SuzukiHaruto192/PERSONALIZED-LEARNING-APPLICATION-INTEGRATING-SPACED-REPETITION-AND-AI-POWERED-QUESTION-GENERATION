@@ -46,8 +46,13 @@ namespace Frontend.ViewModel.StudyPlans
             return string.Join(", ", WeekOrder.Where(set.Contains).Select(ShortName));
         }
 
+        // Những ngày trong tuần weekStart còn thêm việc được: từ minDate (thường là hôm nay) đến khi lịch kết thúc
+        public static IEnumerable<DateOnly> AddableDates(DateOnly weekStart, DateOnly minDate, DateOnly planEndDate)
+            => Enumerable.Range(0, 7).Select(weekStart.AddDays).Where(d => d >= minDate && d <= planEndDate);
+
+        // Theo các ngày học đã lưu ở backend, không suy ra từ thứ: việc mới thêm không hiện ở các ngày trước đó
         public static IEnumerable<StudyTask> TasksOn(StudyPlan plan, DateOnly date)
-            => plan.Tasks.Where(t => t.Days.Contains(date.DayOfWeek));
+            => plan.Tasks.Where(t => t.Dates.Contains(date));
 
         // Số việc xong / tổng số việc / tổng phút của 7 ngày bắt đầu từ weekStart
         public static (int Done, int Total, int Minutes) CountWeek(StudyPlan plan, DateOnly weekStart)

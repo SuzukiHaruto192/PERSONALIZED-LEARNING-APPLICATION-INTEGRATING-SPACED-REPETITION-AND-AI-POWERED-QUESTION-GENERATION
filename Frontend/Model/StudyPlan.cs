@@ -1,12 +1,13 @@
 namespace Frontend.Model
 {
-    // Một lịch học (ví dụ "IELTS 7.0 trong 3 tháng") gồm nhiều việc cần làm lặp lại theo tuần.
-    // Backend chưa có API lịch học nên hiện dữ liệu chỉ nằm trong bộ nhớ.
+    // Một lịch học (ví dụ "IELTS 7.0 trong 3 tháng") gồm nhiều việc cần làm theo từng tuần.
+    // Dữ liệu lấy từ backend (/api/v1/study-plans), xem DTO/StudyPlans/StudyPlanMapper.
     public class StudyPlan
     {
-        public int Id { get; set; }
+        public long Id { get; set; }
         public string Title { get; set; } = "";
         public string Description { get; set; } = "";
+        public DateOnly EndDate { get; set; }
         public bool IsActive { get; set; } = true;          // "Đang áp dụng"
         public List<StudyTask> Tasks { get; } = new();
 
@@ -14,14 +15,17 @@ namespace Frontend.Model
         public HashSet<TaskCompletion> Completions { get; } = new();
     }
 
-    // Một việc cần làm, lặp lại vào các thứ đã chọn
+    // Một việc cần làm vào các thứ đã chọn của một tuần
     public class StudyTask
     {
-        public int Id { get; set; }
+        public long Id { get; set; }
         public string Title { get; set; } = "";
         public int DurationMinutes { get; set; }
         public HashSet<DayOfWeek> Days { get; } = new();
+
+        // Các ngày học thật sự đã lưu ở backend (study_task_days)
+        public HashSet<DateOnly> Dates { get; } = new();
     }
 
-    public readonly record struct TaskCompletion(int TaskId, DateOnly Date);
+    public readonly record struct TaskCompletion(long TaskId, DateOnly Date);
 }

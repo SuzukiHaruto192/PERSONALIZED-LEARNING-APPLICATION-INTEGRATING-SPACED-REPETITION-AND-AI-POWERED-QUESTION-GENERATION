@@ -40,6 +40,14 @@
         public const int FlashcardContentExisted = 1121;    // đã có thẻ khác cùng nội dung
         #endregion
 
+        #region Lịch học
+        public const int StudyPlanNotFound = 1153;          // không có hoặc của người khác
+        public const int StudyPlanEndDateInPast = 1156;
+        public const int StudyTaskDateAfterPlanEnd = 1159;  // có ngày học sau ngày kết thúc lịch
+        public const int StudyTaskDayNotFound = 1160;       // ngày này không phải ngày học của việc
+        public const int StudyPlanEndDateBeforeTasks = 1161;    // rút ngắn lịch khi còn việc sau ngày kết thúc mới
+        #endregion
+
         #region Đổi mật khẩu
         public const int OldPasswordRequired = 1100;
         public const int OldPasswordIncorrect = 1101;

@@ -5,32 +5,31 @@ namespace Frontend.ViewModel.StudyPlans
     // Một dòng trong danh sách lịch học bên trái
     class StudyPlanItemViewModel : BaseViewModel
     {
-        public StudyPlan Model { get; }
+        public StudyPlan Model { get; private set; }
 
         public StudyPlanItemViewModel(StudyPlan model)
         {
             Model = model;
         }
 
+        // Thay bằng dữ liệu mới tải về mà vẫn giữ dòng đang chọn
+        public void Replace(StudyPlan model)
+        {
+            Model = model;
+            Refresh();
+        }
+
         public string Title => Model.Title;
         public string Description => Model.Description;
         public bool HasDescription => !string.IsNullOrWhiteSpace(Model.Description);
-        public string TaskCountText => Model.Tasks.Count == 0 ? "Chưa có việc nào" : $"{Model.Tasks.Count} việc lặp lại";
+        public string TaskCountText => Model.Tasks.Count == 0 ? "Chưa có việc nào" : $"{Model.Tasks.Count} việc";
 
-        // Bật/tắt "Đang áp dụng"
-        public event Action<StudyPlanItemViewModel>? ActiveChanged;
-        public bool IsActive
-        {
-            get => Model.IsActive;
-            set
-            {
-                if (Model.IsActive == value) return;
-                Model.IsActive = value;
-                OnPropertyChanged();
-                OnPropertyChanged(nameof(StatusText));
-                ActiveChanged?.Invoke(this);
-            }
-        }
+        public string EndDateText => Model.EndDate < StudyDays.Today
+            ? $"Đã kết thúc ngày {StudyDays.FormatDate(Model.EndDate, "dd/MM/yyyy")}"
+            : $"Kết thúc ngày {StudyDays.FormatDate(Model.EndDate, "dd/MM/yyyy")}";
+
+        // Bật / tắt trong hộp thoại sửa lịch học
+        public bool IsActive => Model.IsActive;
 
         public string StatusText => IsActive ? "Đang áp dụng" : "Tạm dừng";
 
@@ -48,13 +47,16 @@ namespace Frontend.ViewModel.StudyPlans
             WeekProgressText = total == 0 ? "—" : $"{WeekProgress:0}%";
         }
 
-        // Gọi sau khi sửa tên, mô tả hoặc danh sách việc
+        // Gọi sau khi dữ liệu của lịch thay đổi
         public void Refresh()
         {
             OnPropertyChanged(nameof(Title));
             OnPropertyChanged(nameof(Description));
             OnPropertyChanged(nameof(HasDescription));
             OnPropertyChanged(nameof(TaskCountText));
+            OnPropertyChanged(nameof(EndDateText));
+            OnPropertyChanged(nameof(IsActive));
+            OnPropertyChanged(nameof(StatusText));
         }
     }
 }

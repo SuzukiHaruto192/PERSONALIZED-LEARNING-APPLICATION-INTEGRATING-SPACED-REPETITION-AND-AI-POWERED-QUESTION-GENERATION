@@ -1,9 +1,8 @@
 package backend.dev.PLA.dto.response.quiz;
 
+import java.time.LocalDate;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
-
-import java.time.LocalDate;
 
 @Data
 @AllArgsConstructor
@@ -12,5 +11,5 @@ import java.time.LocalDate;
 @FieldDefaults(level = AccessLevel.PRIVATE)
 public class WeekScheduleResponse {
     LocalDate nextReviewDate;
-    DueTopicProgressResponse  dueTopicProgressResponse;
+    DueTopicProgressResponse dueTopicProgressResponse;
 }

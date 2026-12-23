@@ -43,6 +43,17 @@
             ["ATTEMPT_ANSWER_TEXT_SIZE"] = "Câu trả lời tối đa 255 ký tự",
             ["TARGET_SCORE_MIN"] = "Điểm mục tiêu tối thiểu là 0.0",
             ["TARGET_SCORE_MAX"] = "Điểm mục tiêu tối đa là 10.0",
+            ["STUDY_PLAN_TITLE_BLANK"] = "Vui lòng nhập tên lịch học",
+            ["STUDY_PLAN_TITLE_SIZE"] = "Tên lịch học tối đa 100 ký tự",
+            ["STUDY_PLAN_DESCRIPTION_SIZE"] = "Mô tả tối đa 255 ký tự",
+            ["STUDY_PLAN_END_DATE_BLANK"] = "Vui lòng chọn ngày kết thúc",
+            ["STUDY_TASK_TITLE_BLANK"] = "Vui lòng nhập tên việc cần làm",
+            ["STUDY_TASK_TITLE_SIZE"] = "Tên việc tối đa 100 ký tự",
+            ["STUDY_TASK_DURATION_BLANK"] = "Vui lòng nhập thời lượng",
+            ["STUDY_TASK_DURATION_OUT_OF_RANGE"] = "Thời lượng từ 5 đến 600 phút",
+            ["STUDY_TASK_DAYS_BLANK"] = "Chọn ít nhất một ngày trong tuần",
+            ["STUDY_TASK_DAY_INVALID"] = "Ngày trong tuần không hợp lệ",
+            ["STUDY_TASK_SAVED_DATE_BLANK"] = "Không có ngày học nào khớp với các thứ đã chọn",
         };
 
         public static string Translate(string value)

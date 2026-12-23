@@ -10,6 +10,7 @@ import backend.dev.PLA.security.CustomUserDetail;
 import backend.dev.PLA.services.quiz.TopicProgressQueryService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import java.util.List;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -18,8 +19,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.List;
 
 @RestController
 @RequiredArgsConstructor
@@ -45,8 +44,8 @@ public class TopicProgressController {
     @GetMapping("/schedule")
     public ResponseEntity<ApiResponse<List<WeekScheduleResponse>>> getSchedule(
             @AuthenticationPrincipal CustomUserDetail userDetail,
-            @ParameterObject @Validated @ModelAttribute WeekScheduleRequest request
-    ){
-        return ResponseEntity.ok(ApiResponse.success(topicProgressQueryService.getWeekSchedule(userDetail.getId(),request)));
+            @ParameterObject @Validated @ModelAttribute WeekScheduleRequest request) {
+        return ResponseEntity.ok(
+                ApiResponse.success(topicProgressQueryService.getWeekSchedule(userDetail.getId(), request)));
     }
 }

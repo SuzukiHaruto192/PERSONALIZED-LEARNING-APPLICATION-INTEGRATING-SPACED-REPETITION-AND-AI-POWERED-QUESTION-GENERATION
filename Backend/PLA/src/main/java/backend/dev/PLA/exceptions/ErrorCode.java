@@ -207,6 +207,26 @@ public enum ErrorCode {
 
     // Refresh token
     REFRESH_TOKEN_BLANK(1141, "refresh token không được để trống", HttpStatus.BAD_REQUEST),
+
+    // Study plan exception
+    STUDY_TASK_TITLE_BLANK(1146, "Tên công việc không được để trống", HttpStatus.BAD_REQUEST),
+    STUDY_TASK_TITLE_SIZE(1147, "Tên công việc tối đa 100 kí tự", HttpStatus.BAD_REQUEST),
+    STUDY_TASK_DURATION_BLANK(1148, "Thời lượng học không được để trống", HttpStatus.BAD_REQUEST),
+    STUDY_TASK_DURATION_OUT_OF_RANGE(1149, "Thời lượng học phải từ 5 đến 600 phút", HttpStatus.BAD_REQUEST),
+    STUDY_TASK_DAYS_BLANK(1150, "Phải chọn ít nhất một ngày trong tuần", HttpStatus.BAD_REQUEST),
+    STUDY_TASK_DAY_INVALID(1151, "Ngày trong tuần phải từ 1 (Thứ 2) đến 7 (Chủ nhật)", HttpStatus.BAD_REQUEST),
+    STUDY_TASK_SAVED_DATE_BLANK(1152, "Ngày lưu công việc không được để trống", HttpStatus.BAD_REQUEST),
+    STUDY_PLAN_NOT_FOUND(1153, "Không tìm thấy kế hoạch học", HttpStatus.NOT_FOUND),
+    STUDY_PLAN_DESCRIPTION_SIZE(1154, "Mô tả kế hoạch tối đa 255 kí tự", HttpStatus.BAD_REQUEST),
+    STUDY_PLAN_END_DATE_BLANK(1155, "Ngày kết thúc kế hoạch không được để trống", HttpStatus.BAD_REQUEST),
+    STUDY_PLAN_END_DATE_IN_PAST(1156, "Ngày kết thúc kế hoạch không được trước hôm nay", HttpStatus.BAD_REQUEST),
+    STUDY_PLAN_TITLE_BLANK(1157, "Tên kế hoạch không được để trống", HttpStatus.BAD_REQUEST),
+    STUDY_PLAN_TITLE_SIZE(1158, "Tên kế hoạch tối đa 100 kí tự", HttpStatus.BAD_REQUEST),
+    STUDY_TASK_DATE_AFTER_PLAN_END(
+            1159, "Ngày lưu công việc không được sau ngày kết thúc của kế hoạch", HttpStatus.BAD_REQUEST),
+    STUDY_TASK_DAY_NOT_FOUND(1160, "Không tìm thấy ngày học của công việc", HttpStatus.NOT_FOUND),
+    STUDY_PLAN_END_DATE_BEFORE_TASKS(
+            1161, "Kế hoạch còn công việc sau ngày kết thúc mới, hãy xoá các ngày đó trước", HttpStatus.CONFLICT),
     ;
 
     private final int code;

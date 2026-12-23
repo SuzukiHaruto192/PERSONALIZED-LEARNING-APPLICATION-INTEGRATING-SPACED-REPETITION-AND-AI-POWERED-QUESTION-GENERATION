@@ -107,8 +107,9 @@ class SystemQuizIntegrationTest {
             mockMvc.perform(get("/api/v1/quizzes/{id}", systemQuiz).with(as(userB, Role.USER)))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.data.id").value(systemQuiz))
-                    .andExpect(jsonPath("$.data.questions", hasSize(1)))
-                    .andExpect(jsonPath("$.data.questions[0].correctText").doesNotExist());
+                    .andExpect(jsonPath("$.data.passages[0].questions", hasSize(1)))
+                    .andExpect(jsonPath("$.data.passages[0].questions[0].correctText")
+                            .doesNotExist());
 
             mockMvc.perform(get("/api/v1/quizzes/{id}/questions", systemQuiz).with(as(userB, Role.USER)))
                     .andExpect(status().isOk())
@@ -210,12 +211,18 @@ class SystemQuizIntegrationTest {
                 title);
     }
 
+    /** Câu hỏi nằm trong một passage như quiz do AI sinh: GET /quizzes/{id} chỉ trả câu hỏi qua passages[]. */
     long insertFillBlank(long quizId) {
-        return jdbc.queryForObject(
-                "INSERT INTO questions (quiz_id, position, type, content, correct_text) "
-                        + "VALUES (?, 1, 'FILL_BLANK', 'He ___ to school.', 'goes') RETURNING id",
+        long passageId = jdbc.queryForObject(
+                "INSERT INTO passages (quiz_id, position, content) VALUES (?, 1, 'Tom is a student.') RETURNING id",
                 Long.class,
                 quizId);
+        return jdbc.queryForObject(
+                "INSERT INTO questions (quiz_id, passage_id, position, type, content, correct_text) "
+                        + "VALUES (?, ?, 1, 'FILL_BLANK', 'He ___ to school.', 'goes') RETURNING id",
+                Long.class,
+                quizId,
+                passageId);
     }
 
     long countQuiz(long id) {

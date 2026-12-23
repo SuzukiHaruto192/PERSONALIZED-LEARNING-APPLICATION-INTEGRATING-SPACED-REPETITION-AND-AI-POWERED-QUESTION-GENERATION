@@ -28,13 +28,16 @@ public class TopicProgressMapper {
                 .overdueDays(ChronoUnit.DAYS.between(progress.getNextReviewDate(), today))
                 .build();
     }
+
     public static WeekScheduleResponse toWeekResponse(UserTopicProgress progress, LocalDate today) {
         LocalDate next = progress.getNextReviewDate();
         long overdue = next.isBefore(today) ? ChronoUnit.DAYS.between(next, today) : 0;
         return WeekScheduleResponse.builder()
                 .nextReviewDate(next)
                 .dueTopicProgressResponse(DueTopicProgressResponse.builder()
-                        .skill(new RefResponse(progress.getSkill().getId().longValue(), progress.getSkill().getName()))
+                        .skill(new RefResponse(
+                                progress.getSkill().getId().longValue(),
+                                progress.getSkill().getName()))
                         .topic(ProgressTopicResponse.builder()
                                 .id(progress.getTopic().getId())
                                 .slug(progress.getTopic().getSlug())

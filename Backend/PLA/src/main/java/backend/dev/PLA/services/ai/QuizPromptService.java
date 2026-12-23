@@ -16,7 +16,6 @@ import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
-
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -40,33 +39,44 @@ public class QuizPromptService {
 
     // Độ khó theo kỹ năng (khoá là skill.code: LISTENING / READING / GRAMMAR)
     private static final Map<String, Map<Integer, String>> DIFFICULTY_RUBRIC = Map.of(
-            "READING", Map.of(
-                    1, "IELTS band 4.0-4.5 (B1). Passage 300-400 từ, câu đơn/ghép, từ vựng thông dụng.",
-                    2, "IELTS band 5.0-5.5 (B1+). Passage 400-550 từ, có mệnh đề quan hệ, một ít từ học thuật.",
-                    3, "IELTS band 6.0-6.5 (B2). Passage 600-750 từ, văn phong học thuật, câu phức nhiều mệnh đề.",
-                    4, "IELTS band 7.0-7.5 (C1). Passage 750-900 từ, nhiều quan điểm, từ vựng ít gặp, hedging.",
-                    5, "IELTS band 8.0+ (C1-C2). Passage 850-1000 từ, lập luận trừu tượng, đáp án nhiễu rất sát nghĩa."),
-
-            "LISTENING", Map.of(
-                    1, "IELTS band 4.0-4.5, kiểu Part 1. Hội thoại đời thường 2 người, lời thoại 250-350 từ (~2 phút),"
-                            + " nói chậm rõ, thông tin nêu trực tiếp; câu hỏi điền tên, số, ngày.",
-                    2, "IELTS band 5.0-5.5, kiểu Part 1-2. Hội thoại hoặc độc thoại xã hội 400-500 từ (~3 phút);"
-                            + " mỗi câu có 1 bẫy: nêu một thông tin rồi sửa lại (\"on the 13th... sorry, the 30th\").",
-                    3, "IELTS band 6.0-6.5, kiểu Part 2-3. Độc thoại hoặc thảo luận 2-3 người 550-700 từ (~4 phút);"
-                            + " câu hỏi paraphrase, người nói đổi ý, hỏi về ý kiến/thái độ.",
-                    4, "IELTS band 7.0-7.5, kiểu Part 3-4. Thảo luận học thuật hoặc bài giảng 700-850 từ (~5 phút);"
-                            + " đồng ý/phản đối ngầm, từ nối chuyển ý (signposting), note completion.",
-                    5, "IELTS band 8.0+, kiểu Part 4. Bài giảng học thuật 800-1000 từ, mật độ thông tin cao, ý ngầm,"
-                            + " đáp án nhiễu nghe gần như giống hệt đáp án đúng."),
-
-            "GRAMMAR", Map.of(
-                    1, "B1: thì cơ bản, so sánh, mạo từ; mỗi câu đặt trong ngữ cảnh thực tế, không phải câu rời rạc.",
-                    2, "B1+: hoàn thành, bị động, câu điều kiện loại 1-2, mệnh đề quan hệ.",
-                    3, "B2: điều kiện hỗn hợp, bị động tường thuật (It is said that...), mệnh đề phân từ,"
-                            + " collocation và word formation trong câu văn học thuật.",
-                    4, "C1: đảo ngữ, câu chẻ, danh từ hoá, hedging, sửa lỗi trong câu kiểu IELTS Writing Task 2.",
-                    5, "C2: sắc thái văn phong, cụm danh từ phức, tìm lỗi khi có nhiều phương án đều có vẻ đúng.")
-    );
+            "READING",
+                    Map.of(
+                            1, "IELTS band 4.0-4.5 (B1). Passage 300-400 từ, câu đơn/ghép, từ vựng thông dụng.",
+                            2, "IELTS band 5.0-5.5 (B1+). Passage 400-550 từ, có mệnh đề quan hệ, một ít từ học thuật.",
+                            3,
+                                    "IELTS band 6.0-6.5 (B2). Passage 600-750 từ, văn phong học thuật, câu phức nhiều mệnh đề.",
+                            4, "IELTS band 7.0-7.5 (C1). Passage 750-900 từ, nhiều quan điểm, từ vựng ít gặp, hedging.",
+                            5,
+                                    "IELTS band 8.0+ (C1-C2). Passage 850-1000 từ, lập luận trừu tượng, đáp án nhiễu rất sát nghĩa."),
+            "LISTENING",
+                    Map.of(
+                            1,
+                                    "IELTS band 4.0-4.5, kiểu Part 1. Hội thoại đời thường 2 người, lời thoại 250-350 từ (~2 phút),"
+                                            + " nói chậm rõ, thông tin nêu trực tiếp; câu hỏi điền tên, số, ngày.",
+                            2,
+                                    "IELTS band 5.0-5.5, kiểu Part 1-2. Hội thoại hoặc độc thoại xã hội 400-500 từ (~3 phút);"
+                                            + " mỗi câu có 1 bẫy: nêu một thông tin rồi sửa lại (\"on the 13th... sorry, the 30th\").",
+                            3,
+                                    "IELTS band 6.0-6.5, kiểu Part 2-3. Độc thoại hoặc thảo luận 2-3 người 550-700 từ (~4 phút);"
+                                            + " câu hỏi paraphrase, người nói đổi ý, hỏi về ý kiến/thái độ.",
+                            4,
+                                    "IELTS band 7.0-7.5, kiểu Part 3-4. Thảo luận học thuật hoặc bài giảng 700-850 từ (~5 phút);"
+                                            + " đồng ý/phản đối ngầm, từ nối chuyển ý (signposting), note completion.",
+                            5,
+                                    "IELTS band 8.0+, kiểu Part 4. Bài giảng học thuật 800-1000 từ, mật độ thông tin cao, ý ngầm,"
+                                            + " đáp án nhiễu nghe gần như giống hệt đáp án đúng."),
+            "GRAMMAR",
+                    Map.of(
+                            1,
+                                    "B1: thì cơ bản, so sánh, mạo từ; mỗi câu đặt trong ngữ cảnh thực tế, không phải câu rời rạc.",
+                            2, "B1+: hoàn thành, bị động, câu điều kiện loại 1-2, mệnh đề quan hệ.",
+                            3,
+                                    "B2: điều kiện hỗn hợp, bị động tường thuật (It is said that...), mệnh đề phân từ,"
+                                            + " collocation và word formation trong câu văn học thuật.",
+                            4,
+                                    "C1: đảo ngữ, câu chẻ, danh từ hoá, hedging, sửa lỗi trong câu kiểu IELTS Writing Task 2.",
+                            5,
+                                    "C2: sắc thái văn phong, cụm danh từ phức, tìm lỗi khi có nhiều phương án đều có vẻ đúng."));
 
     // ===================== Dữ liệu đầu vào =====================
 

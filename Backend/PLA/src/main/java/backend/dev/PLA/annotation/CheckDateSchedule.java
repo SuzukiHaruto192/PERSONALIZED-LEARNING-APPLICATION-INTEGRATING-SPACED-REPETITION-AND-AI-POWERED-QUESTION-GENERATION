@@ -5,7 +5,6 @@ import jakarta.validation.Constraint;
 import jakarta.validation.ConstraintValidator;
 import jakarta.validation.ConstraintValidatorContext;
 import jakarta.validation.Payload;
-
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
@@ -23,6 +22,7 @@ public @interface CheckDateSchedule {
     Class<?>[] groups() default {};
 
     Class<? extends Payload>[] payload() default {};
+
     class Validator implements ConstraintValidator<CheckDateSchedule, WeekScheduleRequest> {
         private int maxDays;
 
@@ -45,5 +45,6 @@ public @interface CheckDateSchedule {
                         .addConstraintViolation();
             }
             return valid;
-        }}
+        }
+    }
 }

@@ -136,11 +136,6 @@
             </Setter>
         </Style>
 
-        <Style x:Key="DangerButton" TargetType="Button" BasedOn="{StaticResource OutlineButton}">
-            <Setter Property="Foreground" Value="#D32F2F"/>
-            <Setter Property="BorderBrush" Value="#F3C5C5"/>
-        </Style>
-
         <!-- Nút vuông chỉ có icon -->
         <Style x:Key="IconButton" TargetType="Button" BasedOn="{StaticResource OutlineButton}">
             <Setter Property="Width" Value="38"/>
@@ -200,17 +195,31 @@
             </Setter>
         </Style>
 
-        <!-- Tên việc trong lưới tuần: bấm để sửa -->
-        <Style x:Key="TaskTitleButton" TargetType="Button">
+        <!-- Nút thùng rác nhỏ trên từng việc -->
+        <Style x:Key="MiniDeleteButton" TargetType="Button">
             <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="HorizontalContentAlignment" Value="Left"/>
-            <Setter Property="ToolTip" Value="Bấm để chỉnh sửa"/>
+            <Setter Property="Width" Value="22"/>
+            <Setter Property="Height" Value="20"/>
+            <Setter Property="Foreground" Value="{StaticResource TextMuted}"/>
+            <Setter Property="ToolTip" Value="Xóa việc này trong ngày này"/>
+            <Setter Property="AutomationProperties.Name" Value="Xóa việc"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border Background="Transparent">
-                            <ContentPresenter/>
+                        <Border x:Name="bd" Background="Transparent" CornerRadius="6">
+                            <TextBlock x:Name="glyph" FontFamily="Segoe MDL2 Assets" Text="&#xE74D;" FontSize="11"
+                                       Foreground="{TemplateBinding Foreground}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="#FDECEC"/>
+                                <Setter TargetName="glyph" Property="Foreground" Value="#D32F2F"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.4"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
@@ -384,6 +393,13 @@
                          Style="{StaticResource MultiLineInput}" MaxLength="255"/>
                 <TextBlock Text="{Binding DescriptionError}" Style="{StaticResource ErrorText}"/>
 
+                <TextBlock Text="Ngày kết thúc" Style="{StaticResource FieldLabel}" Margin="0,4,0,0"/>
+                <DatePicker SelectedDate="{Binding EndDate}" DisplayDateStart="{Binding MinEndDate, Mode=OneTime}"
+                            DisplayDateEnd="{Binding MaxEndDate, Mode=OneTime}" Language="vi-VN" FirstDayOfWeek="Monday"
+                            Height="36" Width="200" HorizontalAlignment="Left" Margin="0,5,0,10" FontSize="14"
+                            VerticalContentAlignment="Center" Foreground="{StaticResource PrimaryDark}"/>
+                <TextBlock Text="{Binding EndDateError}" Style="{StaticResource ErrorText}"/>
+
                 <Border Background="{StaticResource SoftBg}" CornerRadius="10" Padding="14,10" Margin="0,6,0,0">
                     <StackPanel>
                         <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding IsActive}" Content="Đang áp dụng"/>
@@ -391,6 +407,8 @@
                                    Text="Tắt nếu bạn muốn tạm dừng lịch học này mà không xóa."/>
                     </StackPanel>
                 </Border>
+
+                <TextBlock Text="{Binding SaveError}" Style="{StaticResource ErrorText}" FontSize="12.5" Margin="2,12,0,0"/>
 
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,22,0,0">
                     <Button Content="Hủy" Style="{StaticResource OutlineButton}" Command="{Binding CancelCommand}"
@@ -443,7 +461,7 @@
                 <TextBlock Text="{Binding DurationError}" Style="{StaticResource ErrorText}"/>
 
                 <Grid Margin="0,4,0,8">
-                    <TextBlock Text="Lặp lại vào" Style="{StaticResource FieldLabel}"/>
+                    <TextBlock Text="Học vào" Style="{StaticResource FieldLabel}"/>
                     <TextBlock Text="{Binding DaysSummary}" FontSize="12.5" FontWeight="SemiBold"
                                Foreground="{StaticResource PrimaryMid}" HorizontalAlignment="Right"/>
                 </Grid>
@@ -461,19 +479,18 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
                 <StackPanel Orientation="Horizontal" Margin="0,10,0,8">
-                    <Button Style="{StaticResource ChipButton}" Content="Hằng ngày" Command="{Binding SelectEveryDayCommand}"/>
-                    <Button Style="{StaticResource ChipButton}" Content="Ngày thường" Command="{Binding SelectWeekdaysCommand}"/>
-                    <Button Style="{StaticResource ChipButton}" Content="Cuối tuần" Command="{Binding SelectWeekendCommand}"/>
+                    <Button Style="{StaticResource ChipButton}" Content="Chọn hết" Command="{Binding SelectEveryDayCommand}"/>
+                    <Button Style="{StaticResource ChipButton}" Content="Ngày thường" Command="{Binding SelectWeekdaysCommand}"
+                            Visibility="{Binding HasWeekdays, Converter={StaticResource BoolToVis}}"/>
+                    <Button Style="{StaticResource ChipButton}" Content="Cuối tuần" Command="{Binding SelectWeekendCommand}"
+                            Visibility="{Binding HasWeekend, Converter={StaticResource BoolToVis}}"/>
                 </StackPanel>
+                <TextBlock Text="{Binding WeekText, Mode=OneWay}" Style="{StaticResource MutedText}" Margin="2,0,0,8"/>
                 <TextBlock Text="{Binding DaysError}" Style="{StaticResource ErrorText}" Margin="2,0,0,6"/>
 
+                <TextBlock Text="{Binding SaveError}" Style="{StaticResource ErrorText}" FontSize="12.5" Margin="2,12,0,0"/>
+
                 <Grid Margin="0,16,0,0">
-                    <Button Style="{StaticResource DangerButton}" Command="{Binding DeleteCommand}" HorizontalAlignment="Left" Visibility="{Binding IsNew, Converter={StaticResource InvBoolToVis}}">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE74D;" Margin="0,2,8,0"/>
-                            <TextBlock Text="Xóa việc"/>
-                        </StackPanel>
-                    </Button>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                         <Button Content="Hủy" Style="{StaticResource OutlineButton}" Command="{Binding CancelCommand}"
                                 Margin="0,0,10,0" MinWidth="90"/>
@@ -526,6 +543,7 @@
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
 
@@ -544,7 +562,14 @@
                         </StackPanel>
                     </Button>
 
-                    <ListBox Grid.Row="2" ItemsSource="{Binding Plans}" SelectedItem="{Binding SelectedPlan}"
+                    <!-- Lỗi tải lịch học -->
+                    <StackPanel Grid.Row="2" Margin="2,0,0,12" Visibility="{Binding HasError, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Text="{Binding Error}" Foreground="#D32F2F" FontSize="12.5" TextWrapping="Wrap"/>
+                        <Button Style="{StaticResource ChipButton}" Content="Thử lại" Command="{Binding ReloadCommand}"
+                                HorizontalAlignment="Left" Margin="0,8,0,0"/>
+                    </StackPanel>
+
+                    <ListBox Grid.Row="3" ItemsSource="{Binding Plans}" SelectedItem="{Binding SelectedPlan}"
                              ItemContainerStyle="{StaticResource PlanItem}" BorderThickness="0" Background="Transparent"
                              ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                         <ListBox.ItemTemplate>
@@ -585,8 +610,10 @@
                     </ListBox>
 
                     <!-- Chưa có lịch học -->
-                    <TextBlock Grid.Row="2" Style="{StaticResource MutedText}" TextAlignment="Center" Margin="10,30,10,0"
-                               Text="Bạn chưa có lịch học nào. Bấm &quot;Tạo lịch học&quot; để bắt đầu." Visibility="{Binding HasPlans, Converter={StaticResource InvBoolToVis}}"/>
+                    <TextBlock Grid.Row="3" Style="{StaticResource MutedText}" TextAlignment="Center" Margin="10,30,10,0"
+                               Text="Bạn chưa có lịch học nào. Bấm &quot;Tạo lịch học&quot; để bắt đầu." Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}"/>
+                    <TextBlock Grid.Row="3" Style="{StaticResource MutedText}" TextAlignment="Center" Margin="10,30,10,0"
+                               Text="Đang tải lịch học…" Visibility="{Binding ShowLoading, Converter={StaticResource BoolToVis}}"/>
                 </Grid>
             </Border>
 
@@ -594,7 +621,7 @@
             <Border Grid.Column="2" Style="{StaticResource Card}">
                 <Grid>
                     <!-- Chưa chọn lịch nào -->
-                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding HasSelectedPlan, Converter={StaticResource InvBoolToVis}}">
+                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding ShowPrompt, Converter={StaticResource BoolToVis}}">
                         <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xEC92;" FontSize="40"
                                    Foreground="#B9C8E0" HorizontalAlignment="Center"/>
                         <TextBlock Text="Chọn hoặc tạo một lịch học để xem việc cần làm theo tuần"
@@ -650,19 +677,24 @@
                                 <TextBlock Text="{Binding SelectedPlan.Description}" Style="{StaticResource MutedText}" FontSize="13"
                                            Margin="0,4,0,0" FontStyle="Italic"
                                            Visibility="{Binding SelectedPlan.HasDescription, Converter={StaticResource BoolToVis}}"/>
+                                <TextBlock Text="{Binding SelectedPlan.EndDateText}" Style="{StaticResource MutedText}" Margin="0,4,0,0"/>
                             </StackPanel>
 
                             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
                                 <CheckBox Style="{StaticResource Switch}" Content="Đang áp dụng" VerticalAlignment="Center"
-                                          IsChecked="{Binding SelectedPlan.IsActive}" Margin="0,0,16,0"/>
-                                <Button Style="{StaticResource OutlineButton}" Command="{Binding EditPlanCommand}" Margin="0,0,8,0">
+                                          IsChecked="{Binding SelectedPlan.IsActive, Mode=OneWay}" Margin="0,0,16,0"
+                                          IsEnabled="False" Opacity="0.6"
+                                          ToolTip="Bật / tắt trong &quot;Sửa lịch học&quot;" ToolTipService.ShowOnDisabled="True"/>
+                                <Button Style="{StaticResource OutlineButton}" Command="{Binding EditPlanCommand}" Margin="0,0,8,0"
+                                        ToolTip="Sửa tên, mô tả, ngày kết thúc">
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE70F;" Margin="0,2,8,0"/>
                                         <TextBlock Text="Sửa lịch học"/>
                                     </StackPanel>
                                 </Button>
                                 <Button Style="{StaticResource DangerIconButton}" Content="&#xE74D;"
-                                        Command="{Binding DeletePlanCommand}" ToolTip="Xóa lịch học"/>
+                                        Command="{Binding DeletePlanCommand}" ToolTip="Xóa lịch học"
+                                        AutomationProperties.Name="Xóa lịch học"/>
                             </StackPanel>
                         </Grid>
 
@@ -729,7 +761,7 @@
                                     </Style>
                                 </Border.Style>
                                 <TextBlock FontSize="12.5" Foreground="#8A5A00" TextWrapping="Wrap"
-                                           Text="Lịch học này đang tạm dừng và sẽ không xuất hiện trong việc cần làm hôm nay. Bật &quot;Đang áp dụng&quot; để tiếp tục."/>
+                                           Text="Lịch học này đang tạm dừng."/>
                             </Border>
                             <Border Background="#EEF4FD" CornerRadius="10" Padding="12,8" Margin="0,12,0,0" Visibility="{Binding HasTasks, Converter={StaticResource InvBoolToVis}}">
                                 <TextBlock FontSize="12.5" Foreground="{StaticResource PrimaryMid}" TextWrapping="Wrap"
@@ -777,6 +809,7 @@
                                                         <Button x:Name="addBtn" Style="{StaticResource MiniAddButton}"
                                                                 Foreground="{StaticResource PrimaryMid}"
                                                                 HorizontalAlignment="Right" VerticalAlignment="Top"
+                                                                Visibility="{Binding CanAdd, Converter={StaticResource BoolToVis}}"
                                                                 Command="{Binding DataContext.AddTaskCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                                 CommandParameter="{Binding}"/>
                                                     </Grid>
@@ -800,21 +833,20 @@
                                                                     <CheckBox Style="{StaticResource TaskCheck}" VerticalAlignment="Top" Margin="0,1,8,0"
                                                                               IsChecked="{Binding IsDone}" IsEnabled="{Binding CanCheck}"
                                                                               ToolTip="Đánh dấu đã hoàn thành"/>
-                                                                    <Button Grid.Column="1" Style="{StaticResource TaskTitleButton}"
-                                                                            Command="{Binding DataContext.EditTaskCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                                            CommandParameter="{Binding}">
-                                                                        <StackPanel>
-                                                                            <TextBlock x:Name="taskTitle" Text="{Binding Title}" FontSize="12.5"
-                                                                                       FontWeight="Medium" TextWrapping="Wrap"
-                                                                                       Foreground="{StaticResource PrimaryDark}"/>
-                                                                            <StackPanel Orientation="Horizontal" Margin="0,3,0,0">
-                                                                                <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE916;" FontSize="10"
-                                                                                           Foreground="{StaticResource TextMuted}" Margin="0,2,4,0"/>
-                                                                                <TextBlock Text="{Binding DurationText}" FontSize="11"
-                                                                                           Foreground="{StaticResource TextMuted}"/>
-                                                                            </StackPanel>
-                                                                        </StackPanel>
-                                                                    </Button>
+                                                                    <StackPanel Grid.Column="1">
+                                                                        <TextBlock x:Name="taskTitle" Text="{Binding Title}" FontSize="12.5"
+                                                                                   FontWeight="Medium" TextWrapping="Wrap"
+                                                                                   Foreground="{StaticResource PrimaryDark}"/>
+                                                                        <DockPanel Margin="0,3,0,0">
+                                                                            <Button DockPanel.Dock="Right" Style="{StaticResource MiniDeleteButton}" Margin="2,0,-4,-4"
+                                                                                    Command="{Binding DataContext.DeleteTaskCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                                                    CommandParameter="{Binding}"/>
+                                                                            <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE916;" FontSize="10"
+                                                                                       Foreground="{StaticResource TextMuted}" Margin="0,2,4,0"/>
+                                                                            <TextBlock Text="{Binding DurationText}" FontSize="11" TextTrimming="CharacterEllipsis"
+                                                                                       Foreground="{StaticResource TextMuted}"/>
+                                                                        </DockPanel>
+                                                                    </StackPanel>
                                                                 </Grid>
                                                             </Border>
                                                             <DataTemplate.Triggers>
@@ -868,7 +900,8 @@
 
                         <!-- Chân: thêm việc -->
                         <Grid Grid.Row="4" Margin="0,14,0,0">
-                            <Button Style="{StaticResource OutlineButton}" Command="{Binding AddTaskCommand}" HorizontalAlignment="Left">
+                            <Button Style="{StaticResource OutlineButton}" Command="{Binding AddTaskCommand}" HorizontalAlignment="Left"
+                                    ToolTip="Chỉ thêm được từ hôm nay đến ngày kết thúc lịch học" ToolTipService.ShowOnDisabled="True">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE710;" Margin="0,2,8,0" FontSize="12"/>
                                     <TextBlock Text="Thêm việc cần làm"/>
@@ -876,7 +909,7 @@
                             </Button>
                             <TextBlock HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12"
                                        Foreground="{StaticResource TextMuted}"
-                                       Text="Bấm vào tên việc để chỉnh sửa · Chỉ đánh dấu được những ngày đã qua và hôm nay"/>
+                                       Text="Chỉ đánh dấu được những ngày đã qua và hôm nay"/>
                         </Grid>
                     </Grid>
                 </Grid>

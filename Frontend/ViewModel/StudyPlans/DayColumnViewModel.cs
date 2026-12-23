@@ -14,9 +14,13 @@ namespace Frontend.ViewModel.StudyPlans
 
         public ObservableCollection<TaskOccurrenceViewModel> Tasks { get; } = new();
 
-        public DayColumnViewModel(DateOnly date)
+        // Hiện dấu "+": không thêm việc vào ngày đã qua hoặc sau khi lịch kết thúc
+        public bool CanAdd { get; }
+
+        public DayColumnViewModel(DateOnly date, DateOnly planEndDate)
         {
             Date = date;
+            CanAdd = date >= StudyDays.Today && date <= planEndDate;
         }
 
         public bool IsEmpty => Tasks.Count == 0;
@@ -42,17 +46,18 @@ namespace Frontend.ViewModel.StudyPlans
     class TaskOccurrenceViewModel : BaseViewModel
     {
         private readonly StudyPlan _plan;
-        private readonly Action _onChanged;
+        private readonly Action<TaskOccurrenceViewModel> _onToggle;
 
         public StudyTask Task { get; }
         public DateOnly Date { get; }
 
-        public TaskOccurrenceViewModel(StudyPlan plan, StudyTask task, DateOnly date, Action onChanged)
+        public TaskOccurrenceViewModel(StudyPlan plan, StudyTask task, DateOnly date,
+                                       Action<TaskOccurrenceViewModel> onToggle)
         {
             _plan = plan;
             Task = task;
             Date = date;
-            _onChanged = onChanged;
+            _onToggle = onToggle;
         }
 
         public string Title => Task.Title;
@@ -66,14 +71,12 @@ namespace Frontend.ViewModel.StudyPlans
             get => _plan.Completions.Contains(new TaskCompletion(Task.Id, Date));
             set
             {
-                if (value == IsDone) return;
-                var key = new TaskCompletion(Task.Id, Date);
-                if (value) _plan.Completions.Add(key);
-                else _plan.Completions.Remove(key);
-
+                // StudyPlanViewModel gọi API rồi cập nhật Completions; ô tick luôn hiện theo Completions
+                if (value != IsDone) _onToggle(this);
                 OnPropertyChanged();
-                _onChanged();
             }
         }
+
+        public void Refresh() => OnPropertyChanged(nameof(IsDone));
     }
 }

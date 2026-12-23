@@ -208,7 +208,9 @@ class QuizGenerationWorkerTest {
 
     @Test
     void quotaExceededEveryTime_retriesSixTimes_thenMarksFailed() {
-        when(requestSpec.call()).thenThrow(gemini429("429 . RESOURCE_EXHAUSTED"));
+        // Tạo trước: gemini429 cũng stub mock nên không được gọi giữa chừng when(...).thenThrow(...)
+        RuntimeException quota = gemini429("429 . RESOURCE_EXHAUSTED");
+        when(requestSpec.call()).thenThrow(quota);
         List<Long> pauses = new ArrayList<>();
 
         workerRecordingPauses(pauses).generate(QUIZ_ID, PROMPT, QUESTION_COUNT, false);
@@ -223,10 +225,9 @@ class QuizGenerationWorkerTest {
     void quotaExceeded_waitsForSuggestedRetryDelay_cappedAtMax() {
         ChatClient.CallResponseSpec response = mock(ChatClient.CallResponseSpec.class);
         when(response.content()).thenReturn(validJson(QUESTION_COUNT));
-        when(requestSpec.call())
-                .thenThrow(gemini429("429 . Quota exceeded. Please retry in 37.5s."))
-                .thenThrow(gemini429("429 . Quota exceeded. Please retry in 300s."))
-                .thenReturn(response);
+        RuntimeException retryIn37s = gemini429("429 . Quota exceeded. Please retry in 37.5s.");
+        RuntimeException retryIn300s = gemini429("429 . Quota exceeded. Please retry in 300s.");
+        when(requestSpec.call()).thenThrow(retryIn37s).thenThrow(retryIn300s).thenReturn(response);
         List<Long> pauses = new ArrayList<>();
 
         workerRecordingPauses(pauses).generate(QUIZ_ID, PROMPT, QUESTION_COUNT, false);

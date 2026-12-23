@@ -5,14 +5,12 @@ import backend.dev.PLA.dto.request.Quiz.WeekScheduleRequest;
 import backend.dev.PLA.dto.response.PageResponse;
 import backend.dev.PLA.dto.response.quiz.DueTopicProgressResponse;
 import backend.dev.PLA.dto.response.quiz.WeekScheduleResponse;
-import backend.dev.PLA.entities.quiz.UserTopicProgress;
 import backend.dev.PLA.mapper.TopicProgressMapper;
 import backend.dev.PLA.repositories.quiz.UserTopicProgressRepository;
 import backend.dev.PLA.security.CustomUserDetail;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
-
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -41,11 +39,13 @@ public class TopicProgressQueryService {
                         userDetail.getId(), today, PageRequest.of(request.getPage(), request.getSize())),
                 progress -> TopicProgressMapper.toDueResponse(progress, today));
     }
+
     @Transactional(readOnly = true)
     public List<WeekScheduleResponse> getWeekSchedule(Long userId, WeekScheduleRequest request) {
         LocalDate today = LocalDate.now(clock);
         return userTopicProgressRepository
-                .getScheduleByDay(userId, request.getStartDate(), request.getEndDate()).stream()
+                .getScheduleByDay(userId, request.getStartDate(), request.getEndDate())
+                .stream()
                 .map(p -> TopicProgressMapper.toWeekResponse(p, today))
                 .toList();
     }

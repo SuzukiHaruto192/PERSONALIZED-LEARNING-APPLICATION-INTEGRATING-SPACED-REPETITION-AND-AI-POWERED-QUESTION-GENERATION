@@ -81,8 +81,8 @@ public class AIGenerativeService {
         boolean needsPassage = AiQuizRules.needsPassage(skill.getCode());
 
         // B2 + B3: prompt sinh quiz + ràng buộc định dạng đầu ra
-        QuizPromptInput promptInput = quizPromptService.toPromptInput(
-                request, skill, topic, format, progress, difficulty, needsPassage);
+        QuizPromptInput promptInput =
+                quizPromptService.toPromptInput(request, skill, topic, format, progress, difficulty, needsPassage);
         String prompt = quizPromptService.buildPrompt(promptInput);
 
         // B4: tạo quiz rỗng GENERATING (transaction ngắn, commit ngay) để có id trả cho client

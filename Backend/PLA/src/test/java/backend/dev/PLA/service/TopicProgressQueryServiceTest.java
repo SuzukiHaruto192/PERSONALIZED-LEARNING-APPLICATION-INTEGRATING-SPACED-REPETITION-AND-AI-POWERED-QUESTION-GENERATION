@@ -101,14 +101,19 @@ class TopicProgressQueryServiceTest {
                 .thenReturn(List.of(progress(12L, start), progress(13L, start.plusDays(4))));
 
         List<WeekScheduleResponse> schedule = service.getWeekSchedule(
-                USER_ID, WeekScheduleRequest.builder().startDate(start).endDate(end).build());
+                USER_ID,
+                WeekScheduleRequest.builder().startDate(start).endDate(end).build());
 
         assertEquals(2, schedule.size());
         assertEquals(start, schedule.get(0).getNextReviewDate());
-        assertEquals(12L, schedule.get(0).getDueTopicProgressResponse().getTopic().getId());
+        assertEquals(
+                12L, schedule.get(0).getDueTopicProgressResponse().getTopic().getId());
         assertEquals(start.plusDays(4), schedule.get(1).getNextReviewDate());
-        assertEquals(13L, schedule.get(1).getDueTopicProgressResponse().getTopic().getId());
-        assertEquals("Reading", schedule.get(1).getDueTopicProgressResponse().getSkill().getName());
+        assertEquals(
+                13L, schedule.get(1).getDueTopicProgressResponse().getTopic().getId());
+        assertEquals(
+                "Reading",
+                schedule.get(1).getDueTopicProgressResponse().getSkill().getName());
         verify(repository).getScheduleByDay(USER_ID, start, end);
     }
 
@@ -124,7 +129,8 @@ class TopicProgressQueryServiceTest {
                         progress(14L, TestClocks.VN_TODAY.plusDays(2))));
 
         List<WeekScheduleResponse> schedule = service.getWeekSchedule(
-                USER_ID, WeekScheduleRequest.builder().startDate(start).endDate(end).build());
+                USER_ID,
+                WeekScheduleRequest.builder().startDate(start).endDate(end).build());
 
         assertEquals(
                 List.of(1L, 0L, 0L),
@@ -139,7 +145,8 @@ class TopicProgressQueryServiceTest {
         when(repository.getScheduleByDay(USER_ID, start, start)).thenReturn(List.of());
 
         List<WeekScheduleResponse> schedule = service.getWeekSchedule(
-                USER_ID, WeekScheduleRequest.builder().startDate(start).endDate(start).build());
+                USER_ID,
+                WeekScheduleRequest.builder().startDate(start).endDate(start).build());
 
         assertTrue(schedule.isEmpty());
     }

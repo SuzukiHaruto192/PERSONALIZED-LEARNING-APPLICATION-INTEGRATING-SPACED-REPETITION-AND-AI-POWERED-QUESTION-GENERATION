@@ -56,5 +56,6 @@ public interface UserTopicProgressRepository extends JpaRepository<UserTopicProg
               AND p.topic.isActive = true
               ORDER BY p.nextReviewDate
 """)
-    List<UserTopicProgress> getScheduleByDay(@Param("userId") Long userId , @Param("fromDay") LocalDate fromDay, @Param("toDay") LocalDate toDay);
+    List<UserTopicProgress> getScheduleByDay(
+            @Param("userId") Long userId, @Param("fromDay") LocalDate fromDay, @Param("toDay") LocalDate toDay);
 }

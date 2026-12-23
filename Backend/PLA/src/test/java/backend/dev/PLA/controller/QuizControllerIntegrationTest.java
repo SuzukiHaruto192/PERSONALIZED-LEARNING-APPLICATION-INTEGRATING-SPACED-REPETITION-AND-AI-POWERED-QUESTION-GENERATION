@@ -141,13 +141,15 @@ class QuizControllerIntegrationTest {
                     .andExpect(jsonPath("$.data.format.id").value(readingFormatId))
                     .andExpect(jsonPath("$.data.questionCount").value(20))
                     .andExpect(jsonPath("$.data.passages", hasSize(1)))
-                    .andExpect(jsonPath("$.data.questions", hasSize(20)))
-                    .andExpect(jsonPath("$.data.questions[0].options", hasSize(3)))
+                    .andExpect(jsonPath("$.data.passages[0].questions", hasSize(20)))
+                    .andExpect(jsonPath("$.data.passages[0].questions[0].options", hasSize(3)))
                     // Người tạo sắp làm bài: chi tiết quiz ẩn đáp án
-                    .andExpect(
-                            jsonPath("$.data.questions[*].options[*].isCorrect").isEmpty())
-                    .andExpect(jsonPath("$.data.questions[*].correctText").isEmpty())
-                    .andExpect(jsonPath("$.data.questions[*].explanation").isEmpty());
+                    .andExpect(jsonPath("$.data.passages[0].questions[*].options[*].isCorrect")
+                            .isEmpty())
+                    .andExpect(jsonPath("$.data.passages[0].questions[*].correctText")
+                            .isEmpty())
+                    .andExpect(jsonPath("$.data.passages[0].questions[*].explanation")
+                            .isEmpty());
 
             assertEquals(20, jdbc.queryForObject("SELECT COUNT(*) FROM questions", Integer.class));
             assertEquals(60, jdbc.queryForObject("SELECT COUNT(*) FROM options", Integer.class));

@@ -51,14 +51,12 @@ class WeekScheduleRequestValidationTest {
 
     @Test
     void rangeLongerThanMaxDays_isInvalidOnEndDate() {
-        assertEquals(
-                Map.of("endDate", "SCHEDULE_DATE_RANGE_INVALID"), errors(request(START, START.plusDays(9))));
+        assertEquals(Map.of("endDate", "SCHEDULE_DATE_RANGE_INVALID"), errors(request(START, START.plusDays(9))));
     }
 
     @Test
     void startAfterEnd_isInvalidOnEndDate() {
-        assertEquals(
-                Map.of("endDate", "SCHEDULE_DATE_RANGE_INVALID"), errors(request(START, START.minusDays(1))));
+        assertEquals(Map.of("endDate", "SCHEDULE_DATE_RANGE_INVALID"), errors(request(START, START.minusDays(1))));
     }
 
     @Test

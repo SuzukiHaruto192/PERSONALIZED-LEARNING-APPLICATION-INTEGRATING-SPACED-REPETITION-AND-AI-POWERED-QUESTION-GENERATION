@@ -53,7 +53,11 @@ class TopicProgressMapperTest {
     }
 
     private UserTopicProgress progress(LocalDate nextReview) {
-        Skill skill = Skill.builder().id(LISTENING).code("LISTENING").name("Listening").build();
+        Skill skill = Skill.builder()
+                .id(LISTENING)
+                .code("LISTENING")
+                .name("Listening")
+                .build();
         Topic topic = Topic.builder()
                 .id(30L)
                 .slug("airport")

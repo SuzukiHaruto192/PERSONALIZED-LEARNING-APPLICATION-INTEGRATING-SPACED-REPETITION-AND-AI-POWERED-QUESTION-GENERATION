@@ -13,7 +13,6 @@ import backend.dev.PLA.services.repetition.SpacedRepetitionService;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
-
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -103,5 +102,4 @@ public class TopicProgressService {
         return BigDecimal.valueOf(questionsCorrect * 100L)
                 .divide(BigDecimal.valueOf(questionsAnswered), 2, RoundingMode.HALF_UP);
     }
-
 }

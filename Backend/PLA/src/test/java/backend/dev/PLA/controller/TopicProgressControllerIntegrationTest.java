@@ -211,10 +211,14 @@ class TopicProgressControllerIntegrationTest {
                                     today.toString(),
                                     today.plusDays(3).toString(),
                                     today.plusDays(6).toString())))
-                    .andExpect(jsonPath("$.data[1].dueTopicProgressResponse.skill.id").value(listeningId))
-                    .andExpect(jsonPath("$.data[1].dueTopicProgressResponse.skill.name").exists())
-                    .andExpect(jsonPath("$.data[1].dueTopicProgressResponse.topic.slug").value("mid"))
-                    .andExpect(jsonPath("$.data[*].dueTopicProgressResponse.overdueDays").value(contains(0, 0, 0)));
+                    .andExpect(jsonPath("$.data[1].dueTopicProgressResponse.skill.id")
+                            .value(listeningId))
+                    .andExpect(jsonPath("$.data[1].dueTopicProgressResponse.skill.name")
+                            .exists())
+                    .andExpect(jsonPath("$.data[1].dueTopicProgressResponse.topic.slug")
+                            .value("mid"))
+                    .andExpect(jsonPath("$.data[*].dueTopicProgressResponse.overdueDays")
+                            .value(contains(0, 0, 0)));
         }
 
         @Test
@@ -231,7 +235,8 @@ class TopicProgressControllerIntegrationTest {
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.data[*].dueTopicProgressResponse.topic.id")
                             .value(contains((int) old, (int) recent)))
-                    .andExpect(jsonPath("$.data[*].dueTopicProgressResponse.overdueDays").value(contains(3, 1)));
+                    .andExpect(jsonPath("$.data[*].dueTopicProgressResponse.overdueDays")
+                            .value(contains(3, 1)));
         }
 
         @Test

@@ -57,16 +57,16 @@ class AttemptRequestValidationTest {
                 Set.of("ATTEMPT_QUESTION_ID_BLANK", "ATTEMPT_ANSWER_TEXT_SIZE"),
                 messages(AttemptRequest.builder()
                         .answers(List.of(AttemptAnswerRequest.builder()
-                                .answerText("a".repeat(256))
+                                .answerText("a".repeat(2001))
                                 .build()))
                         .build()));
     }
 
     @Test
-    void answerText_maxLengthIs255() {
+    void answerText_maxLengthIs2000() {
         assertTrue(messages(AttemptAnswerRequest.builder()
                         .questionId(1L)
-                        .answerText("a".repeat(255))
+                        .answerText("a".repeat(2000))
                         .build())
                 .isEmpty());
     }

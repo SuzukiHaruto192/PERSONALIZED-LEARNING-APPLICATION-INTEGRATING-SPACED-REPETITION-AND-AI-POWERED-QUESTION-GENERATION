@@ -114,7 +114,8 @@ public class QuizOutputValidator {
                     + " ký tự): phải giải thích vì sao đáp án đúng, vì sao từng đáp án sai và quy tắc ngữ pháp / từ"
                     + " vựng liên quan.");
         }
-        if (q.getType() == null) {
+        // ESSAY chưa hỗ trợ sinh bằng AI: không để lọt xuống nhánh SINGLE_CHOICE
+        if (q.getType() == null || q.getType() == QuestionType.ESSAY) {
             errors.add(path + ".type phải là SINGLE_CHOICE hoặc FILL_BLANK.");
             return;
         }

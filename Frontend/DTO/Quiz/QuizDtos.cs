@@ -6,12 +6,12 @@ namespace Frontend.DTO.Quiz
     public class SkillDto
     {
         public short Id { get; set; }
-        public string Code { get; set; } = "";          // LISTENING / READING / GRAMMAR
+        public string Code { get; set; } = "";          // LISTENING / READING / GRAMMAR / WRITING …
         public string Name { get; set; } = "";
         public string? Icon { get; set; }
         public List<TopicGroupDto> TopicGroups { get; set; } = new();
 
-        // Backend chưa trả danh sách dạng bài; khi có thì frontend dùng luôn danh sách này
+        // Không có trong GET /skills: frontend điền từ GET /skills/{id}/formats
         public List<FormatDto>? Formats { get; set; }
     }
 

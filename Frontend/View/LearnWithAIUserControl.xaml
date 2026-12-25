@@ -131,7 +131,7 @@
             </DataTemplate>
 
             <!-- =====================================================
-                 FORM TẠO ĐỀ (dùng chung cho Listening / Reading / Grammar)
+                 FORM TẠO ĐỀ (dùng chung cho mọi kỹ năng)
                  ===================================================== -->
             <DataTemplate DataType="{x:Type vm:QuizSetupViewModel}">
                 <Grid>
@@ -279,7 +279,7 @@
                             </Grid>
                             <TextBlock Text="{Binding TopicError}" Style="{StaticResource ErrorText}"/>
 
-                            <!-- Dạng bài (Listening / Reading) -->
+                            <!-- Dạng bài (chỉ hiện khi kỹ năng có dạng bài) -->
                             <StackPanel Visibility="{Binding HasFormats, Converter={StaticResource BoolToVis}}">
                                 <TextBlock Text="Hình thức" Margin="0,22,0,10" Style="{StaticResource FieldLabel}"/>
                                 <ListBox Style="{StaticResource ChipList}" ItemsSource="{Binding Formats}"
@@ -435,46 +435,30 @@
                         </StackPanel>
                     </Border>
 
-                    <StackPanel DockPanel.Dock="Top">
-                        <RadioButton Style="{StaticResource SkillNavButton}" Command="{Binding ShowListeningCommand}"
-                                     IsChecked="{Binding IsListeningSelected, Mode=OneWay}">
-                            <StackPanel Orientation="Horizontal">
-                                <Border Width="40" Height="40" CornerRadius="12" Background="#FDE4EC">
-                                    <TextBlock Text="🎧" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                </Border>
-                                <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
-                                    <TextBlock Text="Listening" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource PrimaryDark}"/>
-                                    <TextBlock Text="Nghe theo chủ đề" FontSize="11" Foreground="{StaticResource TextMuted}"/>
-                                </StackPanel>
-                            </StackPanel>
-                        </RadioButton>
-
-                        <RadioButton Style="{StaticResource SkillNavButton}" Command="{Binding ShowReadingCommand}"
-                                     IsChecked="{Binding IsReadingSelected, Mode=OneWay}">
-                            <StackPanel Orientation="Horizontal">
-                                <Border Width="40" Height="40" CornerRadius="12" Background="#E3F6EA">
-                                    <TextBlock Text="📖" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                </Border>
-                                <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
-                                    <TextBlock Text="Reading" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource PrimaryDark}"/>
-                                    <TextBlock Text="Đọc hiểu theo chủ đề" FontSize="11" Foreground="{StaticResource TextMuted}"/>
-                                </StackPanel>
-                            </StackPanel>
-                        </RadioButton>
-
-                        <RadioButton Style="{StaticResource SkillNavButton}" Command="{Binding ShowGrammarCommand}"
-                                     IsChecked="{Binding IsGrammarSelected, Mode=OneWay}">
-                            <StackPanel Orientation="Horizontal">
-                                <Border Width="40" Height="40" CornerRadius="12" Background="#FFF4D6">
-                                    <TextBlock Text="✏" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                </Border>
-                                <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
-                                    <TextBlock Text="Grammar" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource PrimaryDark}"/>
-                                    <TextBlock Text="Ngữ pháp theo chủ đề" FontSize="11" Foreground="{StaticResource TextMuted}"/>
-                                </StackPanel>
-                            </StackPanel>
-                        </RadioButton>
-                    </StackPanel>
+                    <!-- Danh sách kỹ năng từ GET /skills -->
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                        <ItemsControl x:Name="SkillList" ItemsSource="{Binding Skills}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <RadioButton Style="{StaticResource SkillNavButton}"
+                                                 Command="{Binding DataContext.SelectSkillCommand, ElementName=SkillList}"
+                                                 CommandParameter="{Binding}"
+                                                 IsChecked="{Binding IsSelected, Mode=OneWay}">
+                                        <DockPanel>
+                                            <Border Width="40" Height="40" CornerRadius="12" Background="{Binding IconBackground}">
+                                                <TextBlock Text="{Binding Icon}" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Border>
+                                            <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding SkillName}" FontSize="15" FontWeight="SemiBold"
+                                                           Foreground="{StaticResource PrimaryDark}" TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock Text="{Binding Caption}" FontSize="11" Foreground="{StaticResource TextMuted}"/>
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </RadioButton>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
 
                 </DockPanel>
             </Border>

@@ -30,20 +30,23 @@ import backend.dev.PLA.dto.response.quiz.PassageResponse;
 import backend.dev.PLA.dto.response.quiz.QuestionResponse;
 import backend.dev.PLA.dto.response.quiz.QuizAttemptHistoryResponse;
 import backend.dev.PLA.dto.response.quiz.QuizResponse;
-import backend.dev.PLA.entities.quiz.AttemptAnswer;
 import backend.dev.PLA.entities.quiz.AttemptAnswerId;
+import backend.dev.PLA.entities.quiz.AttemptObjectiveAnswer;
+import backend.dev.PLA.entities.quiz.AttemptSubjectiveAnswer;
 import backend.dev.PLA.entities.quiz.Option;
 import backend.dev.PLA.entities.quiz.Question;
 import backend.dev.PLA.entities.quiz.Quiz;
 import backend.dev.PLA.entities.quiz.QuizAttempt;
 import backend.dev.PLA.entities.quiz.Skill;
 import backend.dev.PLA.entities.user.User;
+import backend.dev.PLA.enums.GradingStatus;
 import backend.dev.PLA.enums.QuestionType;
 import backend.dev.PLA.enums.QuizStatus;
 import backend.dev.PLA.exceptions.AppException;
 import backend.dev.PLA.exceptions.ErrorCode;
 import backend.dev.PLA.mapper.QuestionMapper;
-import backend.dev.PLA.repositories.quiz.AttemptAnswerRepository;
+import backend.dev.PLA.repositories.quiz.AttemptObjectiveAnswerRepository;
+import backend.dev.PLA.repositories.quiz.AttemptSubjectiveAnswerRepository;
 import backend.dev.PLA.repositories.quiz.QuestionRepository;
 import backend.dev.PLA.repositories.quiz.QuizAttemptRepository;
 import backend.dev.PLA.repositories.quiz.QuizRepository;
@@ -88,7 +91,10 @@ class QuizAttemptServiceTest {
     QuizAttemptRepository quizAttemptRepository;
 
     @Mock
-    AttemptAnswerRepository attemptAnswerRepository;
+    AttemptObjectiveAnswerRepository attemptObjectiveAnswerRepository;
+
+    @Mock
+    AttemptSubjectiveAnswerRepository attemptSubjectiveAnswerRepository;
 
     @Mock
     QuizRepository quizRepository;
@@ -317,9 +323,9 @@ class QuizAttemptServiceTest {
         }
 
         void givenFlushWorks() {
-            // Giả lập flush: Hibernate sinh khoá ghép của attempt_answers (@MapsId)
+            // Giả lập flush: Hibernate sinh khoá ghép của attempt_objective_answers (@MapsId)
             org.mockito.Mockito.doAnswer(inv -> {
-                        started.getAttemptAnswers()
+                        started.getObjectiveAnswers()
                                 .forEach(a -> a.setId(new AttemptAnswerId(
                                         ATTEMPT_ID, a.getQuestion().getId())));
                         return null;
@@ -352,6 +358,110 @@ class QuizAttemptServiceTest {
                     .toList();
         }
 
+        /** Đề gồm các câu cho trước, nằm trong một passage; flush sinh khoá ghép cho cả hai bảng câu trả lời. */
+        void givenQuizWith(Question... questions) {
+            givenStartedAttempt();
+            when(questionRepository.findDetailsByQuizId(QUIZ_ID)).thenReturn(List.of(questions));
+        }
+
+        void givenEssayFlushWorks(Question... questions) {
+            org.mockito.Mockito.doAnswer(inv -> {
+                        started.getObjectiveAnswers()
+                                .forEach(a -> a.setId(new AttemptAnswerId(
+                                        ATTEMPT_ID, a.getQuestion().getId())));
+                        started.getSubjectiveAnswers()
+                                .forEach(a -> a.setId(new AttemptAnswerId(
+                                        ATTEMPT_ID, a.getQuestion().getId())));
+                        return null;
+                    })
+                    .when(quizAttemptRepository)
+                    .flush();
+            when(passageService.getPassageResponses(QUIZ_ID, true))
+                    .thenReturn(List.of(passage(7L, 1, null, questions)));
+        }
+
+        @Test
+        void essay_savedToSubjectiveAnswers_withoutScore() {
+            Question essay = question(104L, 1, QuestionType.ESSAY, null);
+            givenQuizWith(essay);
+            givenEssayFlushWorks(essay);
+
+            AttemptResponse response =
+                    quizAttemptService.submitAttempt(USER_ID, ATTEMPT_ID, request(answer(104L, null, "  My essay ")));
+
+            assertTrue(started.getObjectiveAnswers().isEmpty());
+            assertEquals(1, started.getSubjectiveAnswers().size());
+            var saved = started.getSubjectiveAnswers().getFirst();
+            assertSame(started, saved.getAttempt());
+            assertSame(essay, saved.getQuestion());
+            assertEquals("My essay", saved.getAnswerText());
+            assertEquals(GradingStatus.PENDING, saved.getGradingStatus());
+            assertNull(saved.getScore());
+
+            assertNotNull(started.getSubmittedAt());
+            assertNull(started.getCorrectCount());
+            assertNull(response.getScore());
+            assertEquals(1, response.getTotalQuestions());
+            AttemptAnswerResponse answer = flatQuestions(response).getFirst().getAnswer();
+            assertEquals("My essay", answer.getAnswerText());
+            assertEquals(GradingStatus.PENDING, answer.getGradingStatus());
+            assertNull(answer.getIsCorrect());
+            verify(topicProgressService, never()).recordAttempt(any(), any(), anyInt(), anyInt(), any());
+        }
+
+        @Test
+        void essayMixedWithObjective_onlyObjectiveCountsForProgress() {
+            Question essay = question(104L, 2, QuestionType.ESSAY, null);
+            givenQuizWith(q1, essay);
+            givenEssayFlushWorks(q1, essay);
+
+            quizAttemptService.submitAttempt(
+                    USER_ID,
+                    ATTEMPT_ID,
+                    request(answer(q1.getId(), o12.getId(), null), answer(104L, null, "My essay")));
+
+            assertEquals(1, started.getObjectiveAnswers().size());
+            assertEquals(1, started.getSubjectiveAnswers().size());
+            assertEquals(1, started.getCorrectCount());
+            assertEquals(2, started.getTotalQuestions());
+            verify(topicProgressService).recordAttempt(USER_ID, quiz, 1, 1, started.getSubmittedAt());
+        }
+
+        @Test
+        void blankEssay_isNotSaved() {
+            Question essay = question(104L, 1, QuestionType.ESSAY, null);
+            givenQuizWith(essay);
+            givenEssayFlushWorks(essay);
+
+            AttemptResponse response =
+                    quizAttemptService.submitAttempt(USER_ID, ATTEMPT_ID, request(answer(104L, null, "   ")));
+
+            assertTrue(started.getSubjectiveAnswers().isEmpty());
+            assertNull(flatQuestions(response).getFirst().getAnswer());
+        }
+
+        @Test
+        void essayWithOption_throwsTypeMismatch() {
+            givenQuizWith(question(104L, 1, QuestionType.ESSAY, null));
+
+            AppException e = assertThrows(
+                    AppException.class,
+                    () -> quizAttemptService.submitAttempt(
+                            USER_ID, ATTEMPT_ID, request(answer(104L, 11L, "My essay"))));
+            assertEquals(ErrorCode.ATTEMPT_ANSWER_TYPE_MISMATCH, e.getErrorCode());
+        }
+
+        @Test
+        void fillBlankOver255_throwsTextSize() {
+            givenQuizWith(q2);
+
+            AppException e = assertThrows(
+                    AppException.class,
+                    () -> quizAttemptService.submitAttempt(
+                            USER_ID, ATTEMPT_ID, request(answer(q2.getId(), null, "a".repeat(256)))));
+            assertEquals(ErrorCode.ATTEMPT_ANSWER_TEXT_SIZE, e.getErrorCode());
+        }
+
         @Test
         void gradesAllTypes_savesAndReturnsSortedAnswers() {
             givenReadyQuiz();
@@ -377,7 +487,7 @@ class QuizAttemptServiceTest {
             assertEquals(NOW, started.getStartedAt());
             assertNotNull(started.getSubmittedAt());
             assertFalse(started.getSubmittedAt().isBefore(before.truncatedTo(ChronoUnit.MICROS)));
-            started.getAttemptAnswers().forEach(a -> assertSame(started, a.getAttempt()));
+            started.getObjectiveAnswers().forEach(a -> assertSame(started, a.getAttempt()));
 
             assertEquals(ATTEMPT_ID, response.getId());
             assertEquals(2, response.getCorrectCount());
@@ -767,7 +877,7 @@ class QuizAttemptServiceTest {
             when(quizAttemptRepository.findByQuizIdAndUserIdAndSubmittedAtIsNotNullOrderBySubmittedAtDescIdDesc(
                             QUIZ_ID, USER_ID))
                     .thenReturn(List.of(attempt(9L), attempt(8L)));
-            when(attemptAnswerRepository.findByAttemptIds(anyCollection()))
+            when(attemptObjectiveAnswerRepository.findByAttemptIds(anyCollection()))
                     .thenReturn(List.of(
                             savedAnswer(9L, 101L, 12L, null, true),
                             savedAnswer(8L, 101L, 11L, null, false),
@@ -775,7 +885,7 @@ class QuizAttemptServiceTest {
 
             QuizAttemptHistoryResponse response = quizAttemptService.getQuizAttempts(USER_ID, QUIZ_ID);
 
-            verify(attemptAnswerRepository).findByAttemptIds(List.of(9L, 8L));
+            verify(attemptObjectiveAnswerRepository).findByAttemptIds(List.of(9L, 8L));
             assertSame(quizResponse, response.getQuiz());
             assertEquals(2, response.getAttempts().size());
 
@@ -792,6 +902,25 @@ class QuizAttemptServiceTest {
         }
 
         @Test
+        void includesEssayOfEachAttempt() {
+            when(quizService.getQuizDetail(QUIZ_ID)).thenReturn(quizResponse);
+            when(quizAttemptRepository.findByQuizIdAndUserIdAndSubmittedAtIsNotNullOrderBySubmittedAtDescIdDesc(
+                            QUIZ_ID, USER_ID))
+                    .thenReturn(List.of(attempt(9L), attempt(8L)));
+            when(attemptSubjectiveAnswerRepository.findByAttemptIds(List.of(9L, 8L)))
+                    .thenReturn(List.of(savedEssay(9L, 102L, "Essay 9"), savedEssay(8L, 102L, "Essay 8")));
+
+            QuizAttemptHistoryResponse response = quizAttemptService.getQuizAttempts(USER_ID, QUIZ_ID);
+
+            for (AttemptResponse attempt : response.getAttempts()) {
+                AttemptAnswerResponse answer = attempt.getQuestions().get(1).getAnswer();
+                assertEquals("Essay " + attempt.getId(), answer.getAnswerText());
+                assertEquals(GradingStatus.PENDING, answer.getGradingStatus());
+                assertNull(answer.getIsCorrect());
+            }
+        }
+
+        @Test
         void noAttempts_throwsQuizNoAttempts_withoutLoadingAnswers() {
             when(quizAttemptRepository.findByQuizIdAndUserIdAndSubmittedAtIsNotNullOrderBySubmittedAtDescIdDesc(
                             QUIZ_ID, USER_ID))
@@ -802,7 +931,8 @@ class QuizAttemptServiceTest {
             assertEquals(ErrorCode.QUIZ_NO_ATTEMPTS, ex.getErrorCode());
             // Không trả đề kèm đáp án, không đọc câu trả lời
             verify(quizService, never()).getQuizDetail(any());
-            verify(attemptAnswerRepository, never()).findByAttemptIds(anyCollection());
+            verify(attemptObjectiveAnswerRepository, never()).findByAttemptIds(anyCollection());
+            verify(attemptSubjectiveAnswerRepository, never()).findByAttemptIds(anyCollection());
         }
 
         @Test
@@ -820,7 +950,44 @@ class QuizAttemptServiceTest {
         }
     }
 
+    // ===================== getAttempt =====================
+
+    @Nested
+    class GetAttempt {
+        @Test
+        void mergesObjectiveAndEssayAnswers() {
+            when(quizAttemptRepository.findByIdAndUserId(9L, USER_ID)).thenReturn(Optional.of(attempt(9L)));
+            when(passageService.getPassageResponses(QUIZ_ID, true))
+                    .thenReturn(List.of(PassageResponse.builder()
+                            .id(7L)
+                            .questions(List.of(
+                                    QuestionResponse.builder().id(101L).build(),
+                                    QuestionResponse.builder().id(104L).build()))
+                            .build()));
+            when(attemptObjectiveAnswerRepository.findByAttemptIds(List.of(9L)))
+                    .thenReturn(List.of(savedAnswer(9L, 101L, 12L, null, true)));
+            when(attemptSubjectiveAnswerRepository.findByAttemptIds(List.of(9L)))
+                    .thenReturn(List.of(savedEssay(9L, 104L, "My essay")));
+
+            AttemptResponse response = quizAttemptService.getAttempt(USER_ID, 9L);
+
+            List<AttemptQuestionResponse> questions =
+                    response.getPassages().getFirst().getQuestions();
+            assertTrue(questions.get(0).getAnswer().getIsCorrect());
+            assertNull(questions.get(0).getAnswer().getGradingStatus());
+            assertEquals("My essay", questions.get(1).getAnswer().getAnswerText());
+            assertEquals(GradingStatus.PENDING, questions.get(1).getAnswer().getGradingStatus());
+        }
+    }
+
     // ===================== Helpers =====================
+
+    static AttemptSubjectiveAnswer savedEssay(long attemptId, long questionId, String text) {
+        return AttemptSubjectiveAnswer.builder()
+                .id(new AttemptAnswerId(attemptId, questionId))
+                .answerText(text)
+                .build();
+    }
 
     Question question(long id, int position, QuestionType type, String correctText, Option... options) {
         Question question = Question.builder()
@@ -863,8 +1030,9 @@ class QuizAttemptServiceTest {
                 .build();
     }
 
-    static AttemptAnswer savedAnswer(long attemptId, long questionId, Long optionId, String text, boolean correct) {
-        return AttemptAnswer.builder()
+    static AttemptObjectiveAnswer savedAnswer(
+            long attemptId, long questionId, Long optionId, String text, boolean correct) {
+        return AttemptObjectiveAnswer.builder()
                 .id(new AttemptAnswerId(attemptId, questionId))
                 .selectedOption(
                         optionId == null ? null : Option.builder().id(optionId).build())

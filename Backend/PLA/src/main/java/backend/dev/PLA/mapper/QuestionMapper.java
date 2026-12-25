@@ -58,8 +58,11 @@ public class QuestionMapper {
         return builder.build();
     }
 
-    // SINGLE_CHOICE: 2-6 đáp án và đúng 1 đáp án đúng; FILL_BLANK: có correctText
+    // SINGLE_CHOICE: 2-6 đáp án và đúng 1 đáp án đúng; FILL_BLANK: có correctText; ESSAY: không cần đáp án
     static boolean isComplete(QuestionType type, String correctText, List<Option> options) {
+        if (type == QuestionType.ESSAY) {
+            return true;
+        }
         if (type == QuestionType.FILL_BLANK) {
             return correctText != null && !correctText.isBlank();
         }

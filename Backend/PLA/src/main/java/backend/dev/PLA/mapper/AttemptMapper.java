@@ -8,7 +8,8 @@ import backend.dev.PLA.dto.response.quiz.PassageResponse;
 import backend.dev.PLA.dto.response.quiz.QuestionResponse;
 import backend.dev.PLA.dto.response.quiz.RefResponse;
 import backend.dev.PLA.dto.response.quiz.SkillRefResponse;
-import backend.dev.PLA.entities.quiz.AttemptAnswer;
+import backend.dev.PLA.entities.quiz.AttemptObjectiveAnswer;
+import backend.dev.PLA.entities.quiz.AttemptSubjectiveAnswer;
 import backend.dev.PLA.entities.quiz.Quiz;
 import backend.dev.PLA.entities.quiz.QuizAttempt;
 import backend.dev.PLA.entities.quiz.Skill;
@@ -58,8 +59,11 @@ public class AttemptMapper {
      * questionId. Câu không có câu trả lời thì answer = null.
      */
     public static AttemptResponse toAttemptHistoryResponse(
-            QuizAttempt attempt, List<QuestionResponse> questions, List<AttemptAnswer> answers) {
-        Map<Long, AttemptAnswerResponse> answerByQuestion = answersByQuestion(attempt, answers);
+            QuizAttempt attempt,
+            List<QuestionResponse> questions,
+            List<AttemptObjectiveAnswer> answers,
+            List<AttemptSubjectiveAnswer> subjectiveAnswers) {
+        Map<Long, AttemptAnswerResponse> answerByQuestion = answersByQuestion(attempt, answers, subjectiveAnswers);
         AttemptResponse response = toAttemptResponse(attempt);
         response.setQuestions(pairWithAnswers(questions, answerByQuestion));
         return response;
@@ -70,8 +74,11 @@ public class AttemptMapper {
      * mỗi câu ghép với câu trả lời của lượt làm theo questionId. Câu không có câu trả lời thì answer = null.
      */
     public static AttemptResponse toAttemptDetailResponse(
-            QuizAttempt attempt, List<PassageResponse> passages, List<AttemptAnswer> answers) {
-        Map<Long, AttemptAnswerResponse> answerByQuestion = answersByQuestion(attempt, answers);
+            QuizAttempt attempt,
+            List<PassageResponse> passages,
+            List<AttemptObjectiveAnswer> answers,
+            List<AttemptSubjectiveAnswer> subjectiveAnswers) {
+        Map<Long, AttemptAnswerResponse> answerByQuestion = answersByQuestion(attempt, answers, subjectiveAnswers);
         AttemptResponse response = toAttemptResponse(attempt);
         response.setPassages(passages.stream()
                 .map(passage -> {
@@ -90,10 +97,19 @@ public class AttemptMapper {
         return response;
     }
 
+    // Mỗi câu hỏi chỉ nằm ở một trong hai bảng câu trả lời, tuỳ loại câu
     private static Map<Long, AttemptAnswerResponse> answersByQuestion(
-            QuizAttempt attempt, List<AttemptAnswer> answers) {
+            QuizAttempt attempt,
+            List<AttemptObjectiveAnswer> answers,
+            List<AttemptSubjectiveAnswer> subjectiveAnswers) {
         Map<Long, AttemptAnswerResponse> answerByQuestion = new HashMap<>();
-        for (AttemptAnswer answer : answers) {
+        for (AttemptObjectiveAnswer answer : answers) {
+            if (!Objects.equals(answer.getId().getAttemptId(), attempt.getId())) {
+                continue;
+            }
+            answerByQuestion.put(answer.getId().getQuestionId(), toAttemptAnswerResponse(answer));
+        }
+        for (AttemptSubjectiveAnswer answer : subjectiveAnswers) {
             if (!Objects.equals(answer.getId().getAttemptId(), attempt.getId())) {
                 continue;
             }
@@ -109,7 +125,16 @@ public class AttemptMapper {
                 .toList();
     }
 
-    public static AttemptAnswerResponse toAttemptAnswerResponse(AttemptAnswer answer) {
+    public static AttemptAnswerResponse toAttemptAnswerResponse(AttemptSubjectiveAnswer answer) {
+        return AttemptAnswerResponse.builder()
+                .attemptId(answer.getId().getAttemptId())
+                .questionId(answer.getId().getQuestionId())
+                .answerText(answer.getAnswerText())
+                .gradingStatus(answer.getGradingStatus())
+                .build();
+    }
+
+    public static AttemptAnswerResponse toAttemptAnswerResponse(AttemptObjectiveAnswer answer) {
         return AttemptAnswerResponse.builder()
                 .attemptId(answer.getId().getAttemptId())
                 .questionId(answer.getId().getQuestionId())

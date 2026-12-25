@@ -12,8 +12,8 @@ import backend.dev.PLA.dto.response.quiz.AttemptQuestionResponse;
 import backend.dev.PLA.dto.response.quiz.AttemptResponse;
 import backend.dev.PLA.dto.response.quiz.PassageResponse;
 import backend.dev.PLA.dto.response.quiz.QuestionResponse;
-import backend.dev.PLA.entities.quiz.AttemptAnswer;
 import backend.dev.PLA.entities.quiz.AttemptAnswerId;
+import backend.dev.PLA.entities.quiz.AttemptObjectiveAnswer;
 import backend.dev.PLA.entities.quiz.Option;
 import backend.dev.PLA.entities.quiz.Quiz;
 import backend.dev.PLA.entities.quiz.QuizAttempt;
@@ -46,8 +46,9 @@ class AttemptMapperTest {
             .totalQuestions(3)
             .build();
 
-    private AttemptAnswer answer(long attemptId, long questionId, Long optionId, String text, boolean correct) {
-        return AttemptAnswer.builder()
+    private AttemptObjectiveAnswer answer(
+            long attemptId, long questionId, Long optionId, String text, boolean correct) {
+        return AttemptObjectiveAnswer.builder()
                 .id(new AttemptAnswerId(attemptId, questionId))
                 .selectedOption(
                         optionId == null ? null : Option.builder().id(optionId).build())
@@ -166,7 +167,8 @@ class AttemptMapperTest {
                         answer(3, 16, null, "goes", true),
                         answer(3, 15, 31L, null, false),
                         // Câu trả lời của lượt khác phải bị bỏ qua
-                        answer(99, 17, 40L, null, true)));
+                        answer(99, 17, 40L, null, true)),
+                List.of());
 
         List<AttemptQuestionResponse> questions = response.getQuestions();
         assertEquals(3, questions.size());
@@ -181,7 +183,7 @@ class AttemptMapperTest {
     @Test
     void toAttemptHistoryResponse_noAnswers_allAnswersNull() {
         AttemptResponse response = AttemptMapper.toAttemptHistoryResponse(
-                attempt, List.of(QuestionResponse.builder().id(15L).build()), List.of());
+                attempt, List.of(QuestionResponse.builder().id(15L).build()), List.of(), List.of());
 
         assertEquals(1, response.getQuestions().size());
         assertNull(response.getQuestions().get(0).getAnswer());
@@ -217,7 +219,8 @@ class AttemptMapperTest {
                         answer(3, 16, null, "goes", true),
                         answer(3, 15, 31L, null, false),
                         // Câu trả lời của lượt khác phải bị bỏ qua
-                        answer(99, 17, 40L, null, true)));
+                        answer(99, 17, 40L, null, true)),
+                List.of());
 
         assertNull(response.getQuestions());
         assertEquals(3L, response.getId());
@@ -249,7 +252,7 @@ class AttemptMapperTest {
         PassageResponse empty =
                 PassageResponse.builder().id(7L).position((short) 1).build();
 
-        AttemptResponse response = AttemptMapper.toAttemptDetailResponse(attempt, List.of(empty), List.of());
+        AttemptResponse response = AttemptMapper.toAttemptDetailResponse(attempt, List.of(empty), List.of(), List.of());
 
         assertEquals(1, response.getPassages().size());
         assertTrue(response.getPassages().get(0).getQuestions().isEmpty());

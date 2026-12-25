@@ -1,5 +1,6 @@
 using Frontend.DTO;
 using Frontend.DTO.Quiz;
+using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Windows;
 using System.Windows.Input;
@@ -17,14 +18,8 @@ namespace Frontend.ViewModel.LearnWithAI
         private QuizSetupViewModel? _generatingSetup;
 
         #region Form theo kỹ năng
-        private QuizSetupViewModel? _listening;
-        public QuizSetupViewModel? Listening { get => _listening; private set => SetProperty(ref _listening, value); }
-
-        private QuizSetupViewModel? _reading;
-        public QuizSetupViewModel? Reading { get => _reading; private set => SetProperty(ref _reading, value); }
-
-        private QuizSetupViewModel? _grammar;
-        public QuizSetupViewModel? Grammar { get => _grammar; private set => SetProperty(ref _grammar, value); }
+        // Mỗi kỹ năng máy chủ trả về là một form, giữ đúng thứ tự của GET /skills
+        public ObservableCollection<QuizSetupViewModel> Skills { get; } = new();
 
         private QuizSetupViewModel? _currentSkill;
         public QuizSetupViewModel? CurrentSkill
@@ -32,18 +27,12 @@ namespace Frontend.ViewModel.LearnWithAI
             get => _currentSkill;
             set
             {
-                if (SetProperty(ref _currentSkill, value))
-                {
-                    OnPropertyChanged(nameof(IsListeningSelected));
-                    OnPropertyChanged(nameof(IsReadingSelected));
-                    OnPropertyChanged(nameof(IsGrammarSelected));
-                }
+                var previous = _currentSkill;
+                if (!SetProperty(ref _currentSkill, value)) return;
+                if (previous != null) previous.IsSelected = false;
+                if (value != null) value.IsSelected = true;
             }
         }
-
-        public bool IsListeningSelected => CurrentSkill != null && CurrentSkill == Listening;
-        public bool IsReadingSelected => CurrentSkill != null && CurrentSkill == Reading;
-        public bool IsGrammarSelected => CurrentSkill != null && CurrentSkill == Grammar;
         #endregion
 
         #region Trạng thái tải
@@ -78,18 +67,14 @@ namespace Frontend.ViewModel.LearnWithAI
         public bool IsSetupVisible => Screen == null;
         #endregion
 
-        public ICommand ShowListeningCommand { get; }
-        public ICommand ShowReadingCommand { get; }
-        public ICommand ShowGrammarCommand { get; }
+        public ICommand SelectSkillCommand { get; }
         public ICommand ReloadCommand { get; }
         public ICommand PracticeDueCommand { get; }
 
 
         public LearnWithAIViewModel()
         {
-            ShowListeningCommand = new RelayCommand(_ => CurrentSkill = Listening, _ => Listening != null);
-            ShowReadingCommand = new RelayCommand(_ => CurrentSkill = Reading, _ => Reading != null);
-            ShowGrammarCommand = new RelayCommand(_ => CurrentSkill = Grammar, _ => Grammar != null);
+            SelectSkillCommand = new RelayCommand(p => { if (p is QuizSetupViewModel s) CurrentSkill = s; });
             ReloadCommand = new RelayCommand(async _ => { _loaded = false; await LoadAsync(); }, _ => !IsLoading);
             PracticeDueCommand = new RelayCommand(_ => PracticeDue(), _ => HasDueTopic);
             DismissNoticeCommand = new RelayCommand(_ => Notice = "");
@@ -117,23 +102,17 @@ namespace Frontend.ViewModel.LearnWithAI
                     return;
                 }
 
-                // Lấy dạng bài kèm id thật từ GET /skills/{id}/formats (Grammar không có dạng bài)
-                foreach (var skill in result.Data.Where(s => !string.Equals(s.Code, "GRAMMAR", StringComparison.OrdinalIgnoreCase)))
+                // Lấy dạng bài kèm id thật từ GET /skills/{id}/formats (kỹ năng không có dạng bài thì trả rỗng)
+                foreach (var skill in result.Data)
                 {
                     var formats = await QuizApi.GetFormatsAsync(skill.Id);
                     if (formats.IsSuccess && formats.Data != null) skill.Formats = formats.Data;
                 }
 
-                QuizSetupViewModel? Make(string code)
-                {
-                    var skill = result.Data.FirstOrDefault(s => string.Equals(s.Code, code, StringComparison.OrdinalIgnoreCase));
-                    return skill == null ? null : new QuizSetupViewModel(skill, GenerateAsync, () => _generatingSetup != null, CancelWait);
-                }
-
-                Listening = Make("LISTENING");
-                Reading = Make("READING");
-                Grammar = Make("GRAMMAR");
-                CurrentSkill = Listening ?? Reading ?? Grammar;
+                Skills.Clear();
+                foreach (var skill in result.Data)
+                    Skills.Add(new QuizSetupViewModel(skill, GenerateAsync, () => _generatingSetup != null, CancelWait));
+                CurrentSkill = Skills.FirstOrDefault();
 
                 if (CurrentSkill == null) LoadError = "Máy chủ chưa có kỹ năng nào để luyện.";
                 else _loaded = true;
@@ -182,8 +161,7 @@ namespace Frontend.ViewModel.LearnWithAI
         // Mở form tạo đề của kỹ năng đó với chủ đề chọn sẵn (dùng cả từ lịch ôn ở Màn hình chính)
         public void PracticeTopic(long? skillId, long topicId)
         {
-            var setup = new[] { Listening, Reading, Grammar }
-                .FirstOrDefault(s => s != null && s.SkillId == skillId);
+            var setup = Skills.FirstOrDefault(s => s.SkillId == skillId);
             if (setup == null) return;
             CurrentSkill = setup;
             setup.SelectTopicById(topicId);

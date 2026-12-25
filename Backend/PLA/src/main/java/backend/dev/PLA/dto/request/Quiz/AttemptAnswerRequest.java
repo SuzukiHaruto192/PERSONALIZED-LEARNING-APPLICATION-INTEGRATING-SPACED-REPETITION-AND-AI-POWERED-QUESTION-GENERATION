@@ -23,7 +23,7 @@ public class AttemptAnswerRequest {
     @Schema(example = "31", nullable = true, description = "Chỉ dùng cho câu SINGLE_CHOICE")
     Long optionId;
 
-    @Size(max = 255, message = "ATTEMPT_ANSWER_TEXT_SIZE")
-    @Schema(example = "goes", nullable = true, description = "Chỉ dùng cho câu FILL_BLANK")
+    @Size(max = 2000, message = "ATTEMPT_ANSWER_TEXT_SIZE")
+    @Schema(example = "goes", nullable = true, description = "Chỉ dùng cho câu FILL_BLANK and ESSAY")
     String answerText;
 }

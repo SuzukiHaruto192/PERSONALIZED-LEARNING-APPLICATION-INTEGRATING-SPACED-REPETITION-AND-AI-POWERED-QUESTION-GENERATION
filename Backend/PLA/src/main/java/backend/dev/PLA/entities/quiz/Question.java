@@ -53,5 +53,8 @@ public class Question {
     private List<Option> options;
 
     @OneToMany(mappedBy = "question", fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)
-    private List<AttemptAnswer> attemptAnswers;
+    private List<AttemptObjectiveAnswer> objectiveAnswers;
+
+    @OneToMany(mappedBy = "question", fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<AttemptSubjectiveAnswer> subjectiveAnswers;
 }

@@ -125,6 +125,15 @@ class QuizOutputValidatorTest {
     }
 
     @Test
+    void essay_isRejectedEvenWithValidOptions() {
+        List<String> questions = repeat(FILL_OK, QUESTION_COUNT - 1);
+        questions.add(SINGLE_OK.replace("SINGLE_CHOICE", "ESSAY"));
+        assertThat(errorsOf(quiz(passage(questions))))
+                .containsExactly("passages[0].questions[" + (QUESTION_COUNT - 1)
+                        + "].type phải là SINGLE_CHOICE hoặc FILL_BLANK.");
+    }
+
+    @Test
     void singleChoiceTooFewOptionsAndDuplicate_throws() {
         String bad = """
                 {"type":"SINGLE_CHOICE","content":"Q","options":[

@@ -116,7 +116,7 @@ class QuizAttemptControllerIntegrationTest {
         void deletesOnlyOldUnsubmittedAttempts_withTheirAnswers() throws Exception {
             long oldInProgress = insertAttempt(userA, "now() - interval '8 days'", null);
             jdbc.update(
-                    "INSERT INTO attempt_answers (attempt_id, question_id, selected_option_id, is_correct)"
+                    "INSERT INTO attempt_objective_answers (attempt_id, question_id, selected_option_id, is_correct)"
                             + " VALUES (?, ?, ?, false)",
                     oldInProgress,
                     q1,
@@ -128,7 +128,7 @@ class QuizAttemptControllerIntegrationTest {
 
             List<Long> left = jdbc.queryForList("SELECT id FROM quiz_attempts ORDER BY id", Long.class);
             assertEquals(List.of(recentInProgress, oldSubmitted), left);
-            assertEquals(0, count("attempt_answers"));
+            assertEquals(0, count("attempt_objective_answers"));
         }
 
         @Test
@@ -540,7 +540,7 @@ class QuizAttemptControllerIntegrationTest {
                             jsonPath("$.data.passages[0].questions[2].answer").value(nullValue()));
 
             assertEquals(1, count("quiz_attempts"));
-            assertEquals(2, count("attempt_answers"));
+            assertEquals(2, count("attempt_objective_answers"));
             assertEquals(userA, jdbc.queryForObject("SELECT user_id FROM quiz_attempts", Long.class));
         }
 
@@ -576,7 +576,7 @@ class QuizAttemptControllerIntegrationTest {
                     .andExpect(jsonPath("$.code").value(ErrorCode.ATTEMPT_ALREADY_SUBMITTED.getCode()));
             // Lần nộp thứ 2 không ghi đè kết quả
             assertEquals(1, jdbc.queryForObject("SELECT correct_count FROM quiz_attempts", Integer.class));
-            assertEquals(1, count("attempt_answers"));
+            assertEquals(1, count("attempt_objective_answers"));
         }
 
         @Test
@@ -684,7 +684,9 @@ class QuizAttemptControllerIntegrationTest {
             assertEquals(
                     "Goes    ON",
                     jdbc.queryForObject(
-                            "SELECT answer_text FROM attempt_answers WHERE question_id = ?", String.class, q2));
+                            "SELECT answer_text FROM attempt_objective_answers WHERE question_id = ?",
+                            String.class,
+                            q2));
         }
 
         @Test
@@ -694,14 +696,14 @@ class QuizAttemptControllerIntegrationTest {
                     .andExpect(status().isOk());
 
             Map<String, Object> single = jdbc.queryForMap(
-                    "SELECT selected_option_id, answer_text, is_correct FROM attempt_answers WHERE question_id = ?",
+                    "SELECT selected_option_id, answer_text, is_correct FROM attempt_objective_answers WHERE question_id = ?",
                     q1);
             assertEquals(o2, ((Number) single.get("selected_option_id")).longValue());
             assertEquals(null, single.get("answer_text"));
             assertEquals(true, single.get("is_correct"));
 
             Map<String, Object> skipped = jdbc.queryForMap(
-                    "SELECT selected_option_id, answer_text, is_correct FROM attempt_answers WHERE question_id = ?",
+                    "SELECT selected_option_id, answer_text, is_correct FROM attempt_objective_answers WHERE question_id = ?",
                     q3);
             assertEquals(null, skipped.get("selected_option_id"));
             assertEquals(null, skipped.get("answer_text"));
@@ -716,7 +718,7 @@ class QuizAttemptControllerIntegrationTest {
 
         @Test
         void answerTextTooLong_returns400() throws Exception {
-            mockMvc.perform(submitReq(start(quizId, userA), body(answer(q2, null, "a".repeat(256))))
+            mockMvc.perform(submitReq(start(quizId, userA), body(answer(q2, null, "a".repeat(2001))))
                             .with(as(userA)))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.code").value(ErrorCode.INVALID_INPUT.getCode()))
@@ -798,7 +800,7 @@ class QuizAttemptControllerIntegrationTest {
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.code").value(errorCode.getCode()));
             assertEquals(0, countSubmitted());
-            assertEquals(0, count("attempt_answers"));
+            assertEquals(0, count("attempt_objective_answers"));
         }
     }
 
@@ -829,7 +831,7 @@ class QuizAttemptControllerIntegrationTest {
                     .andExpect(jsonPath("$.data.passages").doesNotExist());
 
             assertNotNull(draftColumn(attempt));
-            assertEquals(0, count("attempt_answers"));
+            assertEquals(0, count("attempt_objective_answers"));
 
             // Quay lại làm tiếp: POST start trả đúng lượt cũ kèm nháp
             mockMvc.perform(post("/api/v1/quizzes/{id}/attempts", quizId).with(as(userA)))
@@ -1326,6 +1328,31 @@ class QuizAttemptControllerIntegrationTest {
 
     @Nested
     class ById {
+        @Test
+        void essay_savedToSubjectiveTable_andReturnedByDetailAndHistory() throws Exception {
+            long essayQuiz = insertQuiz(userA, "READY", "Essay quiz");
+            long essay = insertQuestion(essayQuiz, 1, "ESSAY");
+            long attempt = submit(essayQuiz, body(answer(essay, null, "My essay")));
+
+            assertEquals(0, count("attempt_objective_answers"));
+            Map<String, Object> row = jdbc.queryForMap("SELECT * FROM attempt_subjective_answers");
+            assertEquals("My essay", row.get("answer_text"));
+            assertEquals("PENDING", row.get("grading_status"));
+            assertEquals(null, row.get("score"));
+
+            mockMvc.perform(get("/api/v1/quizzes/attempts/{id}", attempt).with(as(userA)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.score").value(nullValue()))
+                    .andExpect(jsonPath("$.data.passages[0].questions[0].answer.answerText")
+                            .value("My essay"))
+                    .andExpect(jsonPath("$.data.passages[0].questions[0].answer.gradingStatus")
+                            .value("PENDING"));
+            mockMvc.perform(get("/api/v1/quizzes/{id}/attempts", essayQuiz).with(as(userA)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.attempts[0].questions[0].answer.answerText")
+                            .value("My essay"));
+        }
+
         @Test
         void submitted_returnsSummaryAndPassagesWithQuestionsAndAnswers() throws Exception {
             submit(quizId, body(answer(q1, o1, null)));

@@ -106,6 +106,11 @@ class QuestionMapperTest {
     @Nested
     class IsComplete {
         @Test
+        void essay_needsNoAnswerKey() {
+            assertTrue(QuestionMapper.isComplete(QuestionType.ESSAY, null, List.of()));
+        }
+
+        @Test
         void singleChoice_needsAtLeastTwoOptionsAndExactlyOneCorrect() {
             List<Option> options = new ArrayList<>(List.of(option(1, "goes", true)));
             assertFalse(QuestionMapper.isComplete(QuestionType.SINGLE_CHOICE, null, options));

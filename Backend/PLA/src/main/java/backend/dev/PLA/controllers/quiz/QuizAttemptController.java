@@ -137,7 +137,7 @@ public class QuizAttemptController {
             - 1108 ATTEMPT_QUESTION_NOT_IN_QUIZ: questionId không thuộc quiz
             - 1109 ATTEMPT_QUESTION_DUPLICATED: một câu được trả lời 2 lần
             - 1110 ATTEMPT_OPTION_NOT_IN_QUESTION: optionId không thuộc câu hỏi
-            - 1111 ATTEMPT_ANSWER_TYPE_MISMATCH: SINGLE_CHOICE gửi answerText hoặc FILL_BLANK gửi optionId
+            - 1111 ATTEMPT_ANSWER_TYPE_MISMATCH: SINGLE_CHOICE gửi answerText hoặc FILL_BLANK / ESSAY gửi optionId
             """;
 
     static final String DRAFT_RESPONSE_EXAMPLE = """
@@ -174,7 +174,7 @@ public class QuizAttemptController {
             - 1108 ATTEMPT_QUESTION_NOT_IN_QUIZ: questionId không thuộc quiz
             - 1109 ATTEMPT_QUESTION_DUPLICATED: một câu xuất hiện 2 lần
             - 1110 ATTEMPT_OPTION_NOT_IN_QUESTION: optionId không thuộc câu hỏi
-            - 1111 ATTEMPT_ANSWER_TYPE_MISMATCH: SINGLE_CHOICE gửi answerText hoặc FILL_BLANK gửi optionId
+            - 1111 ATTEMPT_ANSWER_TYPE_MISMATCH: SINGLE_CHOICE gửi answerText hoặc FILL_BLANK / ESSAY gửi optionId
             """;
 
     QuizAttemptService quizAttemptService;
@@ -343,7 +343,8 @@ public class QuizAttemptController {
             description = "Chấm điểm và lưu câu trả lời cho lượt làm của user hiện tại (lấy từ token, không nhận "
                     + "userId từ body); submittedAt = giờ server lúc nộp. Mỗi lượt chỉ nộp được một lần. "
                     + "SINGLE_CHOICE gửi optionId, FILL_BLANK gửi answerText (so không phân biệt hoa thường / khoảng "
-                    + "trắng thừa), bỏ trống cả hai = bỏ qua câu. totalQuestions là tổng số câu của quiz. "
+                    + "trắng thừa), ESSAY gửi answerText (lưu chờ chấm, gradingStatus = PENDING, isCorrect = null; đề toàn "
+                    + "ESSAY thì correctCount và score = null), bỏ trống cả hai = bỏ qua câu. totalQuestions là tổng số câu của quiz. "
                     + "Response có passages[] (sắp theo position, kèm transcript), mỗi passage có questions[] = cặp "
                     + "{ question (kèm options và đáp án đúng), answer } sắp theo position (cùng shape với GET "
                     + "/api/v1/quizzes/attempts/{attemptId}); answer = null là câu không gửi lên. "

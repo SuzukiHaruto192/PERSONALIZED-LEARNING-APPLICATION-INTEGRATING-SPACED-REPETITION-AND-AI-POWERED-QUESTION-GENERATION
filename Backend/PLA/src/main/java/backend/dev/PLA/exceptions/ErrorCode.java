@@ -173,7 +173,7 @@ public enum ErrorCode {
     QUIZ_HAS_NO_QUESTIONS(1104, "Quiz chưa có câu hỏi nào, không thể làm bài", HttpStatus.CONFLICT),
     ATTEMPT_ANSWERS_EMPTY(1105, "Danh sách câu trả lời không được để trống", HttpStatus.BAD_REQUEST),
     ATTEMPT_QUESTION_ID_BLANK(1106, "id câu hỏi trong câu trả lời không được null", HttpStatus.BAD_REQUEST),
-    ATTEMPT_ANSWER_TEXT_SIZE(1107, "Câu điền tối đa 255 kí tự, bài viết tối đa 2000 kí tự", HttpStatus.BAD_REQUEST),
+    ATTEMPT_ANSWER_TEXT_SIZE(1107, "Câu điền tối đa 255 kí tự, bài viết tối đa 10000 kí tự", HttpStatus.BAD_REQUEST),
     ATTEMPT_QUESTION_NOT_IN_QUIZ(1108, "Câu hỏi không thuộc quiz này", HttpStatus.BAD_REQUEST),
     ATTEMPT_QUESTION_DUPLICATED(1109, "Một câu hỏi chỉ được trả lời một lần trong lượt làm", HttpStatus.BAD_REQUEST),
     ATTEMPT_OPTION_NOT_IN_QUESTION(1110, "Đáp án đã chọn không thuộc câu hỏi", HttpStatus.BAD_REQUEST),

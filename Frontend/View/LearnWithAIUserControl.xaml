@@ -295,12 +295,12 @@
                             <!-- Số câu + tên đề -->
                             <Grid Margin="0,18,0,0">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="320"/>
-                                    <ColumnDefinition Width="32"/>
+                                    <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*" MaxWidth="460"/>
                                 </Grid.ColumnDefinitions>
 
-                                <StackPanel>
+                                <StackPanel Width="320" Margin="0,0,32,0"
+                                            Visibility="{Binding CanChooseQuestionCount, Converter={StaticResource BoolToVis}}">
                                     <Grid>
                                         <TextBlock Text="Số câu hỏi" Style="{StaticResource FieldLabel}"/>
                                         <TextBlock HorizontalAlignment="Right" FontSize="13" Foreground="{StaticResource TextMuted}">
@@ -317,7 +317,7 @@
                                     </Grid>
                                 </StackPanel>
 
-                                <StackPanel Grid.Column="2">
+                                <StackPanel Grid.Column="1">
                                     <TextBlock Text="Tên đề" Style="{StaticResource FieldLabel}"/>
                                     <TextBox Style="{StaticResource InputBox}" MaxLength="200"
                                              Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}"/>

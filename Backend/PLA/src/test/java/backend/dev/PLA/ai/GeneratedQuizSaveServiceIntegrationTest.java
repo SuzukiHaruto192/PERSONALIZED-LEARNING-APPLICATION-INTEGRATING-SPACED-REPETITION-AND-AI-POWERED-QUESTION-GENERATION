@@ -310,6 +310,37 @@ class GeneratedQuizSaveServiceIntegrationTest {
     }
 
     @Test
+    void save_writingEssay_storesQuestionWithoutAnswers() {
+        Short writingId = jdbc.queryForObject("SELECT id FROM skills WHERE code = 'WRITING'", Short.class);
+        GeneratedQuestion essay = GeneratedQuestion.builder()
+                .type(QuestionType.ESSAY)
+                .content("To what extent do you agree or disagree?")
+                .explanation("Dàn ý ...")
+                .options(List.of())
+                .build();
+        GeneratedQuiz generated = GeneratedQuiz.builder()
+                .passages(List.of(new GeneratedPassage("Write at least 250 words.", List.of(essay))))
+                .build();
+        QuizRequest request = QuizRequest.builder()
+                .title("t")
+                .skillId(writingId)
+                .customTopic("Du lịch")
+                .build();
+
+        Long quizId = createAndFill(generated, request, (short) 3);
+
+        assertThat(status(quizId)).isEqualTo("READY");
+        assertThat(jdbc.queryForMap(
+                        "SELECT type, correct_text, explanation, (SELECT COUNT(*) FROM options o WHERE o.question_id = q.id)"
+                                + " AS option_count FROM questions q WHERE quiz_id = ?",
+                        quizId))
+                .containsEntry("type", "ESSAY")
+                .containsEntry("correct_text", null)
+                .containsEntry("explanation", "Dàn ý ...")
+                .containsEntry("option_count", 0L);
+    }
+
+    @Test
     void save_customTopic_storesCustomTopicWithoutTopicId() {
         GeneratedQuiz generated = GeneratedQuiz.builder()
                 .passages(List.of(new GeneratedPassage("Text", List.of(fill("Q ___")))))

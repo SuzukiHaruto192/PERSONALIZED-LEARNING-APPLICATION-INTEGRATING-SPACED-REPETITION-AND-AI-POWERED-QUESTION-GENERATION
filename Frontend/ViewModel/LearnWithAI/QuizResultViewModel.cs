@@ -5,7 +5,7 @@ using System.Windows.Input;
 
 namespace Frontend.ViewModel.LearnWithAI
 {
-    public enum AnswerState { Correct, Wrong, Skipped }
+    public enum AnswerState { Correct, Wrong, Skipped, Pending }     // Pending: bài viết chờ chấm
 
     public class ResultOptionViewModel
     {
@@ -23,7 +23,10 @@ namespace Frontend.ViewModel.LearnWithAI
         public int Number { get; init; }
         public string Content { get; init; } = "";
         public bool IsChoice { get; init; }
-        public bool IsFillBlank => !IsChoice;
+        public bool IsEssay { get; init; }
+        public bool IsFillBlank => !IsChoice && !IsEssay;
+        public int WordCount { get; init; }
+        public string EssayLabel => $"Bài viết của bạn ({WordCount} từ)";
         public List<ResultOptionViewModel> Options { get; init; } = new();
 
         public string UserAnswerText { get; init; } = "";
@@ -39,6 +42,7 @@ namespace Frontend.ViewModel.LearnWithAI
         {
             AnswerState.Correct => "Đúng",
             AnswerState.Wrong => "Sai",
+            AnswerState.Pending => "Chờ chấm",
             _ => "Bỏ qua"
         };
     }
@@ -111,7 +115,12 @@ namespace Frontend.ViewModel.LearnWithAI
         public string TopicText => Quiz.Topic?.Name ?? Quiz.CustomTopic ?? "";
 
         public double Score { get; }
-        public string ScoreText => Score.ToString("0.0", CultureInfo.InvariantCulture);
+        // Đề Writing: chưa có điểm, ẩn phần đúng / sai và hiện số từ
+        public bool IsWriting { get; }
+        public bool IsGraded => !IsWriting;
+        public int EssayWordCount { get; }
+        public string ScoreText => IsWriting ? "📝" : Score.ToString("0.0", CultureInfo.InvariantCulture);
+        public string ScoreCaption => IsWriting ? "Chờ chấm" : "/ 10 điểm";
         public double ScoreRatio => Math.Clamp(Score / 10.0, 0, 1);
         public int CorrectCount { get; }
         public int WrongCount { get; }
@@ -121,9 +130,11 @@ namespace Frontend.ViewModel.LearnWithAI
 
         // Good (≥ 7.5), Fair (≥ 5), Poor
         public string Level => Score >= 7.5 ? "Good" : Score >= 5 ? "Fair" : "Poor";
-        public string VerdictText => Score >= 9 ? "Xuất sắc!" : Score >= 7.5 ? "Làm tốt lắm!" : Score >= 5 ? "Khá ổn, cố thêm chút nữa!" : "Cần ôn lại chủ đề này";
+        public string VerdictText => IsWriting ? "Đã nộp bài viết!" : Score >= 9 ? "Xuất sắc!" : Score >= 7.5 ? "Làm tốt lắm!" : Score >= 5 ? "Khá ổn, cố thêm chút nữa!" : "Cần ôn lại chủ đề này";
 
-        public string ProgressNote => Quiz.Topic != null
+        public string ProgressNote => IsWriting
+            ? "Bài viết chưa được chấm điểm nên lịch ôn tập chưa thay đổi. Bạn xem gợi ý làm bài bên dưới nhé."
+            : Quiz.Topic != null
             ? $"Đã cập nhật lịch ôn tập cho chủ đề \"{Quiz.Topic.Name}\"."
             : "Đề dùng chủ đề tự nhập nên không cập nhật lịch ôn tập.";
 
@@ -189,7 +200,9 @@ namespace Frontend.ViewModel.LearnWithAI
             TotalCount = attempt.TotalQuestions ?? all.Count;
             CorrectCount = attempt.CorrectCount ?? all.Count(q => q.State == AnswerState.Correct);
             SkippedCount = all.Count(q => q.State == AnswerState.Skipped);
-            WrongCount = Math.Max(0, TotalCount - CorrectCount - SkippedCount);
+            IsWriting = all.Count > 0 && all.All(q => q.IsEssay);
+            EssayWordCount = all.Sum(q => q.WordCount);
+            WrongCount = Math.Max(0, TotalCount - CorrectCount - SkippedCount - all.Count(q => q.State == AnswerState.Pending));
             Score = attempt.Score ?? (TotalCount == 0 ? 0 : Math.Round(CorrectCount * 10.0 / TotalCount, 1));
 
             DurationText = attempt.StartedAt is DateTimeOffset start && attempt.SubmittedAt is DateTimeOffset end && end >= start
@@ -207,7 +220,8 @@ namespace Frontend.ViewModel.LearnWithAI
 
         private static ResultQuestionViewModel BuildQuestion(QuestionDto q, AttemptAnswerDto? answer, int number)
         {
-            bool isChoice = q.Type != QuestionDto.FillBlank;
+            bool isEssay = q.Type == QuestionDto.Essay;
+            bool isChoice = !isEssay && q.Type != QuestionDto.FillBlank;
             var options = q.Options.OrderBy(o => o.Position).Select((o, i) => new ResultOptionViewModel
             {
                 Label = ((char)('A' + i)).ToString(),
@@ -217,7 +231,7 @@ namespace Frontend.ViewModel.LearnWithAI
             }).ToList();
 
             bool answered = answer != null && (answer.SelectedOptionId != null || !string.IsNullOrWhiteSpace(answer.AnswerText));
-            var state = !answered ? AnswerState.Skipped : answer!.IsCorrect == true ? AnswerState.Correct : AnswerState.Wrong;
+            var state = !answered ? AnswerState.Skipped : isEssay ? AnswerState.Pending : answer!.IsCorrect == true ? AnswerState.Correct : AnswerState.Wrong;
 
             string userText = isChoice
                 ? options.FirstOrDefault(o => o.IsChosen) is { } chosen ? $"{chosen.Label}. {chosen.Content}" : ""
@@ -228,6 +242,8 @@ namespace Frontend.ViewModel.LearnWithAI
                 Number = number,
                 Content = q.Content,
                 IsChoice = isChoice,
+                IsEssay = isEssay,
+                WordCount = isEssay ? EssayText.CountWords(answer?.AnswerText) : 0,
                 Options = options,
                 UserAnswerText = userText == "" ? "(bỏ trống)" : userText,
                 CorrectText = q.CorrectText ?? "",

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import backend.dev.PLA.dto.ai.GeneratedQuiz;
+import backend.dev.PLA.enums.QuestionType;
 import backend.dev.PLA.exceptions.AiOutputInvalidException;
 import backend.dev.PLA.services.ai.AiQuizRules;
 import backend.dev.PLA.services.ai.QuizOutputValidator;
@@ -49,7 +50,7 @@ class QuizOutputValidatorTest {
 
     private List<String> errorsOf(String json) {
         try {
-            validator.validate(json, QUESTION_COUNT);
+            validator.validate(json, QUESTION_COUNT, false);
         } catch (AiOutputInvalidException e) {
             return e.getErrors();
         }
@@ -58,7 +59,8 @@ class QuizOutputValidatorTest {
 
     @Test
     void validQuiz_returnsParsedObject() {
-        GeneratedQuiz quiz = validator.validate(quiz(passage(repeat(SINGLE_OK, QUESTION_COUNT))), QUESTION_COUNT);
+        GeneratedQuiz quiz =
+                validator.validate(quiz(passage(repeat(SINGLE_OK, QUESTION_COUNT))), QUESTION_COUNT, false);
         assertThat(quiz.getPassages().get(0).getQuestions()).hasSize(QUESTION_COUNT);
         assertThat(quiz.getPassages().get(0).getQuestions().get(0).getOptions()).hasSize(3);
     }
@@ -66,25 +68,27 @@ class QuizOutputValidatorTest {
     @Test
     void questionCountFollowsRequestedCount() {
         assertThat(validator
-                        .validate(quiz(passage(repeat(SINGLE_OK, 40))), 40)
+                        .validate(quiz(passage(repeat(SINGLE_OK, 40))), 40, false)
                         .getPassages()
                         .get(0)
                         .getQuestions())
                 .hasSize(40);
-        assertThatThrownBy(() -> validator.validate(quiz(passage(repeat(SINGLE_OK, 20))), 40))
+        assertThatThrownBy(() -> validator.validate(quiz(passage(repeat(SINGLE_OK, 20))), 40, false))
                 .isInstanceOf(AiOutputInvalidException.class);
     }
 
     @Test
     void questionCountSummedAcrossPassages() {
         GeneratedQuiz quiz = validator.validate(
-                quiz(passage(repeat(SINGLE_OK, QUESTION_COUNT - 1)), passage(repeat(FILL_OK, 1))), QUESTION_COUNT);
+                quiz(passage(repeat(SINGLE_OK, QUESTION_COUNT - 1)), passage(repeat(FILL_OK, 1))),
+                QUESTION_COUNT,
+                false);
         assertThat(quiz.getPassages()).hasSize(2);
     }
 
     @Test
     void notJson_throwsWithParseError() {
-        assertThatThrownBy(() -> validator.validate("hello", QUESTION_COUNT))
+        assertThatThrownBy(() -> validator.validate("hello", QUESTION_COUNT, false))
                 .isInstanceOf(AiOutputInvalidException.class)
                 .hasMessageContaining("Không parse được JSON");
     }
@@ -131,6 +135,30 @@ class QuizOutputValidatorTest {
         assertThat(errorsOf(quiz(passage(questions))))
                 .containsExactly("passages[0].questions[" + (QUESTION_COUNT - 1)
                         + "].type phải là SINGLE_CHOICE hoặc FILL_BLANK.");
+    }
+
+    private static final String ESSAY_OK =
+            "{\"type\":\"ESSAY\",\"content\":\"To what extent do you agree or disagree?\",\"explanation\":\""
+                    + EXPLANATION + "\",\"options\":[]}";
+
+    @Test
+    void writing_acceptsEssay() {
+        GeneratedQuiz quiz = validator.validate(quiz(passage(List.of(ESSAY_OK))), 1, true);
+        assertThat(quiz.getPassages().get(0).getQuestions().get(0).getType()).isEqualTo(QuestionType.ESSAY);
+    }
+
+    @Test
+    void writing_rejectsOtherTypes_andEssayWithAnswers() {
+        String withAnswers = ESSAY_OK.replace(
+                "\"options\":[]", "\"correctText\":\"x\",\"options\":[{\"content\":\"a\",\"isCorrect\":true}]");
+        assertThatThrownBy(() -> validator.validate(quiz(passage(List.of(FILL_OK, withAnswers))), 2, true))
+                .isInstanceOfSatisfying(
+                        AiOutputInvalidException.class,
+                        e -> assertThat(e.getErrors())
+                                .containsExactly(
+                                        "passages[0].questions[0].type phải là ESSAY.",
+                                        "passages[0].questions[1]: ESSAY phải để correctText=null.",
+                                        "passages[0].questions[1]: ESSAY phải có options=[]."));
     }
 
     @Test
@@ -210,7 +238,7 @@ class QuizOutputValidatorTest {
                 + ",\"options\":[{\"content\":\"go\",\"isCorrect\":false},"
                 + "{\"content\":\"goes\",\"isCorrect\":true},{\"content\":\"going\",\"isCorrect\":false}]}");
 
-        GeneratedQuiz quiz = validator.validate(quiz(passage(questions)), QUESTION_COUNT);
+        GeneratedQuiz quiz = validator.validate(quiz(passage(questions)), QUESTION_COUNT, false);
 
         assertThat(quiz.getPassages()
                         .get(0)

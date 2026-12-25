@@ -33,6 +33,7 @@ namespace Frontend.View
                 TestType.Listening => "🎧",
                 TestType.Reading => "📖",
                 TestType.Grammar => "✏",
+                TestType.Writing => "📝",
                 _ => ""
             };
 

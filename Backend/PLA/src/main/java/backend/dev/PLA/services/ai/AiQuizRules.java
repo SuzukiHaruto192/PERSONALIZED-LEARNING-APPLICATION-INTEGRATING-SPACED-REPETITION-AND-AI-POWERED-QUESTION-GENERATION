@@ -23,6 +23,8 @@ public final class AiQuizRules {
     public static final int EXPLANATION_MIN_LENGTH = 60;
     /** Ký hiệu chỗ trống bắt buộc trong content của câu FILL_BLANK. */
     public static final String BLANK_MARKER = "___";
+    /** Số câu của đề Writing: mỗi đề một bài viết, không dùng QuizRequest.questionCount (20-40 câu). */
+    public static final int ESSAY_QUESTION_COUNT = 1;
 
     private AiQuizRules() {}
 
@@ -34,6 +36,16 @@ public final class AiQuizRules {
     /** Listening cần audio cho từng đoạn văn (TTS). */
     public static boolean needsAudio(String skillCode) {
         return "LISTENING".equalsIgnoreCase(skillCode);
+    }
+
+    /** Writing: mọi câu là ESSAY, không có đáp án cố định. */
+    public static boolean isEssay(String skillCode) {
+        return "WRITING".equalsIgnoreCase(skillCode);
+    }
+
+    /** Số câu AI phải sinh: Writing cố định, kỹ năng khác theo người dùng chọn. */
+    public static int questionCountFor(String skillCode, int requested) {
+        return isEssay(skillCode) ? ESSAY_QUESTION_COUNT : requested;
     }
 
     /** Chuẩn hoá để so trùng: bỏ khoảng trắng thừa, không phân biệt hoa thường. */

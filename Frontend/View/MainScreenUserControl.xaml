@@ -384,12 +384,24 @@
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
                                         <TextBlock VerticalAlignment="Bottom">
-                                            <Run Text="{Binding ScoreText, Mode=OneWay}" FontSize="28" FontWeight="Bold"
-                                                 Foreground="{Binding ScoreForeground}"/><Run Text=" /10" FontSize="13"
+                                            <Run Text="{Binding ScoreText, Mode=OneWay}" FontWeight="Bold"
+                                                 Foreground="{Binding ScoreForeground}">
+                                                <Run.Style>
+                                                    <Style TargetType="Run">
+                                                        <Setter Property="FontSize" Value="28"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding HasScore}" Value="False">
+                                                                <Setter Property="FontSize" Value="18"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Run.Style>
+                                            </Run><Run Text="{Binding ScoreUnit, Mode=OneWay}" FontSize="13"
                                                  Foreground="{StaticResource TextMuted}"/>
                                         </TextBlock>
                                         <StackPanel Grid.Column="1" Margin="14,0,8,4" VerticalAlignment="Bottom">
                                             <TextBlock Text="{Binding CorrectText, StringFormat='✓ {0}'}" FontSize="12.5"
+                                                       Visibility="{Binding HasCorrectText, Converter={StaticResource BoolToVis}}"
                                                        Foreground="{StaticResource PrimaryMid}" TextTrimming="CharacterEllipsis"/>
                                             <TextBlock Text="{Binding DurationSeconds, StringFormat='⏱ {0}'}" FontSize="12.5"
                                                        Foreground="{StaticResource TextMuted}"/>

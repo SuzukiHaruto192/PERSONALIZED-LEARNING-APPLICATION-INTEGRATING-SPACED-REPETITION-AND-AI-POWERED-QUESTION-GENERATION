@@ -1,6 +1,7 @@
 using Frontend.DTO;
 using Frontend.DTO.Quiz;
 using System.Collections.ObjectModel;
+using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Threading;
@@ -24,6 +25,23 @@ namespace Frontend.ViewModel.LearnWithAI
         public bool IsSelected { get => _isSelected; set => SetProperty(ref _isSelected, value); }
     }
 
+    // Đếm từ trong bài viết và đọc số từ tối thiểu trong chỉ dẫn ("Write at least 250 words.")
+    public static partial class EssayText
+    {
+        [GeneratedRegex(@"\S*[\p{L}\p{N}]\S*")]
+        private static partial Regex WordRegex();
+
+        [GeneratedRegex(@"at\s+least\s+(\d{1,4})\s+words", RegexOptions.IgnoreCase)]
+        private static partial Regex MinWordsRegex();
+
+        // Đếm theo khoảng trắng như IELTS: "don't", "well-known" là một từ; dấu gạch đứng riêng không tính
+        public static int CountWords(string? text) => string.IsNullOrWhiteSpace(text) ? 0 : WordRegex().Count(text);
+
+        // 0 = chỉ dẫn không ghi số từ
+        public static int MinWords(string? instruction)
+            => MinWordsRegex().Match(instruction ?? "") is { Success: true } m ? int.Parse(m.Groups[1].Value) : 0;
+    }
+
     // Một câu hỏi trong lúc làm bài
     public class QuestionViewModel : BaseViewModel
     {
@@ -33,7 +51,8 @@ namespace Frontend.ViewModel.LearnWithAI
         public int Number { get; }               // số thứ tự trên toàn đề
         public PassageViewModel Passage { get; }
         public bool IsChoice { get; }
-        public bool IsFillBlank => !IsChoice;
+        public bool IsEssay { get; }
+        public bool IsFillBlank => !IsChoice && !IsEssay;
         public string Content { get; }
         public List<OptionViewModel> Options { get; }
 
@@ -52,7 +71,9 @@ namespace Frontend.ViewModel.LearnWithAI
             Id = dto.Id;
             Number = number;
             Passage = passage;
-            IsChoice = dto.Type != QuestionDto.FillBlank;
+            IsEssay = dto.Type == QuestionDto.Essay;
+            IsChoice = !IsEssay && dto.Type != QuestionDto.FillBlank;
+            MinWords = IsEssay ? EssayText.MinWords(passage.Content) : 0;
             Content = dto.Content;
             Options = dto.Options.OrderBy(o => o.Position).Select((o, i) => new OptionViewModel(o, i)).ToList();
 
@@ -87,8 +108,33 @@ namespace Frontend.ViewModel.LearnWithAI
         public string AnswerText
         {
             get => _answerText;
-            set { if (SetProperty(ref _answerText, value)) NotifyAnswer(); }
+            set
+            {
+                if (!SetProperty(ref _answerText, value)) return;
+                if (IsEssay)
+                {
+                    WordCount = EssayText.CountWords(value);
+                    OnPropertyChanged(nameof(WordCount));
+                    OnPropertyChanged(nameof(WordCountText));
+                    OnPropertyChanged(nameof(WordHint));
+                    OnPropertyChanged(nameof(WordProgress));
+                    OnPropertyChanged(nameof(HasEnoughWords));
+                }
+                NotifyAnswer();
+            }
         }
+
+        #region Bài viết (ESSAY)
+        public int MinWords { get; }
+        public int WordCount { get; private set; }
+        public bool HasMinWords => MinWords > 0;
+        public bool HasEnoughWords => WordCount > 0 && WordCount >= MinWords;
+        public double WordProgress => MinWords == 0 ? 0 : Math.Min(100, WordCount * 100.0 / MinWords);
+        public string WordCountText => HasMinWords ? $"{WordCount}/{MinWords} từ" : $"{WordCount} từ";
+        public string WordHint => !HasMinWords ? ""
+            : WordCount >= MinWords ? "Đã đủ số từ tối thiểu"
+            : $"Còn thiếu {MinWords - WordCount} từ";
+        #endregion
 
         public bool IsAnswered => IsChoice ? SelectedOption != null : !string.IsNullOrWhiteSpace(AnswerText);
 
@@ -166,7 +212,11 @@ namespace Frontend.ViewModel.LearnWithAI
 
         public bool IsListening => SkillCode == "LISTENING";
         public bool IsReading => SkillCode == "READING";
-        public bool IsGrammar => !IsListening && !IsReading;
+        // Theo loại câu, không theo tên kỹ năng: chỉ đề toàn câu ESSAY mới dùng màn hình viết bài
+        public bool IsWriting => AllQuestions.Count > 0 && AllQuestions.All(q => q.IsEssay);
+        public bool IsGrammar => !IsListening && !IsReading && !IsWriting;
+        // Đề viết chỉ có một câu thì không cần bảng số câu và tiến độ theo câu
+        public bool ShowQuestionList => !IsWriting || AllQuestions.Count > 1;
 
         public ObservableCollection<PassageViewModel> Passages { get; } = new();
         public List<QuestionViewModel> AllQuestions { get; } = new();
@@ -231,8 +281,7 @@ namespace Frontend.ViewModel.LearnWithAI
             {
                 if (p is not PassageViewModel pv) return;
                 SelectedPassage = pv;
-                if (pv.Questions.Count > 0)
-                    foreach (var q in AllQuestions) q.IsCurrent = q == pv.Questions[0];
+                if (pv.Questions.Count > 0) SetCurrent(pv.Questions[0]);
             });
             GoToQuestionCommand = new RelayCommand(p => { if (p is QuestionViewModel q) GoToQuestion(q); });
             NextPassageCommand = new RelayCommand(_ => MovePassage(1), _ => SelectedPassage != null && SelectedPassage.Index < Passages.Count - 1);
@@ -244,7 +293,7 @@ namespace Frontend.ViewModel.LearnWithAI
             ExitCommand = new RelayCommand(async _ => await ExecuteExit(), _ => !IsSubmitting);
 
             SelectedPassage = Passages.FirstOrDefault();
-            if (AllQuestions.Count > 0) AllQuestions[0].IsCurrent = true;
+            if (AllQuestions.Count > 0) SetCurrent(AllQuestions[0]);
 
             RestoreDraft(attempt.DraftAnswers);
 
@@ -287,9 +336,19 @@ namespace Frontend.ViewModel.LearnWithAI
             if (SelectedPassage.Questions.Count > 0) GoToQuestion(SelectedPassage.Questions[0]);
         }
 
-        private void GoToQuestion(QuestionViewModel question)
+        // Câu đang làm (màn hình viết bài hiện đề và ô viết của câu này)
+        private QuestionViewModel? _currentQuestion;
+        public QuestionViewModel? CurrentQuestion { get => _currentQuestion; private set => SetProperty(ref _currentQuestion, value); }
+
+        private void SetCurrent(QuestionViewModel question)
         {
             foreach (var q in AllQuestions) q.IsCurrent = q == question;
+            CurrentQuestion = question;
+        }
+
+        private void GoToQuestion(QuestionViewModel question)
+        {
+            SetCurrent(question);
             SelectedPassage = question.Passage;
             ScrollToQuestionRequested?.Invoke(question);
         }
@@ -336,7 +395,7 @@ namespace Frontend.ViewModel.LearnWithAI
                     q.SelectedOption = option;
                     restored++;
                 }
-                else if (q.IsFillBlank && !string.IsNullOrWhiteSpace(d.AnswerText))
+                else if (!q.IsChoice && !string.IsNullOrWhiteSpace(d.AnswerText))
                 {
                     q.AnswerText = d.AnswerText;
                     restored++;
@@ -346,7 +405,9 @@ namespace Frontend.ViewModel.LearnWithAI
             OnAnswerChanged();
             if (restored > 0)
             {
-                RestoredText = $"Đã khôi phục {restored} câu trả lời từ lần làm trước, bạn làm tiếp nhé.";
+                RestoredText = IsWriting
+                    ? "Đã khôi phục bài viết từ lần làm trước, bạn viết tiếp nhé."
+                    : $"Đã khôi phục {restored} câu trả lời từ lần làm trước, bạn làm tiếp nhé.";
                 DraftStatusText = "Đã khôi phục bản nháp";
             }
         }
@@ -409,13 +470,19 @@ namespace Frontend.ViewModel.LearnWithAI
             var answers = AllQuestions.Select(q => q.ToRequest()).OfType<AnswerRequest>().ToList();
             if (answers.Count == 0)
             {
-                SubmitError = "Bạn chưa trả lời câu nào.";
+                SubmitError = IsWriting ? "Bạn chưa viết bài." : "Bạn chưa trả lời câu nào.";
                 return;
             }
 
             if (UnansweredCount > 0 &&
                 MessageBox.Show($"Bạn còn {UnansweredCount} câu chưa làm. Vẫn nộp bài?", "Nộp bài",
                                 MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+                return;
+
+            var tooShort = AllQuestions.FirstOrDefault(q => q.IsEssay && q.IsAnswered && q.WordCount < q.MinWords);
+            if (tooShort != null &&
+                MessageBox.Show($"Bài viết mới có {tooShort.WordCount} từ, đề yêu cầu ít nhất {tooShort.MinWords} từ. Vẫn nộp bài?",
+                                "Nộp bài", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
                 return;
 
             _draftTimer.Stop();

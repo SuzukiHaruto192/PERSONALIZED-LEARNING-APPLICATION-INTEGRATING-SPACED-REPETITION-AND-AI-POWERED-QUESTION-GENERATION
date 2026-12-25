@@ -35,14 +35,15 @@ public class QuizOutputValidator {
      * Parse và kiểm tra câu trả lời.
      *
      * @param expectedQuestionCount tổng số câu hỏi người dùng yêu cầu (QuizRequest.questionCount)
+     * @param essay true với đề Writing: mọi câu phải là ESSAY; false: chỉ nhận SINGLE_CHOICE / FILL_BLANK
      * @return quiz hợp lệ
      * @throws AiOutputInvalidException kèm toàn bộ lỗi tìm được, để gửi lại cho LLM sửa
      */
-    public GeneratedQuiz validate(String content, int expectedQuestionCount) {
+    public GeneratedQuiz validate(String content, int expectedQuestionCount, boolean essay) {
         List<String> errors = new ArrayList<>();
         GeneratedQuiz quiz = parse(content, errors);
         if (quiz != null) {
-            validateQuiz(quiz, expectedQuestionCount, errors);
+            validateQuiz(quiz, expectedQuestionCount, essay, errors);
         }
         if (!errors.isEmpty()) {
             throw new AiOutputInvalidException(errors);
@@ -65,7 +66,7 @@ public class QuizOutputValidator {
         }
     }
 
-    private void validateQuiz(GeneratedQuiz quiz, int expectedQuestionCount, List<String> errors) {
+    private void validateQuiz(GeneratedQuiz quiz, int expectedQuestionCount, boolean essay, List<String> errors) {
         List<GeneratedPassage> passages = nullToEmpty(quiz.getPassages());
         if (passages.isEmpty()) {
             errors.add("passages phải có ít nhất 1 đoạn văn.");
@@ -74,7 +75,7 @@ public class QuizOutputValidator {
         Map<String, String> seenQuestions = new HashMap<>();
         int total = 0;
         for (int i = 0; i < passages.size(); i++) {
-            total += validatePassage(passages.get(i), "passages[" + i + "]", seenQuestions, errors);
+            total += validatePassage(passages.get(i), "passages[" + i + "]", essay, seenQuestions, errors);
         }
         if (total != expectedQuestionCount) {
             errors.add("Tổng số câu hỏi là " + total + ", yêu cầu đúng " + expectedQuestionCount + ".");
@@ -83,7 +84,11 @@ public class QuizOutputValidator {
 
     /** @return số câu hỏi trong passage */
     private int validatePassage(
-            GeneratedPassage passage, String path, Map<String, String> seenQuestions, List<String> errors) {
+            GeneratedPassage passage,
+            String path,
+            boolean essay,
+            Map<String, String> seenQuestions,
+            List<String> errors) {
         if (passage == null) {
             errors.add(path + " là null.");
             return 0;
@@ -92,13 +97,13 @@ public class QuizOutputValidator {
         List<GeneratedQuestion> questions = nullToEmpty(passage.getQuestions());
         if (questions.isEmpty()) errors.add(path + " phải có ít nhất 1 câu hỏi.");
         for (int j = 0; j < questions.size(); j++) {
-            validateQuestion(questions.get(j), path + ".questions[" + j + "]", seenQuestions, errors);
+            validateQuestion(questions.get(j), path + ".questions[" + j + "]", essay, seenQuestions, errors);
         }
         return questions.size();
     }
 
     private void validateQuestion(
-            GeneratedQuestion q, String path, Map<String, String> seenQuestions, List<String> errors) {
+            GeneratedQuestion q, String path, boolean essay, Map<String, String> seenQuestions, List<String> errors) {
         if (q == null) {
             errors.add(path + " là null.");
             return;
@@ -111,10 +116,17 @@ public class QuizOutputValidator {
         }
         if (q.getExplanation() == null || q.getExplanation().strip().length() < EXPLANATION_MIN_LENGTH) {
             errors.add(path + ".explanation thiếu hoặc quá ngắn (tối thiểu " + EXPLANATION_MIN_LENGTH
-                    + " ký tự): phải giải thích vì sao đáp án đúng, vì sao từng đáp án sai và quy tắc ngữ pháp / từ"
-                    + " vựng liên quan.");
+                    + " ký tự): "
+                    + (essay
+                            ? "phải có phân tích đề, dàn ý gợi ý, từ vựng nên dùng và lỗi thường gặp."
+                            : "phải giải thích vì sao đáp án đúng, vì sao từng đáp án sai và quy tắc ngữ pháp / từ"
+                                    + " vựng liên quan."));
         }
-        // ESSAY chưa hỗ trợ sinh bằng AI: không để lọt xuống nhánh SINGLE_CHOICE
+        if (essay) {
+            validateEssay(q, path, errors);
+            return;
+        }
+        // ESSAY chỉ dành cho Writing: không để lọt xuống nhánh SINGLE_CHOICE
         if (q.getType() == null || q.getType() == QuestionType.ESSAY) {
             errors.add(path + ".type phải là SINGLE_CHOICE hoặc FILL_BLANK.");
             return;
@@ -124,6 +136,15 @@ public class QuizOutputValidator {
         } else {
             validateSingleChoice(q, path, errors);
         }
+    }
+
+    private void validateEssay(GeneratedQuestion q, String path, List<String> errors) {
+        if (q.getType() != QuestionType.ESSAY) {
+            errors.add(path + ".type phải là ESSAY.");
+            return;
+        }
+        if (!isBlank(q.getCorrectText())) errors.add(path + ": ESSAY phải để correctText=null.");
+        if (!nullToEmpty(q.getOptions()).isEmpty()) errors.add(path + ": ESSAY phải có options=[].");
     }
 
     private void validateFillBlank(GeneratedQuestion q, String path, List<String> errors) {

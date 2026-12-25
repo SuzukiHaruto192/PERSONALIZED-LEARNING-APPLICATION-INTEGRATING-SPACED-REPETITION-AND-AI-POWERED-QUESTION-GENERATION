@@ -112,6 +112,7 @@ namespace Frontend.ViewModel
             new SkillOption(TestType.Listening, "🎧  Listening"),
             new SkillOption(TestType.Reading,   "📖  Reading"),
             new SkillOption(TestType.Grammar,   "✏  Grammar"),
+            new SkillOption(TestType.Writing,   "📝  Writing"),
         };
 
         public IReadOnlyList<RangeOption> Ranges { get; } = new[]
@@ -200,6 +201,7 @@ namespace Frontend.ViewModel
             new HistoryFilterOption(TestType.Listening, "🎧  Listening"),
             new HistoryFilterOption(TestType.Reading,   "📖  Reading"),
             new HistoryFilterOption(TestType.Grammar,   "✏  Grammar"),
+            new HistoryFilterOption(TestType.Writing,   "📝  Writing"),
         };
 
         private HistoryFilterOption _selectedHistoryFilter;
@@ -283,8 +285,10 @@ namespace Frontend.ViewModel
 
             TestCount = items.Count;
             TotalDurationText = FormatDuration(items.Where(r => r.DurationSeconds > 0).Sum(r => r.DurationSeconds));
-            AverageScoreText = items.Count == 0 ? "–" : items.Average(r => r.Score).ToString("0.0");
-            HasChartData = items.Count > 0;
+            // Bài viết chưa chấm không có điểm: không tính vào trung bình
+            var scored = items.Where(r => r.HasScore).ToList();
+            AverageScoreText = scored.Count == 0 ? "–" : scored.Average(r => r.Score).ToString("0.0");
+            HasChartData = (SelectedMetric.Metric == ChartMetric.Score ? scored : items).Count > 0;
 
             // 7 và 30 ngày gom theo ngày, 90 ngày gom theo tuần
             bool weekly = days > 30;
@@ -308,8 +312,9 @@ namespace Frontend.ViewModel
                 {
                     case ChartMetric.Score:
                         // Không làm bài thì không có điểm (không phải điểm 0): bỏ qua, đường nối thẳng qua
-                        if (inBucket.Count > 0)
-                            points.Add(new ObservablePoint(i, Math.Round(inBucket.Average(r => r.Score), 1)));
+                        var scoredInBucket = inBucket.Where(r => r.HasScore).ToList();
+                        if (scoredInBucket.Count > 0)
+                            points.Add(new ObservablePoint(i, Math.Round(scoredInBucket.Average(r => r.Score), 1)));
                         break;
                     case ChartMetric.Count:
                         points.Add(new ObservablePoint(i, inBucket.Count));

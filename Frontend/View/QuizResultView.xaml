@@ -153,6 +153,16 @@
                                 </Border>
                             </Grid>
 
+                            <!-- Bài viết -->
+                            <Border CornerRadius="9" Padding="14,10" Background="#F6F8FC"
+                                    Visibility="{Binding IsEssay, Converter={StaticResource BoolToVis}}">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding EssayLabel}" FontSize="11.5" Foreground="{StaticResource TextMuted}"/>
+                                    <TextBox Style="{StaticResource SelectableText}" Text="{Binding UserAnswerText, Mode=OneWay}"
+                                             FontSize="14" TextBlock.LineHeight="24" Margin="0,6,0,0"/>
+                                </StackPanel>
+                            </Border>
+
                             <!-- Giải thích -->
                             <Border Background="#FFF8E6" CornerRadius="9" Padding="12,9" Margin="0,8,0,0"
                                     Visibility="{Binding HasExplanation, Converter={StaticResource BoolToVis}}">
@@ -162,8 +172,12 @@
                                         <ColumnDefinition Width="*"/>
                                     </Grid.ColumnDefinitions>
                                     <TextBlock Text="💡" Margin="0,0,8,0"/>
-                                    <TextBlock Grid.Column="1" Text="{Binding Explanation}" FontSize="13" TextWrapping="Wrap"
-                                               Foreground="#6B4A00" LineHeight="20"/>
+                                    <StackPanel Grid.Column="1">
+                                        <TextBlock Text="Gợi ý làm bài" FontSize="13" FontWeight="SemiBold" Foreground="#6B4A00"
+                                                   Margin="0,0,0,4" Visibility="{Binding IsEssay, Converter={StaticResource BoolToVis}}"/>
+                                        <TextBlock Text="{Binding Explanation}" FontSize="13" TextWrapping="Wrap"
+                                                   Foreground="#6B4A00" LineHeight="20"/>
+                                    </StackPanel>
                                 </Grid>
                             </Border>
                         </StackPanel>
@@ -177,6 +191,13 @@
                         <Setter TargetName="stateIcon" Property="Foreground" Value="#2E8B57"/>
                         <Setter TargetName="stateText" Property="Foreground" Value="#2E8B57"/>
                         <Setter TargetName="userBox" Property="Background" Value="#E7F6EE"/>
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding StateKey}" Value="Pending">
+                        <Setter TargetName="strip" Property="Background" Value="#F5A623"/>
+                        <Setter TargetName="statePill" Property="Background" Value="#FFF4DC"/>
+                        <Setter TargetName="stateIcon" Property="Text" Value="&#xE916;"/>
+                        <Setter TargetName="stateIcon" Property="Foreground" Value="#8A5A00"/>
+                        <Setter TargetName="stateText" Property="Foreground" Value="#8A5A00"/>
                     </DataTrigger>
                     <DataTrigger Binding="{Binding StateKey}" Value="Wrong">
                         <Setter TargetName="strip" Property="Background" Value="#D32F2F"/>
@@ -211,7 +232,8 @@
                 <Grid Width="140" Height="140">
                     <Ellipse Stroke="#E3EAF6" StrokeThickness="12" Margin="6"/>
                     <Path x:Name="ring" StrokeThickness="12" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                          Data="{Binding ScoreRatio, Converter={StaticResource ArcConverter}, ConverterParameter='140,12'}">
+                          Data="{Binding ScoreRatio, Converter={StaticResource ArcConverter}, ConverterParameter='140,12'}"
+                          Visibility="{Binding IsGraded, Converter={StaticResource BoolToVis}}">
                         <Path.Style>
                             <Style TargetType="Path">
                                 <Setter Property="Stroke" Value="#D32F2F"/>
@@ -229,7 +251,7 @@
                     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                         <TextBlock Text="{Binding ScoreText}" FontSize="36" FontWeight="Bold" Foreground="{StaticResource PrimaryDark}"
                                    HorizontalAlignment="Center"/>
-                        <TextBlock Text="/ 10 điểm" FontSize="12" Foreground="{StaticResource TextMuted}" HorizontalAlignment="Center"/>
+                        <TextBlock Text="{Binding ScoreCaption}" FontSize="12" Foreground="{StaticResource TextMuted}" HorizontalAlignment="Center"/>
                     </StackPanel>
                 </Grid>
 
@@ -242,22 +264,32 @@
 
                     <!-- Thống kê -->
                     <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
-                        <Border Style="{StaticResource StatBox}" Background="#E7F6EE">
+                        <Border Style="{StaticResource StatBox}" Background="#E7F6EE"
+                                Visibility="{Binding IsGraded, Converter={StaticResource BoolToVis}}">
                             <StackPanel>
                                 <TextBlock Text="Đúng" FontSize="12" Foreground="#2E8B57"/>
                                 <TextBlock Text="{Binding CorrectCount}" FontSize="20" FontWeight="Bold" Foreground="#1E6B43"/>
                             </StackPanel>
                         </Border>
-                        <Border Style="{StaticResource StatBox}" Background="#FDECEC">
+                        <Border Style="{StaticResource StatBox}" Background="#FDECEC"
+                                Visibility="{Binding IsGraded, Converter={StaticResource BoolToVis}}">
                             <StackPanel>
                                 <TextBlock Text="Sai" FontSize="12" Foreground="#D32F2F"/>
                                 <TextBlock Text="{Binding WrongCount}" FontSize="20" FontWeight="Bold" Foreground="#B71C1C"/>
                             </StackPanel>
                         </Border>
-                        <Border Style="{StaticResource StatBox}" Background="#EEF1F5">
+                        <Border Style="{StaticResource StatBox}" Background="#EEF1F5"
+                                Visibility="{Binding IsGraded, Converter={StaticResource BoolToVis}}">
                             <StackPanel>
                                 <TextBlock Text="Bỏ qua" FontSize="12" Foreground="{StaticResource TextMuted}"/>
                                 <TextBlock Text="{Binding SkippedCount}" FontSize="20" FontWeight="Bold" Foreground="{StaticResource PrimaryDark}"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource StatBox}" Background="#FFF4DC"
+                                Visibility="{Binding IsWriting, Converter={StaticResource BoolToVis}}">
+                            <StackPanel>
+                                <TextBlock Text="Số từ" FontSize="12" Foreground="#8A5A00"/>
+                                <TextBlock Text="{Binding EssayWordCount}" FontSize="20" FontWeight="Bold" Foreground="#6B4A00"/>
                             </StackPanel>
                         </Border>
                         <Border Style="{StaticResource StatBox}" Background="#E6EEFB">
@@ -312,6 +344,7 @@
                     <TextBlock Text="Xem lại bài làm" FontSize="17" FontWeight="Bold" Foreground="{StaticResource PrimaryDark}"
                                VerticalAlignment="Center"/>
                     <Border HorizontalAlignment="Right" Background="{StaticResource SoftBg}" CornerRadius="11" Padding="3"
+                            Visibility="{Binding IsGraded, Converter={StaticResource BoolToVis}}"
                             BorderBrush="{StaticResource LineColor}" BorderThickness="1">
                         <StackPanel Orientation="Horizontal">
                             <RadioButton Style="{StaticResource FilterButton}" Command="{Binding ShowAllCommand}"

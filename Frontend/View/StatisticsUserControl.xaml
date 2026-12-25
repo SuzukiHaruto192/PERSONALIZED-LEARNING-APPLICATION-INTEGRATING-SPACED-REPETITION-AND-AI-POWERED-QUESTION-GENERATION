@@ -443,7 +443,7 @@
                                 <TextBlock Grid.Column="3" Text="{Binding DurationSeconds, Converter={StaticResource DurationToText}}" VerticalAlignment="Center"
                                            FontSize="13" Foreground="{StaticResource TextMuted}"/>
                                 <StackPanel Grid.Column="4" VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding Score, StringFormat={}{0:0.#}/10}"
+                                    <TextBlock Text="{Binding ScoreLabel}"
                                                FontSize="14" FontWeight="Bold" Foreground="{StaticResource PrimaryDark}"/>
                                     <TextBlock Text="{Binding CorrectText}" FontSize="11.5" Foreground="{StaticResource TextMuted}"/>
                                 </StackPanel>

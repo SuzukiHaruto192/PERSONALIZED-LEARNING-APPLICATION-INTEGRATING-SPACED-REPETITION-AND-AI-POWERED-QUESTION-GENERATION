@@ -111,7 +111,7 @@ namespace Frontend.DTO.Quiz
     {
         public long Id { get; set; }
         public short Position { get; set; }
-        public string Type { get; set; } = "";          // SINGLE_CHOICE / FILL_BLANK
+        public string Type { get; set; } = "";          // SINGLE_CHOICE / FILL_BLANK / ESSAY
         public string Content { get; set; } = "";
         public string? CorrectText { get; set; }        // chỉ có sau khi nộp bài
         public string? Explanation { get; set; }        // chỉ có sau khi nộp bài
@@ -120,6 +120,7 @@ namespace Frontend.DTO.Quiz
 
         public const string SingleChoice = "SINGLE_CHOICE";
         public const string FillBlank = "FILL_BLANK";
+        public const string Essay = "ESSAY";
     }
 
     public class OptionDto
@@ -185,7 +186,8 @@ namespace Frontend.DTO.Quiz
         public long QuestionId { get; set; }
         public long? SelectedOptionId { get; set; }
         public string? AnswerText { get; set; }
-        public bool? IsCorrect { get; set; }
+        public bool? IsCorrect { get; set; }            // null với câu ESSAY
+        public string? GradingStatus { get; set; }      // chỉ câu ESSAY: PENDING / GRADED / FAILED
     }
 
     // GET /api/v1/quizzes/{id}/attempts

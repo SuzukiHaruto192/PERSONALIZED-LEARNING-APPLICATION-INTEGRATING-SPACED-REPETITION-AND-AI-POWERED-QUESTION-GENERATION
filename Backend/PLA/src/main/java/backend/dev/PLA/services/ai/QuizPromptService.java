@@ -37,7 +37,7 @@ public class QuizPromptService {
     // Ngày "hôm nay" theo múi giờ nghiệp vụ, dùng cho days_since_last_review và trạng thái đến hạn
     Clock clock;
 
-    // Độ khó theo kỹ năng (khoá là skill.code: LISTENING / READING / GRAMMAR)
+    // Độ khó theo kỹ năng (khoá là skill.code: LISTENING / READING / GRAMMAR / WRITING)
     private static final Map<String, Map<Integer, String>> DIFFICULTY_RUBRIC = Map.of(
             "READING",
                     Map.of(
@@ -76,7 +76,25 @@ public class QuizPromptService {
                             4,
                                     "C1: đảo ngữ, câu chẻ, danh từ hoá, hedging, sửa lỗi trong câu kiểu IELTS Writing Task 2.",
                             5,
-                                    "C2: sắc thái văn phong, cụm danh từ phức, tìm lỗi khi có nhiều phương án đều có vẻ đúng."));
+                                    "C2: sắc thái văn phong, cụm danh từ phức, tìm lỗi khi có nhiều phương án đều có vẻ đúng."),
+            // Độ khó nằm ở đề bài (mức trừu tượng, số ý phải xử lý); số từ tối thiểu theo dạng bài, xem system prompt
+            "WRITING",
+                    Map.of(
+                            1,
+                                    "IELTS band 4.0-4.5 (B1). Đề về trải nghiệm quen thuộc hằng ngày, câu ngắn, từ vựng"
+                                            + " thông dụng, chỉ hỏi một ý rõ ràng.",
+                            2,
+                                    "IELTS band 5.0-5.5 (B1+). Đề về vấn đề xã hội gần gũi (trường học, công việc, mua"
+                                            + " sắm), dễ nêu lý do và ví dụ từ bản thân.",
+                            3,
+                                    "IELTS band 6.0-6.5 (B2). Đề Task 2 điển hình về vấn đề xã hội, cần lập luận hai phía"
+                                            + " và ví dụ cụ thể.",
+                            4,
+                                    "IELTS band 7.0-7.5 (C1). Đề có điều kiện hoặc giới hạn phạm vi (only, rather than,"
+                                            + " the most important), đòi hỏi lập trường rõ và phản biện quan điểm đối lập.",
+                            5,
+                                    "IELTS band 8.0+ (C1-C2). Đề trừu tượng về chính sách, giá trị hoặc đánh đổi dài hạn,"
+                                            + " nhiều tầng ý, đòi hỏi lập luận sắc thái."));
 
     // ===================== Dữ liệu đầu vào =====================
 
@@ -93,7 +111,7 @@ public class QuizPromptService {
                 .skillName(skill.getName())
                 .skillCode(skill.getCode())
                 .difficulty(difficulty)
-                .questionCount(request.getQuestionCount())
+                .questionCount(AiQuizRules.questionCountFor(skill.getCode(), request.getQuestionCount()))
                 .title(sanitize(request.getTitle()))
                 .description(isBlank(request.getDescription()) ? null : sanitize(request.getDescription()))
                 .customTopic(isBlank(request.getCustomTopic()) ? null : sanitize(request.getCustomTopic()))
@@ -271,6 +289,43 @@ public class QuizPromptService {
                 "rule",
                 "Cấu trúc: quiz → passages → questions → options. Có ít nhất 1 passage, mỗi passage ít nhất 1"
                         + " câu hỏi; mọi câu hỏi nằm trong passages[].questions.");
+        if (isEssay(in.getSkillCode())) {
+            appendEssayRules(sb);
+        } else {
+            appendObjectiveRules(sb, in);
+        }
+        boolean custom = in.getTopicName() == null;
+        appendTag(
+                sb,
+                "rule",
+                custom
+                        ? "Toàn bộ passage và câu hỏi phải xoay quanh đúng nội dung của <custom_topic>: từ vựng, tình huống và"
+                                + " bối cảnh đều thuộc chủ đề đó. Không chuyển sang chủ đề khác dù <title> hay <description> gợi ý khác."
+                        : "Mọi passage và câu hỏi phải lấy bối cảnh của <topic>.");
+        appendTag(sb, "rule", "Thứ tự ưu tiên khi xung đột: chủ đề > <description> > <title>; <title> chỉ để đặt tên.");
+        appendTag(sb, "rule", "Chỉ trả về JSON, không markdown, không lời dẫn.");
+        return wrapTag("output_rules", sb);
+    }
+
+    /** Luật cho đề Writing: câu ESSAY không có đáp án, explanation là hướng dẫn làm bài. */
+    private static void appendEssayRules(StringBuilder sb) {
+        appendTag(sb, "rule", "Mọi câu hỏi có type = ESSAY, correctText=null, options=[].");
+        appendTag(
+                sb,
+                "rule",
+                "passage.content là chỉ dẫn làm bài ngắn bằng tiếng Anh (thời gian, số từ tối thiểu); question.content"
+                        + " là đề bài hoàn chỉnh bằng tiếng Anh, đúng dạng bài trong <format> nếu có.");
+        appendTag(
+                sb,
+                "rule",
+                "explanation (tiếng Việt) bắt buộc gồm: phân tích đề, dàn ý gợi ý theo từng đoạn, từ vựng /"
+                        + " collocation hợp chủ đề kèm nghĩa, cấu trúc nên dùng và lỗi thường gặp. Không viết sẵn bài mẫu"
+                        + " hoàn chỉnh.");
+    }
+
+    /** Luật cho đề có đáp án cố định (Reading / Listening / Grammar). */
+    private static void appendObjectiveRules(StringBuilder sb, QuizPromptInput in) {
+        appendTag(sb, "rule", "Mọi câu hỏi có type là SINGLE_CHOICE hoặc FILL_BLANK, không dùng ESSAY.");
         appendTag(
                 sb,
                 "rule",
@@ -305,17 +360,6 @@ public class QuizPromptService {
                 "rule",
                 "Không có 2 câu hỏi trùng nội dung trong cả quiz (kể cả khác passage); mỗi câu kiểm tra một ý khác"
                         + " nhau.");
-        boolean custom = in.getTopicName() == null;
-        appendTag(
-                sb,
-                "rule",
-                custom
-                        ? "Toàn bộ passage và câu hỏi phải xoay quanh đúng nội dung của <custom_topic>: từ vựng, tình huống và"
-                                + " bối cảnh đều thuộc chủ đề đó. Không chuyển sang chủ đề khác dù <title> hay <description> gợi ý khác."
-                        : "Mọi passage phải lấy bối cảnh của <topic>.");
-        appendTag(sb, "rule", "Thứ tự ưu tiên khi xung đột: chủ đề > <description> > <title>; <title> chỉ để đặt tên.");
-        appendTag(sb, "rule", "Chỉ trả về JSON, không markdown, không lời dẫn.");
-        return wrapTag("output_rules", sb);
     }
 
     /** &lt;output_format&gt;: JSON schema sinh từ GeneratedQuiz (B3). */

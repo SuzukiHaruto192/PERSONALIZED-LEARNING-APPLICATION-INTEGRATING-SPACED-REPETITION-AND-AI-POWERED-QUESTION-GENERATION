@@ -1,6 +1,6 @@
 package backend.dev.PLA.services.ai;
 
-import static backend.dev.PLA.services.ai.AiQuizRules.MAX_ATTEMPTS;
+import static backend.dev.PLA.services.ai.AiQuizRules.*;
 
 import backend.dev.PLA.configurations.AiConfig;
 import backend.dev.PLA.dto.ai.GeneratedQuiz;
@@ -49,11 +49,12 @@ public class QuizGenerationWorker {
      * trong đều được bắt và chuyển quiz sang FAILED (lỗi của method @Async void không về được tới caller).
      */
     @Async(AiConfig.AI_EXECUTOR)
-    public void generate(Long quizId, String prompt, int questionCount, boolean listening) {
+    public void generate(Long quizId, String prompt, int questionCount, String skillCode) {
         try {
-            GeneratedQuiz quiz = callUntilValid(prompt, questionCount);
+            GeneratedQuiz quiz = callUntilValid(prompt, questionCount, isEssay(skillCode));
             // Listening: đọc từng đoạn văn thành audio trước khi mở transaction ghi quiz (gọi mạng lâu)
-            List<String> audioUrls = listening ? quizAudioService.createAudio(quizId, quiz.getPassages()) : List.of();
+            List<String> audioUrls =
+                    needsAudio(skillCode) ? quizAudioService.createAudio(quizId, quiz.getPassages()) : List.of();
             if (saveWithAudio(quizId, quiz, audioUrls)) {
                 log.info("Sinh xong quiz {}", quizId);
             }
@@ -92,14 +93,14 @@ public class QuizGenerationWorker {
      * Gọi LLM tối đa MAX_ATTEMPTS lần. Mỗi lần sai chuẩn: đưa câu trả lời cũ + danh sách lỗi vào context (để LLM biết
      * mình đã trả gì và sai ở đâu) rồi yêu cầu làm lại.
      */
-    GeneratedQuiz callUntilValid(String prompt, int questionCount) {
+    GeneratedQuiz callUntilValid(String prompt, int questionCount, boolean essay) {
         List<Message> messages = new ArrayList<>();
         messages.add(new UserMessage(prompt));
 
         for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
             String content = callLlm(messages);
             try {
-                return quizOutputValidator.validate(content, questionCount);
+                return quizOutputValidator.validate(content, questionCount, essay);
             } catch (AiOutputInvalidException e) {
                 log.warn("LLM trả quiz sai định dạng (lần {}/{}): {}", attempt, MAX_ATTEMPTS, e.getErrors());
                 messages.add(new AssistantMessage(content == null ? "" : content));

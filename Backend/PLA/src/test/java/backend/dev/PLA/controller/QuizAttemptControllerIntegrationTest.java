@@ -718,7 +718,7 @@ class QuizAttemptControllerIntegrationTest {
 
         @Test
         void answerTextTooLong_returns400() throws Exception {
-            mockMvc.perform(submitReq(start(quizId, userA), body(answer(q2, null, "a".repeat(2001))))
+            mockMvc.perform(submitReq(start(quizId, userA), body(answer(q2, null, "a".repeat(10001))))
                             .with(as(userA)))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.code").value(ErrorCode.INVALID_INPUT.getCode()))

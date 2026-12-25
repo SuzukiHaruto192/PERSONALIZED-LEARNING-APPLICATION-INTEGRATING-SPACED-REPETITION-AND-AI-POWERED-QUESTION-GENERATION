@@ -17,6 +17,7 @@ namespace Frontend.DTO.Quiz
                 "LISTENING" => TestType.Listening,
                 "READING" => TestType.Reading,
                 "GRAMMAR" => TestType.Grammar,
+                "WRITING" => TestType.Writing,
                 _ => null
             };
             if (type == null) return null;
@@ -44,6 +45,8 @@ namespace Frontend.DTO.Quiz
                 CompletedAt = submitted.ToLocalTime(),
                 DurationSeconds = duration,
                 Score = score,
+                // Đề Writing chưa chấm: backend trả cả score lẫn correctCount = null
+                HasScore = attempt.Score != null || attempt.CorrectCount != null,
                 CorrectCount = correct,
                 TotalQuestions = total
             };
@@ -57,6 +60,7 @@ namespace Frontend.DTO.Quiz
                 "LISTENING" => TestType.Listening,
                 "READING" => TestType.Reading,
                 "GRAMMAR" => TestType.Grammar,
+                "WRITING" => TestType.Writing,
                 _ => null
             };
             if (type == null) return null;

@@ -79,7 +79,7 @@ class QuizGenerationWorkerTest {
         when(requestSpec.call().content()).thenReturn(validJson(QUESTION_COUNT));
         ArgumentCaptor<GeneratedQuiz> saved = ArgumentCaptor.forClass(GeneratedQuiz.class);
 
-        worker.generate(QUIZ_ID, PROMPT, QUESTION_COUNT, false);
+        worker.generate(QUIZ_ID, PROMPT, QUESTION_COUNT, "GRAMMAR");
 
         verify(saveService).fill(eq(QUIZ_ID), saved.capture(), anyList());
         List<GeneratedQuestion> questions =
@@ -102,7 +102,7 @@ class QuizGenerationWorkerTest {
             return requestSpec;
         });
 
-        worker.generate(QUIZ_ID, PROMPT, QUESTION_COUNT, false);
+        worker.generate(QUIZ_ID, PROMPT, QUESTION_COUNT, "GRAMMAR");
 
         verify(saveService).fill(eq(QUIZ_ID), any(), anyList());
         assertThat(calls).hasSize(2);
@@ -115,7 +115,7 @@ class QuizGenerationWorkerTest {
     void wrongQuestionCountEveryTime_marksFailed_withoutFilling() {
         when(requestSpec.call().content()).thenReturn(validJson(3));
 
-        worker.generate(QUIZ_ID, PROMPT, QUESTION_COUNT, false);
+        worker.generate(QUIZ_ID, PROMPT, QUESTION_COUNT, "GRAMMAR");
 
         verify(chatClient, times(3)).prompt();
         verify(saveService, never()).fill(anyLong(), any(), anyList());
@@ -127,7 +127,7 @@ class QuizGenerationWorkerTest {
         // Lỗi không phải 5xx / 429 (sai key, model không tồn tại...) không tự hết: không thử lại
         when(requestSpec.call()).thenThrow(new RuntimeException("401 API key not valid"));
 
-        worker.generate(QUIZ_ID, PROMPT, QUESTION_COUNT, false);
+        worker.generate(QUIZ_ID, PROMPT, QUESTION_COUNT, "GRAMMAR");
 
         verify(chatClient, times(1)).prompt(); // không thử lại
         verify(saveService, never()).fill(anyLong(), any(), anyList());
@@ -169,7 +169,7 @@ class QuizGenerationWorkerTest {
         when(requestSpec.call()).thenThrow(gemini503()).thenThrow(gemini503()).thenReturn(response);
         List<Long> pauses = new ArrayList<>();
 
-        workerRecordingPauses(pauses).generate(QUIZ_ID, PROMPT, QUESTION_COUNT, false);
+        workerRecordingPauses(pauses).generate(QUIZ_ID, PROMPT, QUESTION_COUNT, "GRAMMAR");
 
         assertThat(pauses).containsExactly(2_000L, 5_000L);
         verify(chatClient, times(3)).prompt();
@@ -182,7 +182,7 @@ class QuizGenerationWorkerTest {
         when(requestSpec.call()).thenThrow(gemini503());
         List<Long> pauses = new ArrayList<>();
 
-        workerRecordingPauses(pauses).generate(QUIZ_ID, PROMPT, QUESTION_COUNT, false);
+        workerRecordingPauses(pauses).generate(QUIZ_ID, PROMPT, QUESTION_COUNT, "GRAMMAR");
 
         assertThat(pauses).containsExactly(2_000L, 5_000L, 10_000L);
         verify(chatClient, times(4)).prompt(); // 1 lần đầu + 3 lần thử lại
@@ -198,7 +198,7 @@ class QuizGenerationWorkerTest {
         when(requestSpec.call()).thenThrow(quota).thenThrow(quota).thenReturn(response);
         List<Long> pauses = new ArrayList<>();
 
-        workerRecordingPauses(pauses).generate(QUIZ_ID, PROMPT, QUESTION_COUNT, false);
+        workerRecordingPauses(pauses).generate(QUIZ_ID, PROMPT, QUESTION_COUNT, "GRAMMAR");
 
         assertThat(pauses).containsExactly(5_000L, 10_000L);
         verify(chatClient, times(3)).prompt();
@@ -213,7 +213,7 @@ class QuizGenerationWorkerTest {
         when(requestSpec.call()).thenThrow(quota);
         List<Long> pauses = new ArrayList<>();
 
-        workerRecordingPauses(pauses).generate(QUIZ_ID, PROMPT, QUESTION_COUNT, false);
+        workerRecordingPauses(pauses).generate(QUIZ_ID, PROMPT, QUESTION_COUNT, "GRAMMAR");
 
         assertThat(pauses).containsExactly(5_000L, 10_000L, 20_000L, 30_000L, 60_000L, 60_000L);
         verify(chatClient, times(7)).prompt(); // 1 lần đầu + 6 lần thử lại
@@ -230,7 +230,7 @@ class QuizGenerationWorkerTest {
         when(requestSpec.call()).thenThrow(retryIn37s).thenThrow(retryIn300s).thenReturn(response);
         List<Long> pauses = new ArrayList<>();
 
-        workerRecordingPauses(pauses).generate(QUIZ_ID, PROMPT, QUESTION_COUNT, false);
+        workerRecordingPauses(pauses).generate(QUIZ_ID, PROMPT, QUESTION_COUNT, "GRAMMAR");
 
         // Gợi ý 37.5s lâu hơn backoff 5s; gợi ý 300s bị giới hạn ở 90s
         assertThat(pauses).containsExactly(37_500L, 90_000L);
@@ -243,7 +243,7 @@ class QuizGenerationWorkerTest {
         when(saveService.fill(eq(QUIZ_ID), any(), anyList()))
                 .thenThrow(new AppException(ErrorCode.AI_QUIZ_SAVE_FAILED));
 
-        worker.generate(QUIZ_ID, PROMPT, QUESTION_COUNT, false);
+        worker.generate(QUIZ_ID, PROMPT, QUESTION_COUNT, "GRAMMAR");
 
         verify(saveService).markFailed(QUIZ_ID);
     }
@@ -253,7 +253,7 @@ class QuizGenerationWorkerTest {
         when(requestSpec.call().content()).thenReturn(validJson(QUESTION_COUNT));
         when(saveService.fill(eq(QUIZ_ID), any(), anyList())).thenThrow(new IllegalStateException("boom"));
 
-        worker.generate(QUIZ_ID, PROMPT, QUESTION_COUNT, false);
+        worker.generate(QUIZ_ID, PROMPT, QUESTION_COUNT, "GRAMMAR");
 
         verify(saveService).markFailed(QUIZ_ID);
     }
@@ -263,7 +263,7 @@ class QuizGenerationWorkerTest {
         when(requestSpec.call().content()).thenReturn(validJson(QUESTION_COUNT));
         when(saveService.fill(eq(QUIZ_ID), any(), anyList())).thenReturn(false);
 
-        worker.generate(QUIZ_ID, PROMPT, QUESTION_COUNT, false);
+        worker.generate(QUIZ_ID, PROMPT, QUESTION_COUNT, "GRAMMAR");
 
         verify(saveService, never()).markFailed(anyLong());
     }
@@ -274,7 +274,7 @@ class QuizGenerationWorkerTest {
         doThrow(new RuntimeException("db down")).when(saveService).markFailed(QUIZ_ID);
 
         // Lỗi trong method @Async void không về được caller; job dọn sẽ đánh FAILED sau
-        assertThatCode(() -> worker.generate(QUIZ_ID, PROMPT, QUESTION_COUNT, false))
+        assertThatCode(() -> worker.generate(QUIZ_ID, PROMPT, QUESTION_COUNT, "GRAMMAR"))
                 .doesNotThrowAnyException();
     }
 
@@ -286,7 +286,7 @@ class QuizGenerationWorkerTest {
         List<String> urls = List.of("https://res.cloudinary.com/x/video/upload/p0.mp3");
         when(audioService.createAudio(eq(QUIZ_ID), anyList())).thenReturn(urls);
 
-        worker.generate(QUIZ_ID, PROMPT, QUESTION_COUNT, true);
+        worker.generate(QUIZ_ID, PROMPT, QUESTION_COUNT, "LISTENING");
 
         verify(saveService).fill(eq(QUIZ_ID), any(), eq(urls));
         verify(audioService, never()).deleteAudio(anyLong(), anyInt());
@@ -297,7 +297,7 @@ class QuizGenerationWorkerTest {
     void notListening_doesNotCallTts() {
         when(requestSpec.call().content()).thenReturn(validJson(QUESTION_COUNT));
 
-        worker.generate(QUIZ_ID, PROMPT, QUESTION_COUNT, false);
+        worker.generate(QUIZ_ID, PROMPT, QUESTION_COUNT, "GRAMMAR");
 
         verifyNoInteractions(audioService);
         verify(saveService).fill(eq(QUIZ_ID), any(), eq(List.of()));
@@ -308,7 +308,7 @@ class QuizGenerationWorkerTest {
         when(requestSpec.call().content()).thenReturn(validJson(QUESTION_COUNT));
         when(audioService.createAudio(eq(QUIZ_ID), anyList())).thenThrow(new AppException(ErrorCode.TTS_FAILED));
 
-        worker.generate(QUIZ_ID, PROMPT, QUESTION_COUNT, true);
+        worker.generate(QUIZ_ID, PROMPT, QUESTION_COUNT, "LISTENING");
 
         verify(saveService, never()).fill(anyLong(), any(), anyList());
         verify(saveService).markFailed(QUIZ_ID);
@@ -320,7 +320,7 @@ class QuizGenerationWorkerTest {
         when(audioService.createAudio(eq(QUIZ_ID), anyList())).thenReturn(List.of("https://a/p0.mp3"));
         when(saveService.fill(eq(QUIZ_ID), any(), anyList())).thenReturn(false);
 
-        worker.generate(QUIZ_ID, PROMPT, QUESTION_COUNT, true);
+        worker.generate(QUIZ_ID, PROMPT, QUESTION_COUNT, "LISTENING");
 
         verify(audioService).deleteAudio(QUIZ_ID, 1);
         verify(saveService, never()).markFailed(anyLong());
@@ -333,7 +333,7 @@ class QuizGenerationWorkerTest {
         when(saveService.fill(eq(QUIZ_ID), any(), anyList()))
                 .thenThrow(new AppException(ErrorCode.AI_QUIZ_SAVE_FAILED));
 
-        worker.generate(QUIZ_ID, PROMPT, QUESTION_COUNT, true);
+        worker.generate(QUIZ_ID, PROMPT, QUESTION_COUNT, "LISTENING");
 
         verify(audioService).deleteAudio(QUIZ_ID, 1);
         verify(saveService).markFailed(QUIZ_ID);

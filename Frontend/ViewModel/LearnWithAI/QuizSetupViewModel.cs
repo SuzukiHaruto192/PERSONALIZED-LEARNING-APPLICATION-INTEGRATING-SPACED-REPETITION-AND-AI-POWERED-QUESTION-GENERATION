@@ -73,6 +73,10 @@ namespace Frontend.ViewModel.LearnWithAI
         public short SkillId { get; }
         public string SkillCode { get; }
         public string SkillName { get; }
+
+        // Đề Writing luôn có 1 bài viết (máy chủ bỏ qua questionCount) nên ẩn thanh chọn số câu
+        public bool IsWriting => SkillCode == "WRITING";
+        public bool CanChooseQuestionCount => !IsWriting;
         public string Icon { get; }
         public string IconBackground { get; }
         public string Caption { get; }          // dòng chữ nhỏ ở cột chọn kỹ năng
@@ -138,8 +142,15 @@ namespace Frontend.ViewModel.LearnWithAI
                     Subtitle = "Luyện ngữ pháp theo chủ đề với câu trắc nghiệm và điền từ";
                     Hint = "💡 Sau khi nộp bài, mỗi câu đều có giải thích bằng tiếng Việt.";
                     break;
+                case "WRITING":
+                    icon = "📝";
+                    IconBackground = "#F0E9FB";
+                    Caption = "Viết theo chủ đề";
+                    Subtitle = "Viết đoạn văn, email và bài luận theo chủ đề";
+                    Hint = "📝 AI soạn một đề viết, thường mất dưới 30 giây. Nộp bài xong bạn xem được dàn ý và từ vựng gợi ý.";
+                    break;
                 default:
-                    icon = SkillCode == "WRITING" ? "📝" : "📘";
+                    icon = "📘";
                     IconBackground = "#E6EEFB";
                     Caption = "Luyện theo chủ đề";
                     Subtitle = $"Luyện {SkillName} theo chủ đề";

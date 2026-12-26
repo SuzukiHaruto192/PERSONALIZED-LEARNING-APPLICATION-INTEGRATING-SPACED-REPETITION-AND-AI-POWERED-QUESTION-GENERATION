@@ -8,7 +8,6 @@ import backend.dev.PLA.exceptions.AppException;
 import backend.dev.PLA.exceptions.ErrorCode;
 import backend.dev.PLA.security.CustomUserDetail;
 import backend.dev.PLA.services.user.UserService;
-import java.math.BigDecimal;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -60,7 +59,6 @@ public class UserControllerTest {
                 .build();
 
         informationUserRequest = InformationUserRequest.builder()
-                .currentScore(new BigDecimal("3.0"))
                 .imageUrl("https://123/234")
                 .phoneNumber("0707101617")
                 .email("Quang123@gmail.com")

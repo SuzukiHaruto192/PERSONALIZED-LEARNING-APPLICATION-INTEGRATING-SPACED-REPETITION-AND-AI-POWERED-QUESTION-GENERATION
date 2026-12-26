@@ -13,6 +13,24 @@
         <SolidColorBrush x:Key="LineColor"   Color="#DDE6F3"/>
         <SolidColorBrush x:Key="AccentGold"  Color="#FFC857"/>
 
+        <!-- Màu chuyển: nút hành động và ô nhấn. Đầu sáng vẫn đủ đậm để đọc được chữ trắng -->
+        <LinearGradientBrush x:Key="BlueGradient" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#2B6BE6" Offset="0"/>
+            <GradientStop Color="#0F3A9C" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="RedGradient" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#DB3030" Offset="0"/>
+            <GradientStop Color="#8E1616" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="GoldGradient" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#FFDB82" Offset="0"/>
+            <GradientStop Color="#FFAE1F" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="NavyGradient" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#1450B4" Offset="0"/>
+            <GradientStop Color="#061F4B" Offset="1"/>
+        </LinearGradientBrush>
+
         <!-- Ô thông số nhỏ -->
         <Style x:Key="StatTile" TargetType="Border">
             <Setter Property="Background" Value="{StaticResource SoftBg}"/>
@@ -49,7 +67,7 @@
         </Style>
 
         <Style x:Key="GeneralButton" TargetType="Button">
-            <Setter Property="Background" Value="#0B3A82"/>
+            <Setter Property="Background" Value="{StaticResource BlueGradient}"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="FontSize" Value="14"/>
             <Setter Property="Padding" Value="10,3"/>

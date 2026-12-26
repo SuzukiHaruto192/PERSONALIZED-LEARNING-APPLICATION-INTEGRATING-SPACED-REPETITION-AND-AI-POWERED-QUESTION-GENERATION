@@ -19,8 +19,12 @@ import backend.dev.PLA.repositories.schedule.StudyTaskRepository;
 import backend.dev.PLA.repositories.user.UserRepository;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -123,6 +127,55 @@ public class ScheduleService {
         studyTaskDayRepository.saveAll(days);
 
         return ScheduleMapper.toStudyTaskResponse(task, days);
+    }
+
+    /**
+     * Sửa công việc trong kế hoạch của user: ghi đè title, duration_minutes, days_of_week và danh sách ngày học. Ngày có
+     * trong cả danh sách cũ và mới thì giữ nguyên trạng thái hoàn thành; ngày không còn trong savedDates bị xoá (kể cả đã
+     * hoàn thành); ngày mới thêm vào ở trạng thái chưa hoàn thành.
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public StudyTaskResponse updateTask(Long userId, Long planId, Long taskId, StudyTaskRequest request) {
+        StudyPlan plan = getOwnedPlan(userId, planId);
+        StudyTask task = studyTaskRepository
+                .findByIdAndPlan_Id(taskId, planId)
+                .orElseThrow(() -> new AppException(ErrorCode.STUDY_TASK_NOT_FOUND));
+        Set<LocalDate> dates = new HashSet<>(request.getSavedDates());
+        if (dates.stream().anyMatch(date -> date.isAfter(plan.getEndDate()))) {
+            throw new AppException(ErrorCode.STUDY_TASK_DATE_AFTER_PLAN_END);
+        }
+
+        task.setTitle(request.getTitle().trim());
+        task.setDurationMinutes(request.getDurationMinutes());
+        task.setDaysOfWeek(ScheduleMapper.toDaysOfWeekColumn(request.getDaysOfWeek()));
+
+        List<StudyTaskDay> days = new ArrayList<>();
+        List<StudyTaskDay> removed = new ArrayList<>();
+        for (StudyTaskDay day : studyTaskDayRepository.findAllByTaskIds(List.of(taskId))) {
+            // remove() trả true khi ngày cũ vẫn còn trong danh sách mới; phần còn lại của dates là ngày cần thêm
+            (dates.remove(day.getId().getStudyDate()) ? days : removed).add(day);
+        }
+        List<StudyTaskDay> added = dates.stream()
+                .map(date -> StudyTaskDay.builder()
+                        .id(new StudyTaskDayId(taskId, date))
+                        .task(task)
+                        .build())
+                .toList();
+        studyTaskDayRepository.deleteAll(removed);
+        studyTaskDayRepository.saveAll(added);
+
+        days.addAll(added);
+        days.sort(Comparator.comparing(day -> day.getId().getStudyDate()));
+        return ScheduleMapper.toStudyTaskResponse(task, days);
+    }
+
+    /** Xoá hẳn công việc trong kế hoạch của user kèm toàn bộ ngày học (cả ngày đã hoàn thành). */
+    @Transactional(rollbackFor = Exception.class)
+    public void deleteTask(Long userId, Long planId, Long taskId) {
+        getOwnedPlan(userId, planId);
+        if (studyTaskRepository.deleteInPlan(planId, taskId) == 0) {
+            throw new AppException(ErrorCode.STUDY_TASK_NOT_FOUND);
+        }
     }
 
     /** Tất cả kế hoạch học của user, mới tạo đứng trước (không kèm công việc). */

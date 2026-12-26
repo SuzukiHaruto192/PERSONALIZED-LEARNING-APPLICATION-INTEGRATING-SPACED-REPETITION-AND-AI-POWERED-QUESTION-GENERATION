@@ -45,7 +45,12 @@
         public const int StudyPlanEndDateInPast = 1156;
         public const int StudyTaskDateAfterPlanEnd = 1159;  // có ngày học sau ngày kết thúc lịch
         public const int StudyTaskDayNotFound = 1160;       // ngày này không phải ngày học của việc
+        public const int StudyTaskNotFound = 1162;          // việc không thuộc lịch hoặc đã bị xoá
         public const int StudyPlanEndDateBeforeTasks = 1161;    // rút ngắn lịch khi còn việc sau ngày kết thúc mới
+        #endregion
+
+        #region Mục tiêu
+        public const int TargetDateInPast = 1164;
         #endregion
 
         #region Đổi mật khẩu

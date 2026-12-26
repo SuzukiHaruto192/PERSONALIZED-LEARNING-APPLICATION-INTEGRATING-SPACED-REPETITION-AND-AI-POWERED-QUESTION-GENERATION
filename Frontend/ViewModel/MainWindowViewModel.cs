@@ -31,6 +31,7 @@ namespace Frontend.ViewModel
         #endregion
 
         #region Trạng thái sáng của các tab
+        public bool IsMainScreenActive => CurrentView == _mainScreenVM;
         public bool IsLearnWithAIActive => CurrentView == _learnWithAIVM;
         public bool IsStatisticsActive => CurrentView == _statisticsVM;
         public bool IsLearnWithFlashcardActive => CurrentView == _learnWithFlashcardVM;
@@ -53,6 +54,7 @@ namespace Frontend.ViewModel
             {
                 if (SetProperty(ref _currentView, value))
                 {
+                    OnPropertyChanged(nameof(IsMainScreenActive));
                     OnPropertyChanged(nameof(IsLearnWithAIActive));
                     OnPropertyChanged(nameof(IsStatisticsActive));
                     OnPropertyChanged(nameof(IsLearnWithFlashcardActive));
@@ -89,12 +91,6 @@ namespace Frontend.ViewModel
                 await _learnWithAIVM.RetryAsync(quiz);
             };
             _statisticsVM.NewQuizRequested += () => ShowLearnWithAICommand.Execute(null);
-            _statisticsVM.ContinueQuizRequested += async quizId =>
-            {
-                CurrentView = _learnWithAIVM;
-                await _learnWithAIVM.LoadAsync();
-                await _learnWithAIVM.ContinueQuizAsync(quizId);
-            };
             ShowLearnWithFlashcardCommand = new RelayCommand(async _ =>
             {
                 CurrentView = _learnWithFlashcardVM;
@@ -109,13 +105,22 @@ namespace Frontend.ViewModel
                 await _learnWithFlashcardVM.StartReviewAsync(null);
             };
             _mainScreenVM.OpenFlashcardsRequested += () => ShowLearnWithFlashcardCommand.Execute(null);
-            // Màn hình chính: bấm một chủ đề trong lịch ôn tập -> mở form tạo đề với chủ đề đó chọn sẵn
-            _mainScreenVM.PracticeTopicRequested += async (skillId, topicId) =>
+            _mainScreenVM.OpenLearnWithAIRequested += () => ShowLearnWithAICommand.Execute(null);
+            _mainScreenVM.OpenHistoryRequested += () =>
+            {
+                _statisticsVM.ShowHistoryTabCommand.Execute(null);
+                ShowStatisticsCommand.Execute(null);
+            };
+            _mainScreenVM.OpenStudyPlanRequested += () => ShowStudyPlanCommand!.Execute(null);
+            // Màn hình chính, Lịch học của tôi: bấm một chủ đề cần ôn -> mở form tạo đề với chủ đề đó chọn sẵn
+            Action<long?, long> practiceTopic = async (skillId, topicId) =>
             {
                 CurrentView = _learnWithAIVM;
                 await _learnWithAIVM.LoadAsync();
                 _learnWithAIVM.PracticeTopic(skillId, topicId);
             };
+            _mainScreenVM.PracticeTopicRequested += practiceTopic;
+            _studyPlanVM.PracticeTopicRequested += practiceTopic;
             // Màn hình chính: "Xem chi tiết" một kết quả gần đây
             _mainScreenVM.OpenResultRequested += async result =>
             {

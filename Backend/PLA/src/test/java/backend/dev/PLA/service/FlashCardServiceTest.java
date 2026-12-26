@@ -49,6 +49,7 @@ import backend.dev.PLA.services.flashcard.FlashCardDeckService;
 import backend.dev.PLA.services.flashcard.FlashCardService;
 import backend.dev.PLA.services.quiz.QuizAccessService;
 import backend.dev.PLA.services.repetition.SpacedRepetitionService;
+import backend.dev.PLA.services.user.StudyStatsService;
 import backend.dev.PLA.support.TestClocks;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -95,6 +96,9 @@ public class FlashCardServiceTest {
     @Mock
     QuizAccessService quizAccessService;
 
+    @Mock
+    StudyStatsService studyStatsService;
+
     private FlashCardRequest flashCardRequest;
 
     private NewFlashCardRequest newFlashCardRequest;
@@ -121,7 +125,8 @@ public class FlashCardServiceTest {
                 passageRepository,
                 quizAccessService,
                 new FlashCardStudySettings(20, 50),
-                TestClocks.VN_MORNING);
+                TestClocks.VN_MORNING,
+                studyStatsService);
         newFlashCardRequest = NewFlashCardRequest.builder()
                 .deckId(1L)
                 .frontContent("apple")

@@ -54,6 +54,68 @@
                 <Setter Property="MinWidth" Value="96"/>
             </Style>
 
+            <!-- ===== Band từng tiêu chí, nhận xét và lỗi cần sửa của một bài viết ===== -->
+            <DataTemplate x:Key="BulletTemplate">
+                <DockPanel Margin="0,3,0,0">
+                    <TextBlock Text="•" Margin="0,0,8,0" FontSize="13.5" Foreground="{StaticResource TextMuted}"/>
+                    <TextBlock Text="{Binding}" FontSize="13.5" TextWrapping="Wrap" LineHeight="20" Foreground="{StaticResource PrimaryDark}"/>
+                </DockPanel>
+            </DataTemplate>
+
+            <DataTemplate x:Key="EssayGradeTemplate">
+                <StackPanel Margin="0,12,0,4">
+                    <TextBlock Text="{Binding OverallComment}" FontSize="14" TextWrapping="Wrap" LineHeight="22"
+                               Foreground="{StaticResource PrimaryDark}" Margin="0,0,0,10"/>
+
+                    <ItemsControl ItemsSource="{Binding Criteria}" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="0,0,0,14">
+                                    <DockPanel>
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding BandText}" FontSize="15" FontWeight="Bold"
+                                                   Foreground="{StaticResource PrimaryDark}"/>
+                                        <TextBlock Text="{Binding Name}" FontSize="13.5" FontWeight="SemiBold"
+                                                   Foreground="{StaticResource PrimaryDark}"/>
+                                    </DockPanel>
+                                    <ProgressBar Value="{Binding Percent, Mode=OneWay}" Maximum="100" Height="6" Margin="0,5,0,6"
+                                                 BorderThickness="0" Background="#E3EAF6" Foreground="{StaticResource PrimaryMid}"/>
+                                    <TextBlock Text="{Binding Comment}" FontSize="13.5" TextWrapping="Wrap" LineHeight="20"
+                                               Foreground="{StaticResource TextMuted}"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <StackPanel Margin="0,0,0,12" Visibility="{Binding HasStrengths, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Text="Điểm mạnh" FontSize="13.5" FontWeight="SemiBold" Foreground="#2E8B57"/>
+                        <ItemsControl ItemsSource="{Binding Strengths}" ItemTemplate="{StaticResource BulletTemplate}" Focusable="False"/>
+                    </StackPanel>
+                    <StackPanel Margin="0,0,0,12" Visibility="{Binding HasImprovements, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Text="Cần làm để tăng band" FontSize="13.5" FontWeight="SemiBold" Foreground="{StaticResource PrimaryMid}"/>
+                        <ItemsControl ItemsSource="{Binding Improvements}" ItemTemplate="{StaticResource BulletTemplate}" Focusable="False"/>
+                    </StackPanel>
+
+                    <StackPanel Visibility="{Binding HasCorrections, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Text="Lỗi nên sửa" FontSize="13.5" FontWeight="SemiBold" Foreground="#D32F2F" Margin="0,0,0,2"/>
+                        <ItemsControl ItemsSource="{Binding Corrections}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Margin="0,6,0,6">
+                                        <TextBlock FontSize="13.5" TextWrapping="Wrap" LineHeight="21">
+                                            <Run Text="{Binding Original, Mode=OneWay}" Foreground="#B71C1C" TextDecorations="Strikethrough"/>
+                                            <Run Text=" → " Foreground="{StaticResource TextMuted}"/>
+                                            <Run Text="{Binding Corrected, Mode=OneWay}" Foreground="#1E6B43" FontWeight="SemiBold"/>
+                                        </TextBlock>
+                                        <TextBlock Text="{Binding Explanation}" FontSize="12.5" TextWrapping="Wrap"
+                                                   Foreground="{StaticResource TextMuted}" Margin="0,1,0,0"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </StackPanel>
+            </DataTemplate>
+
             <!-- ===== Thẻ xem lại một câu ===== -->
             <DataTemplate x:Key="ResultQuestionTemplate">
                 <Border x:Name="card" Background="White" CornerRadius="12" Margin="0,0,0,12"
@@ -163,6 +225,10 @@
                                 </StackPanel>
                             </Border>
 
+                            <!-- Band và nhận xét của AI -->
+                            <ContentControl Content="{Binding Grade}" ContentTemplate="{StaticResource EssayGradeTemplate}" Focusable="False"
+                                            Visibility="{Binding HasGrade, Converter={StaticResource BoolToVis}}"/>
+
                             <!-- Giải thích -->
                             <Border Background="#FFF8E6" CornerRadius="9" Padding="12,9" Margin="0,8,0,0"
                                     Visibility="{Binding HasExplanation, Converter={StaticResource BoolToVis}}">
@@ -199,6 +265,20 @@
                         <Setter TargetName="stateIcon" Property="Foreground" Value="#8A5A00"/>
                         <Setter TargetName="stateText" Property="Foreground" Value="#8A5A00"/>
                     </DataTrigger>
+                    <DataTrigger Binding="{Binding StateKey}" Value="Graded">
+                        <Setter TargetName="strip" Property="Background" Value="{StaticResource PrimaryMid}"/>
+                        <Setter TargetName="statePill" Property="Background" Value="#E6EEFB"/>
+                        <Setter TargetName="stateIcon" Property="Text" Value="&#xE73E;"/>
+                        <Setter TargetName="stateIcon" Property="Foreground" Value="{StaticResource PrimaryMid}"/>
+                        <Setter TargetName="stateText" Property="Foreground" Value="{StaticResource PrimaryMid}"/>
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding StateKey}" Value="Failed">
+                        <Setter TargetName="strip" Property="Background" Value="#D32F2F"/>
+                        <Setter TargetName="statePill" Property="Background" Value="#FDECEC"/>
+                        <Setter TargetName="stateIcon" Property="Text" Value="&#xE783;"/>
+                        <Setter TargetName="stateIcon" Property="Foreground" Value="#D32F2F"/>
+                        <Setter TargetName="stateText" Property="Foreground" Value="#D32F2F"/>
+                    </DataTrigger>
                     <DataTrigger Binding="{Binding StateKey}" Value="Wrong">
                         <Setter TargetName="strip" Property="Background" Value="#D32F2F"/>
                         <Setter TargetName="statePill" Property="Background" Value="#FDECEC"/>
@@ -233,7 +313,7 @@
                     <Ellipse Stroke="#E3EAF6" StrokeThickness="12" Margin="6"/>
                     <Path x:Name="ring" StrokeThickness="12" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                           Data="{Binding ScoreRatio, Converter={StaticResource ArcConverter}, ConverterParameter='140,12'}"
-                          Visibility="{Binding IsGraded, Converter={StaticResource BoolToVis}}">
+                          Visibility="{Binding HasRing, Converter={StaticResource BoolToVis}}">
                         <Path.Style>
                             <Style TargetType="Path">
                                 <Setter Property="Stroke" Value="#D32F2F"/>
@@ -265,21 +345,21 @@
                     <!-- Thống kê -->
                     <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
                         <Border Style="{StaticResource StatBox}" Background="#E7F6EE"
-                                Visibility="{Binding IsGraded, Converter={StaticResource BoolToVis}}">
+                                Visibility="{Binding IsObjective, Converter={StaticResource BoolToVis}}">
                             <StackPanel>
                                 <TextBlock Text="Đúng" FontSize="12" Foreground="#2E8B57"/>
                                 <TextBlock Text="{Binding CorrectCount}" FontSize="20" FontWeight="Bold" Foreground="#1E6B43"/>
                             </StackPanel>
                         </Border>
                         <Border Style="{StaticResource StatBox}" Background="#FDECEC"
-                                Visibility="{Binding IsGraded, Converter={StaticResource BoolToVis}}">
+                                Visibility="{Binding IsObjective, Converter={StaticResource BoolToVis}}">
                             <StackPanel>
                                 <TextBlock Text="Sai" FontSize="12" Foreground="#D32F2F"/>
                                 <TextBlock Text="{Binding WrongCount}" FontSize="20" FontWeight="Bold" Foreground="#B71C1C"/>
                             </StackPanel>
                         </Border>
                         <Border Style="{StaticResource StatBox}" Background="#EEF1F5"
-                                Visibility="{Binding IsGraded, Converter={StaticResource BoolToVis}}">
+                                Visibility="{Binding IsObjective, Converter={StaticResource BoolToVis}}">
                             <StackPanel>
                                 <TextBlock Text="Bỏ qua" FontSize="12" Foreground="{StaticResource TextMuted}"/>
                                 <TextBlock Text="{Binding SkippedCount}" FontSize="20" FontWeight="Bold" Foreground="{StaticResource PrimaryDark}"/>
@@ -305,6 +385,15 @@
                         <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE787;" FontSize="12" Foreground="{StaticResource PrimaryMid}"
                                    Margin="0,2,8,0"/>
                         <TextBlock Text="{Binding ProgressNote}" FontSize="12.5" Foreground="{StaticResource TextMuted}"/>
+                    </StackPanel>
+
+                    <!-- Chấm lỗi / chờ quá lâu -->
+                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0"
+                                Visibility="{Binding HasGradingError, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Text="{Binding GradingError}" FontSize="13" Foreground="#B71C1C" TextWrapping="Wrap" MaxWidth="420"
+                                   VerticalAlignment="Center" Margin="0,0,12,0"/>
+                        <Button Style="{StaticResource OutlineButton}" Height="34" Content="{Binding GradingActionText}"
+                                Command="{Binding GradingActionCommand}"/>
                     </StackPanel>
                 </StackPanel>
 
@@ -344,7 +433,7 @@
                     <TextBlock Text="Xem lại bài làm" FontSize="17" FontWeight="Bold" Foreground="{StaticResource PrimaryDark}"
                                VerticalAlignment="Center"/>
                     <Border HorizontalAlignment="Right" Background="{StaticResource SoftBg}" CornerRadius="11" Padding="3"
-                            Visibility="{Binding IsGraded, Converter={StaticResource BoolToVis}}"
+                            Visibility="{Binding IsObjective, Converter={StaticResource BoolToVis}}"
                             BorderBrush="{StaticResource LineColor}" BorderThickness="1">
                         <StackPanel Orientation="Horizontal">
                             <RadioButton Style="{StaticResource FilterButton}" Command="{Binding ShowAllCommand}"

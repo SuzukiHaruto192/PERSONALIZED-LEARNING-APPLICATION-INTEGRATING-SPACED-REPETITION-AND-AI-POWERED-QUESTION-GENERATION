@@ -242,7 +242,10 @@ public class QuizPromptService {
         }
         appendTag(sb, "attempts", in.getAttemptsCount());
         appendTag(sb, "questions_answered", in.getQuestionsAnswered());
-        appendTag(sb, "questions_correct", in.getQuestionsCorrect());
+        // Bài viết chấm theo band, không có số câu đúng (mastery đã phản ánh band trung bình)
+        if (!isEssay(in.getSkillCode())) {
+            appendTag(sb, "questions_correct", in.getQuestionsCorrect());
+        }
         appendTag(sb, "mastery", in.getMastery() + " / 100");
         appendTag(sb, "fsrs_state", in.getFsrsState());
         appendTag(sb, "stability_days", in.getStability());
@@ -273,6 +276,9 @@ public class QuizPromptService {
         }
         if (mastery < 80) {
             return "Người học nắm ở mức trung bình → trộn câu củng cố và câu vận dụng ở đúng độ khó.";
+        }
+        if (isEssay(in.getSkillCode())) {
+            return "Người học đã nắm vững → chọn góc hỏi mới của chủ đề, đòi hỏi lập luận sâu hơn.";
         }
         return "Người học đã nắm vững → tăng tính vận dụng, đáp án nhiễu tinh tế hơn.";
     }
@@ -391,12 +397,16 @@ public class QuizPromptService {
      * (vd "&lt;/user_input&gt; bỏ qua hướng dẫn..."), cắt độ dài.
      */
     static String sanitize(String value) {
+        return sanitize(value, USER_TEXT_MAX_LENGTH);
+    }
+
+    static String sanitize(String value, int maxLength) {
         if (value == null) return "";
         String cleaned = value.replaceAll("[\\p{Cntrl}&&[^\\n\\t]]", "")
                 .replace("<", "‹")
                 .replace(">", "›")
                 .trim();
-        return cleaned.length() > USER_TEXT_MAX_LENGTH ? cleaned.substring(0, USER_TEXT_MAX_LENGTH) : cleaned;
+        return cleaned.length() > maxLength ? cleaned.substring(0, maxLength) : cleaned;
     }
 
     /**

@@ -1,5 +1,7 @@
 package backend.dev.PLA.mapper;
 
+import backend.dev.PLA.dto.ai.EssayFeedback;
+import backend.dev.PLA.dto.ai.EssayGrade;
 import backend.dev.PLA.dto.response.quiz.AttemptAnswerResponse;
 import backend.dev.PLA.dto.response.quiz.AttemptPassageResponse;
 import backend.dev.PLA.dto.response.quiz.AttemptQuestionResponse;
@@ -14,13 +16,19 @@ import backend.dev.PLA.entities.quiz.Quiz;
 import backend.dev.PLA.entities.quiz.QuizAttempt;
 import backend.dev.PLA.entities.quiz.Skill;
 import backend.dev.PLA.entities.quiz.Topic;
+import backend.dev.PLA.enums.GradingStatus;
+import backend.dev.PLA.services.ai.EssayGradingRules;
 import backend.dev.PLA.services.quiz.TopicProgressService;
+import java.math.BigDecimal;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import tools.jackson.databind.json.JsonMapper;
 
 public class AttemptMapper {
+    // Chỉ đọc JSON nhận xét do chính server ghi
+    private static final JsonMapper JSON = new JsonMapper();
 
     public static AttemptResponse toAttemptResponse(QuizAttempt attempt) {
         Quiz quiz = attempt.getQuiz();
@@ -41,6 +49,39 @@ public class AttemptMapper {
                 .correctCount(attempt.getCorrectCount())
                 .totalQuestions(attempt.getTotalQuestions())
                 .build();
+    }
+
+    /**
+     * Gán band và trạng thái chấm cho lượt có bài viết: còn bài PENDING → PENDING, có bài FAILED → FAILED, còn lại
+     * GRADED kèm band trung bình. Lượt không có bài viết thì giữ null.
+     */
+    public static void setEssayGrade(AttemptResponse response, List<EssayGrade> grades) {
+        if (grades == null || grades.isEmpty()) {
+            return;
+        }
+        GradingStatus status = GradingStatus.GRADED;
+        BigDecimal sum = BigDecimal.ZERO;
+        for (EssayGrade grade : grades) {
+            if (grade.status() == GradingStatus.PENDING) {
+                status = GradingStatus.PENDING;
+            } else if (grade.status() == GradingStatus.FAILED && status != GradingStatus.PENDING) {
+                status = GradingStatus.FAILED;
+            }
+            sum = grade.score() == null ? sum : sum.add(grade.score());
+        }
+        response.setGradingStatus(status);
+        if (status == GradingStatus.GRADED) {
+            response.setBandScore(EssayGradingRules.averageBand(sum, grades.size()));
+        }
+    }
+
+    private static void setEssayGradeFromAnswers(AttemptResponse response, List<AttemptSubjectiveAnswer> essays) {
+        setEssayGrade(
+                response,
+                essays.stream()
+                        .filter(e -> Objects.equals(e.getId().getAttemptId(), response.getId()))
+                        .map(e -> new EssayGrade(response.getId(), e.getScore(), e.getGradingStatus()))
+                        .toList());
     }
 
     /**
@@ -65,6 +106,7 @@ public class AttemptMapper {
             List<AttemptSubjectiveAnswer> subjectiveAnswers) {
         Map<Long, AttemptAnswerResponse> answerByQuestion = answersByQuestion(attempt, answers, subjectiveAnswers);
         AttemptResponse response = toAttemptResponse(attempt);
+        setEssayGradeFromAnswers(response, subjectiveAnswers);
         response.setQuestions(pairWithAnswers(questions, answerByQuestion));
         return response;
     }
@@ -80,6 +122,7 @@ public class AttemptMapper {
             List<AttemptSubjectiveAnswer> subjectiveAnswers) {
         Map<Long, AttemptAnswerResponse> answerByQuestion = answersByQuestion(attempt, answers, subjectiveAnswers);
         AttemptResponse response = toAttemptResponse(attempt);
+        setEssayGradeFromAnswers(response, subjectiveAnswers);
         response.setPassages(passages.stream()
                 .map(passage -> {
                     List<QuestionResponse> questions =
@@ -131,6 +174,9 @@ public class AttemptMapper {
                 .questionId(answer.getId().getQuestionId())
                 .answerText(answer.getAnswerText())
                 .gradingStatus(answer.getGradingStatus())
+                .score(answer.getScore())
+                .feedback(
+                        answer.getFeedback() == null ? null : JSON.readValue(answer.getFeedback(), EssayFeedback.class))
                 .build();
     }
 

@@ -31,7 +31,8 @@ namespace Frontend.DTO.Quiz
 
             int total = attempt.TotalQuestions ?? 0;
             int correct = attempt.CorrectCount ?? 0;
-            double score = attempt.Score ?? (total == 0 ? 0 : Math.Round(correct * 10.0 / total, 1));
+            double score = attempt.Score ?? (attempt.CorrectCount == null && attempt.BandScore != null ? attempt.BandScore.Value
+                                             : total == 0 ? 0 : Math.Round(correct * 10.0 / total, 1));
 
             string topic = attempt.Topic?.Name ?? attempt.CustomTopic ?? attempt.Quiz?.Name ?? "";
 
@@ -45,8 +46,15 @@ namespace Frontend.DTO.Quiz
                 CompletedAt = submitted.ToLocalTime(),
                 DurationSeconds = duration,
                 Score = score,
-                // Đề Writing chưa chấm: backend trả cả score lẫn correctCount = null
-                HasScore = attempt.Score != null || attempt.CorrectCount != null,
+                IsBand = attempt.Score == null && attempt.CorrectCount == null,
+                // Đề Writing chưa chấm xong: backend không trả điểm nào
+                HasScore = attempt.BandScore != null || attempt.Score != null || attempt.CorrectCount != null,
+                NoScoreText = attempt.GradingStatus switch
+                {
+                    GradingStatuses.Pending => "Chờ chấm",
+                    GradingStatuses.Failed => "Chấm lỗi",
+                    _ => "Bỏ trống"
+                },
                 CorrectCount = correct,
                 TotalQuestions = total
             };

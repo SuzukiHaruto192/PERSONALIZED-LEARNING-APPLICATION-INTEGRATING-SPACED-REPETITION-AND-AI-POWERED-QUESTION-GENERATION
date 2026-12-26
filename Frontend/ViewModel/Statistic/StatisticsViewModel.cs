@@ -166,6 +166,9 @@ namespace Frontend.ViewModel
             private set => SetProperty(ref _totalDurationText, value); 
         }
 
+        // Writing chấm theo band 0 - 9, kỹ năng khác thang 10
+        public string ScoreUnitText => SelectedSkill.Type == TestType.Writing ? "/9" : "/10";
+
         private string _averageScoreText = "";
         public string AverageScoreText 
         { 
@@ -284,6 +287,7 @@ namespace Frontend.ViewModel
                 .ToList();
 
             TestCount = items.Count;
+            OnPropertyChanged(nameof(ScoreUnitText));
             TotalDurationText = FormatDuration(items.Where(r => r.DurationSeconds > 0).Sum(r => r.DurationSeconds));
             // Bài viết chưa chấm không có điểm: không tính vào trung bình
             var scored = items.Where(r => r.HasScore).ToList();
@@ -331,6 +335,7 @@ namespace Frontend.ViewModel
         private void BuildChart(List<ObservablePoint> points, string[] labels, int days, bool weekly)
         {
             var metric = SelectedMetric.Metric;
+            bool isBand = SelectedSkill.Type == TestType.Writing;       // Writing chấm theo band 0 - 9
             string unit = metric switch
             {
                 ChartMetric.Count => " đề",
@@ -349,7 +354,7 @@ namespace Frontend.ViewModel
                 ? new LineSeries<ObservablePoint>
                 {
                     Values = points,
-                    Name = "Điểm trung bình",
+                    Name = isBand ? "Band trung bình" : "Điểm trung bình",
                     Stroke = new SolidColorPaint(Brand) { StrokeThickness = 2 },
                     Fill = null,
                     LineSmoothness = 0,
@@ -398,8 +403,8 @@ namespace Frontend.ViewModel
                 new Axis
                 {
                     MinLimit = 0,
-                    MaxLimit = metric == ChartMetric.Score ? 10 : null,
-                    MinStep = metric == ChartMetric.Score ? 2 : 1,
+                    MaxLimit = metric == ChartMetric.Score ? (isBand ? 9 : 10) : null,
+                    MinStep = metric == ChartMetric.Score ? (isBand ? 3 : 2) : 1,
                     Labeler = v => metric == ChartMetric.Duration ? $"{v:0}p" : $"{v:0.#}",
                     LabelsPaint = new SolidColorPaint(Muted),
                     TextSize = 12,
@@ -410,7 +415,8 @@ namespace Frontend.ViewModel
             string per = weekly ? "theo tuần" : "theo ngày";
             (ChartTitle, ChartSubtitle) = metric switch
             {
-                ChartMetric.Score => ($"Điểm trung bình {per}", "Thang điểm 10 · những ngày không làm bài được bỏ qua"),
+                ChartMetric.Score => ($"{(isBand ? "Band" : "Điểm")} trung bình {per}",
+                                      $"{(isBand ? "Thang band 9" : "Thang điểm 10")} · những ngày không làm bài được bỏ qua"),
                 ChartMetric.Count => ($"Số đề đã làm {per}", ""),
                 _ => ($"Thời gian học {per}", "Đơn vị: phút")
             };
@@ -536,7 +542,8 @@ namespace Frontend.ViewModel
                 Detail = new QuizResultViewModel(quiz, attempt,
                     retry: () => { Detail = null; RetryQuizRequested?.Invoke(quiz); },
                     newQuiz: () => { Detail = null; NewQuizRequested?.Invoke(); },
-                    back: () => Detail = null);
+                    back: () => Detail = null,
+                    onGraded: () => _ = LoadAsync());
             }
             finally
             {

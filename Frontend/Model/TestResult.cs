@@ -19,13 +19,15 @@ namespace Frontend.Model
         public string Topic { get; set; } = "";
         public DateTimeOffset CompletedAt { get; set; }         // Ngày nộp bài (giờ máy)
         public int DurationSeconds { get; set; }                // Thời gian làm bài (giây), -1 = không xác định
-        public double Score { get; set; }                       // Điểm thang 10
+        public double Score { get; set; }                       // Điểm thang 10, hoặc band 0 - 9 nếu IsBand
+        public bool IsBand { get; set; }                        // đề Writing: AI chấm theo band
+        public string NoScoreText { get; set; } = "Chờ chấm";   // hiện thay điểm khi HasScore = false
         public bool HasScore { get; set; } = true;              // false = bài viết chưa được chấm
         public int CorrectCount { get; set; }
         public int TotalQuestions { get; set; }
 
-        public string ScoreLabel => HasScore ? $"{Score:0.#}/10" : "Chờ chấm";
-        public string CorrectText => HasScore && TotalQuestions > 0 ? $"{CorrectCount}/{TotalQuestions} câu" : "";
+        public string ScoreLabel => !HasScore ? NoScoreText : IsBand ? $"Band {Score:0.0}" : $"{Score:0.#}/10";
+        public string CorrectText => HasScore && !IsBand && TotalQuestions > 0 ? $"{CorrectCount}/{TotalQuestions} câu" : "";
     }
 
     // Một lượt đã bắt đầu nhưng chưa nộp (có nháp trên máy chủ)

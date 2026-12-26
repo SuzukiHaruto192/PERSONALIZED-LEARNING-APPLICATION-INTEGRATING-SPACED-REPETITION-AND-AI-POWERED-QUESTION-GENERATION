@@ -1,9 +1,12 @@
 package backend.dev.PLA.services.quiz;
 
+import backend.dev.PLA.dto.ai.EssayGrade;
+import backend.dev.PLA.dto.ai.EssaySubmittedEvent;
 import backend.dev.PLA.dto.request.Quiz.*;
 import backend.dev.PLA.dto.response.PageResponse;
 import backend.dev.PLA.dto.response.quiz.*;
 import backend.dev.PLA.entities.quiz.*;
+import backend.dev.PLA.enums.GradingStatus;
 import backend.dev.PLA.enums.QuestionType;
 import backend.dev.PLA.enums.QuizStatus;
 import backend.dev.PLA.exceptions.AppException;
@@ -32,6 +35,7 @@ import java.util.stream.Collectors;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -61,6 +65,7 @@ public class QuizAttemptService {
     TopicProgressService topicProgressService;
     Clock clock;
     JsonMapper jsonMapper;
+    ApplicationEventPublisher eventPublisher;
 
     @Transactional(readOnly = true)
     public PageResponse<AttemptResponse> getMyAttempts(Long userId, AttemptSearchRequest filter) {
@@ -70,7 +75,8 @@ public class QuizAttemptService {
                 Sort.by(Sort.Direction.DESC, "submittedAt").and(Sort.by(Sort.Direction.DESC, "id")));
         // Chỉ lượt đã nộp; lượt đang làm dở không nằm trong lịch sử
         Page<QuizAttempt> attempts = quizAttemptRepository.findByUserIdAndSubmittedAtIsNotNull(userId, pageable);
-        return PageResponse.of(attempts, AttemptMapper::toAttemptResponse);
+        Map<Long, List<EssayGrade>> grades = essayGrades(attempts.getContent());
+        return PageResponse.of(attempts, attempt -> toSummary(attempt, grades));
     }
 
     /**
@@ -95,11 +101,27 @@ public class QuizAttemptService {
                 .minusDays(filter.getDays() - 1L)
                 .atStartOfDay(clock.getZone())
                 .toInstant();
-        return quizAttemptRepository
-                .findByUserIdAndSubmittedAtGreaterThanEqualOrderBySubmittedAtDescIdDesc(userId, from)
-                .stream()
-                .map(AttemptMapper::toAttemptResponse)
-                .toList();
+        List<QuizAttempt> attempts =
+                quizAttemptRepository.findByUserIdAndSubmittedAtGreaterThanEqualOrderBySubmittedAtDescIdDesc(
+                        userId, from);
+        Map<Long, List<EssayGrade>> grades = essayGrades(attempts);
+        return attempts.stream().map(attempt -> toSummary(attempt, grades)).toList();
+    }
+
+    private static AttemptResponse toSummary(QuizAttempt attempt, Map<Long, List<EssayGrade>> grades) {
+        AttemptResponse response = AttemptMapper.toAttemptResponse(attempt);
+        AttemptMapper.setEssayGrade(response, grades.get(attempt.getId()));
+        return response;
+    }
+
+    /** Band bài viết của nhiều lượt trong một query, gom theo attemptId. */
+    private Map<Long, List<EssayGrade>> essayGrades(List<QuizAttempt> attempts) {
+        if (attempts.isEmpty()) {
+            return Map.of();
+        }
+        List<Long> ids = attempts.stream().map(QuizAttempt::getId).toList();
+        return attemptSubjectiveAnswerRepository.findGradesByAttemptIds(ids).stream()
+                .collect(Collectors.groupingBy(EssayGrade::attemptId));
     }
 
     @Transactional(readOnly = true)
@@ -357,8 +379,11 @@ public class QuizAttemptService {
         attempt.setSubmittedAt(Instant.now().truncatedTo(ChronoUnit.MICROS));
         quizAttemptRepository.flush();
 
+        // Bài viết được AI chấm ở luồng nền sau khi transaction này commit (EssayGradingTrigger)
+        requestGrading(attemptId, attempt.getSubjectiveAnswers());
+
         // Cập nhật lịch ôn FSRS của cặp (skill, topic) của quiz cho user nộp bài (chỉ lưu, không trả về)
-        // ESSAY chưa chấm nên chỉ tính câu có đáp án cố định
+        // Đề toàn ESSAY thì cập nhật sau khi chấm xong (EssayGradingService)
         if (objectiveCount > 0) {
             topicProgressService.recordAttempt(userId, quiz, correctCount, objectiveCount, attempt.getSubmittedAt());
         }
@@ -369,7 +394,46 @@ public class QuizAttemptService {
                 attempt, passages, attempt.getObjectiveAnswers(), attempt.getSubjectiveAnswers());
     }
 
+    /**
+     * Chấm lại các bài viết chấm lỗi (FAILED) của một lượt đã nộp. Bài đã có band thì không chấm lại, để điểm và lịch ôn
+     * không bị tính hai lần.
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public AttemptResponse regrade(Long userId, Long attemptId) {
+        quizAttemptRepository
+                .findQuizIdByIdAndUserId(attemptId, userId)
+                .orElseThrow(() -> new AppException(ErrorCode.ATTEMPT_NOT_FOUND));
+        // Khoá lượt làm: bấm hai lần liên tiếp chỉ tạo một lần chấm
+        quizAttemptRepository
+                .findByIdForUpdate(attemptId)
+                .orElseThrow(() -> new AppException(ErrorCode.ATTEMPT_NOT_FOUND));
+        List<AttemptSubjectiveAnswer> failed =
+                attemptSubjectiveAnswerRepository.findByAttemptIds(List.of(attemptId)).stream()
+                        .filter(a -> a.getGradingStatus() == GradingStatus.FAILED)
+                        .toList();
+        if (failed.isEmpty()) {
+            throw new AppException(ErrorCode.ATTEMPT_NOTHING_TO_GRADE);
+        }
+        Instant now = Instant.now();
+        for (AttemptSubjectiveAnswer answer : failed) {
+            answer.setGradingStatus(GradingStatus.PENDING);
+            answer.setGradingRequestedAt(now);
+        }
+        attemptSubjectiveAnswerRepository.flush();
+        requestGrading(attemptId, failed);
+        return getAttempt(userId, attemptId);
+    }
+
     // ===== Helpers =====
+
+    private void requestGrading(Long attemptId, List<AttemptSubjectiveAnswer> essays) {
+        if (essays.isEmpty()) {
+            return;
+        }
+        List<Long> questionIds =
+                essays.stream().map(a -> a.getQuestion().getId()).toList();
+        eventPublisher.publishEvent(new EssaySubmittedEvent(attemptId, questionIds));
+    }
 
     private static void ensureReady(Quiz quiz) {
         if (quiz.getStatus() != QuizStatus.READY) {

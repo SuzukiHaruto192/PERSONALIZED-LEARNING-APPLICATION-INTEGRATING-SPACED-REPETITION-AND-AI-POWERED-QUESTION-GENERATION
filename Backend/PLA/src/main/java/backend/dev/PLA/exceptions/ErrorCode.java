@@ -188,6 +188,7 @@ public enum ErrorCode {
             1135, "Bạn đang có một lượt làm bài dở dang cho quiz này, vui lòng thử lại", HttpStatus.CONFLICT),
     ATTEMPT_DAYS_INVALID(1139, "days phải từ 1 đến 90", HttpStatus.BAD_REQUEST),
     ATTEMPT_NOT_SUBMITTED(1140, "Lượt làm bài này chưa được nộp", HttpStatus.CONFLICT),
+    ATTEMPT_NOTHING_TO_GRADE(1162, "Lượt làm bài này không có bài viết nào cần chấm lại", HttpStatus.CONFLICT),
 
     // AI exception
     AI_GENERATION_FAILED(

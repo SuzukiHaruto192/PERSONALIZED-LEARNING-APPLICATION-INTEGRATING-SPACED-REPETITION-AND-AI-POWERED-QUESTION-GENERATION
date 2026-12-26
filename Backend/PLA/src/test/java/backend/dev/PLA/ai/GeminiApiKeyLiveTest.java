@@ -58,7 +58,7 @@ class GeminiApiKeyLiveTest {
     }
 
     /** Biến môi trường được ưu tiên hơn file .env (giống thứ tự Spring dùng khi chạy app). */
-    private static Map<String, String> loadEnv() throws IOException {
+    static Map<String, String> loadEnv() throws IOException {
         Map<String, String> values = new HashMap<>();
         Path dotEnv = Path.of(".env");
         if (Files.exists(dotEnv)) {

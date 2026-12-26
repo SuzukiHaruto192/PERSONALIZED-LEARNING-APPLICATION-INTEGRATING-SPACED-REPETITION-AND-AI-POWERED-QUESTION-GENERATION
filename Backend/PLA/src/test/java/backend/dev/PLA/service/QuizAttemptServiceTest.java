@@ -118,6 +118,9 @@ class QuizAttemptServiceTest {
     TopicProgressService topicProgressService;
 
     @Mock
+    org.springframework.context.ApplicationEventPublisher eventPublisher;
+
+    @Mock
     Clock clock;
 
     @InjectMocks
@@ -406,7 +409,11 @@ class QuizAttemptServiceTest {
             assertEquals("My essay", answer.getAnswerText());
             assertEquals(GradingStatus.PENDING, answer.getGradingStatus());
             assertNull(answer.getIsCorrect());
+            assertEquals(GradingStatus.PENDING, response.getGradingStatus());
+            assertNull(response.getBandScore());
             verify(topicProgressService, never()).recordAttempt(any(), any(), anyInt(), anyInt(), any());
+            verify(eventPublisher)
+                    .publishEvent(new backend.dev.PLA.dto.ai.EssaySubmittedEvent(ATTEMPT_ID, List.of(104L)));
         }
 
         @Test
@@ -438,6 +445,7 @@ class QuizAttemptServiceTest {
 
             assertTrue(started.getSubjectiveAnswers().isEmpty());
             assertNull(flatQuestions(response).getFirst().getAnswer());
+            verify(eventPublisher, never()).publishEvent(any(Object.class));
         }
 
         @Test

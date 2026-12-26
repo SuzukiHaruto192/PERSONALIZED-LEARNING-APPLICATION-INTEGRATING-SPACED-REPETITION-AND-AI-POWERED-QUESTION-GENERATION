@@ -144,6 +144,8 @@ namespace Frontend.DTO.Quiz
         public int? CorrectCount { get; set; }
         public int? TotalQuestions { get; set; }
         public double? Score { get; set; }              // thang 10
+        public double? BandScore { get; set; }          // đề Writing đã chấm: band 0 - 9
+        public string? GradingStatus { get; set; }      // đề Writing: PENDING / GRADED / FAILED
         // Lịch sử theo đề (GET /quizzes/{id}/attempts): câu hỏi xếp phẳng
         public List<AttemptQuestionDto>? Questions { get; set; }
 
@@ -188,6 +190,42 @@ namespace Frontend.DTO.Quiz
         public string? AnswerText { get; set; }
         public bool? IsCorrect { get; set; }            // null với câu ESSAY
         public string? GradingStatus { get; set; }      // chỉ câu ESSAY: PENDING / GRADED / FAILED
+        public double? Score { get; set; }              // chỉ câu ESSAY đã chấm: band 0 - 9
+        public EssayFeedbackDto? Feedback { get; set; }
+    }
+
+    // Trạng thái AI chấm bài viết
+    public static class GradingStatuses
+    {
+        public const string Pending = "PENDING";
+        public const string Graded = "GRADED";
+        public const string Failed = "FAILED";
+    }
+
+    // Nhận xét của AI cho một bài viết, theo 4 tiêu chí IELTS Writing
+    public class EssayFeedbackDto
+    {
+        public CriterionDto? TaskResponse { get; set; }
+        public CriterionDto? CoherenceCohesion { get; set; }
+        public CriterionDto? LexicalResource { get; set; }
+        public CriterionDto? GrammaticalRange { get; set; }
+        public string? OverallComment { get; set; }
+        public List<string>? Strengths { get; set; }
+        public List<string>? Improvements { get; set; }
+        public List<CorrectionDto>? Corrections { get; set; }
+    }
+
+    public class CriterionDto
+    {
+        public double? Band { get; set; }
+        public string? Comment { get; set; }
+    }
+
+    public class CorrectionDto
+    {
+        public string Original { get; set; } = "";
+        public string Corrected { get; set; } = "";
+        public string? Explanation { get; set; }
     }
 
     // GET /api/v1/quizzes/{id}/attempts

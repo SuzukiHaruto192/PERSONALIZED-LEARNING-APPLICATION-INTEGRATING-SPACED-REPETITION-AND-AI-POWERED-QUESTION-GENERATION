@@ -87,6 +87,36 @@ class TopicProgressServiceTest {
         assertEquals(expectedRating, TopicProgressService.toRating(score));
     }
 
+    // ===================== recordEssay =====================
+
+    @ParameterizedTest(name = "band {0} → mastery {1}")
+    @CsvSource({"9.0, 100.00, REVIEW", "6.5, 72.00, REVIEW", "2.0, 22.00, LEARNING"})
+    void essay_masteryIsBandOnScale100(BigDecimal band, BigDecimal mastery, FsrsState state) {
+        UserTopicProgress progress = newProgress();
+        givenPairExists();
+        when(repository.findByIdForUpdate(KEY)).thenReturn(Optional.of(progress));
+
+        service.recordEssay(USER_ID, quiz, band, 1, SUBMITTED_AT);
+
+        assertEquals(0, mastery.compareTo(progress.getMastery()));
+        assertEquals(1, progress.getQuestionsAnswered());
+        assertEquals(0, progress.getQuestionsCorrect());
+        assertEquals(state, progress.getFsrsState());
+    }
+
+    @Test
+    void secondEssay_masteryIsAverage() {
+        UserTopicProgress progress = newProgress();
+        givenPairExists();
+        when(repository.findByIdForUpdate(KEY)).thenReturn(Optional.of(progress));
+
+        service.recordEssay(USER_ID, quiz, new BigDecimal("9.0"), 1, SUBMITTED_AT);
+        service.recordEssay(USER_ID, quiz, new BigDecimal("4.5"), 1, SUBMITTED_AT);
+
+        assertEquals(0, new BigDecimal("75").compareTo(progress.getMastery()));
+        assertEquals(2, progress.getQuestionsAnswered());
+    }
+
     // ===================== recordAttempt =====================
 
     @Test

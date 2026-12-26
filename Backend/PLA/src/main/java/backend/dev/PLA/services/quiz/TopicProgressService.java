@@ -13,6 +13,7 @@ import backend.dev.PLA.services.repetition.SpacedRepetitionService;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
+import java.util.function.Consumer;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -27,6 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class TopicProgressService {
+    private static final BigDecimal MAX_BAND = BigDecimal.valueOf(9);
     static final BigDecimal EASY_THRESHOLD = new BigDecimal("7.5");
     static final BigDecimal NORMAL_THRESHOLD = new BigDecimal("5.0");
     static final BigDecimal HARD_THRESHOLD = new BigDecimal("2.5");
@@ -42,7 +44,38 @@ public class TopicProgressService {
      */
     @Transactional(rollbackFor = Exception.class)
     public void recordAttempt(Long userId, Quiz quiz, int correctCount, int totalQuestions, Instant submittedAt) {
-        if (quiz.getTopic() == null || quiz.getSkill() == null || totalQuestions <= 0) {
+        if (totalQuestions <= 0) {
+            return;
+        }
+        record(userId, quiz, calculateScore(correctCount, totalQuestions), submittedAt, progress -> {
+            progress.setQuestionsAnswered(progress.getQuestionsAnswered() + totalQuestions);
+            progress.setQuestionsCorrect(progress.getQuestionsCorrect() + correctCount);
+            progress.setMastery(calculateMastery(progress.getQuestionsCorrect(), progress.getQuestionsAnswered()));
+        });
+    }
+
+    /**
+     * Lượt chỉ có bài viết, gọi khi đã chấm xong. Band 0-9 quy về thang 10 rồi dùng chung ngưỡng rating với
+     * recordAttempt (band ≥ 7 → Easy, ≥ 4.5 → Good, ≥ 2.5 → Hard). Không có câu đúng / sai nên mastery là trung bình
+     * điểm các bài đã chấm và questions_correct giữ nguyên.
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public void recordEssay(Long userId, Quiz quiz, BigDecimal band, int essayCount, Instant submittedAt) {
+        BigDecimal score = band.multiply(BigDecimal.TEN).divide(MAX_BAND, 1, RoundingMode.HALF_UP);
+        record(userId, quiz, score, submittedAt, progress -> {
+            int before = progress.getQuestionsAnswered();
+            BigDecimal oldMastery = progress.getMastery() == null ? BigDecimal.ZERO : progress.getMastery();
+            progress.setMastery(oldMastery
+                    .multiply(BigDecimal.valueOf(before))
+                    .add(score.multiply(BigDecimal.valueOf(10L * essayCount)))
+                    .divide(BigDecimal.valueOf((long) before + essayCount), 2, RoundingMode.HALF_UP));
+            progress.setQuestionsAnswered(before + essayCount);
+        });
+    }
+
+    private void record(
+            Long userId, Quiz quiz, BigDecimal score, Instant submittedAt, Consumer<UserTopicProgress> updateCounts) {
+        if (quiz.getTopic() == null || quiz.getSkill() == null) {
             return;
         }
         UserTopicProgressId id = new UserTopicProgressId(
@@ -57,7 +90,6 @@ public class TopicProgressService {
                 .findByIdForUpdate(id)
                 .orElseThrow(() -> new AppException(ErrorCode.UNCATEGORIZED_EXCEPTION));
 
-        BigDecimal score = calculateScore(correctCount, totalQuestions);
         int rating = toRating(score);
 
         FSRSResult result = spacedRepetitionService.calculateNextReview(
@@ -73,9 +105,7 @@ public class TopicProgressService {
             progress.setLapses(progress.getLapses() + 1);
         }
         progress.setAttemptsCount(progress.getAttemptsCount() + 1);
-        progress.setQuestionsAnswered(progress.getQuestionsAnswered() + totalQuestions);
-        progress.setQuestionsCorrect(progress.getQuestionsCorrect() + correctCount);
-        progress.setMastery(calculateMastery(progress.getQuestionsCorrect(), progress.getQuestionsAnswered()));
+        updateCounts.accept(progress);
         progress.setLastPracticedAt(submittedAt);
         userTopicProgressRepository.saveAndFlush(progress);
     }

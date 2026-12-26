@@ -286,7 +286,8 @@ namespace Frontend.ViewModel.LearnWithAI
         private async Task OnSubmittedAsync(QuizSessionViewModel session, AttemptDto result)
         {
             QuizDto quiz = session.Quiz;
-            Screen = new QuizResultViewModel(quiz, result, retry: () => _ = RetryAsync(quiz), newQuiz: BackToSetup);
+            Screen = new QuizResultViewModel(quiz, result, retry: () => _ = RetryAsync(quiz), newQuiz: BackToSetup,
+                                              onGraded: () => _ = LoadDueAsync());
             await LoadDueAsync();       // lịch ôn vừa được cập nhật
         }
 

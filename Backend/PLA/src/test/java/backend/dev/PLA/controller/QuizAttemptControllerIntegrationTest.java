@@ -21,6 +21,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import backend.dev.PLA.entities.user.User;
 import backend.dev.PLA.exceptions.ErrorCode;
 import backend.dev.PLA.security.CustomUserDetail;
+import backend.dev.PLA.services.ai.EssayGradingWorker;
 import backend.dev.PLA.services.quiz.AbandonedAttemptCleanupJob;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
@@ -47,6 +48,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
@@ -70,6 +72,10 @@ class QuizAttemptControllerIntegrationTest {
 
     @Autowired
     JdbcTemplate jdbc;
+
+    // Không chấm bài viết thật khi nộp bài; luồng chấm có test riêng (EssayGradingIntegrationTest)
+    @MockitoBean
+    EssayGradingWorker essayGradingWorker;
 
     @Autowired
     AbandonedAttemptCleanupJob cleanupJob;

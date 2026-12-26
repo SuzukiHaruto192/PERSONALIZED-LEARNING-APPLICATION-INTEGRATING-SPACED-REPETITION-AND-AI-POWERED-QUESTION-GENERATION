@@ -52,6 +52,11 @@ public class AttemptSubjectiveAnswer {
     @Builder.Default
     private GradingStatus gradingStatus = GradingStatus.PENDING;
 
+    // Lúc nộp bài hoặc lúc yêu cầu chấm lại
+    @Column(name = "grading_requested_at", nullable = false)
+    @Builder.Default
+    private Instant gradingRequestedAt = Instant.now();
+
     @Column(name = "graded_at")
     private Instant gradedAt;
 }

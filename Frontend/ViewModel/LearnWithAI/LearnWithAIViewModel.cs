@@ -1,8 +1,8 @@
 using Frontend.DTO;
 using Frontend.DTO.Quiz;
+using Frontend.View;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
-using System.Windows;
 using System.Windows.Input;
 
 namespace Frontend.ViewModel.LearnWithAI
@@ -134,7 +134,7 @@ namespace Frontend.ViewModel.LearnWithAI
                 ? await OpenQuizAsync(detail.Data)
                 : (string.IsNullOrWhiteSpace(detail.Message) ? "Không tải được đề." : detail.Message);
             if (error != null)
-                MessageBox.Show(error, "Không mở được bài làm", MessageBoxButton.OK, MessageBoxImage.Warning);
+                AppDialog.Warning(error, "Không mở được bài làm");
         }
 
         private async Task LoadDueAsync()
@@ -296,7 +296,7 @@ namespace Frontend.ViewModel.LearnWithAI
         {
             string? error = await OpenQuizAsync(quiz);
             if (error != null)
-                MessageBox.Show(error, "Không làm lại được", MessageBoxButton.OK, MessageBoxImage.Warning);
+                AppDialog.Warning(error, "Không làm lại được");
         }
 
         private void BackToSetup()

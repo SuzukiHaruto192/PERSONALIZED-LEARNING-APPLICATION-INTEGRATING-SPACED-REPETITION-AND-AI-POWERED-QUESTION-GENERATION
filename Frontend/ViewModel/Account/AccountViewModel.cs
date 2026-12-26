@@ -1,8 +1,8 @@
 using Frontend.DTO;
 using Frontend.DTO.User;
+using Frontend.View;
 using System.Globalization;
 using System.Text.RegularExpressions;
-using System.Windows;
 using System.Windows.Input;
 
 namespace Frontend.ViewModel.Account
@@ -244,8 +244,8 @@ namespace Frontend.ViewModel.Account
             if (!force && HasChanges) return;
 
             if (force && HasChanges &&
-                MessageBox.Show("Các thay đổi chưa lưu sẽ bị mất. Tiếp tục tải lại?", "Tải lại thông tin",
-                                MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+                !AppDialog.Confirm("Các thay đổi chưa lưu sẽ bị mất. Tiếp tục tải lại?", "Tải lại thông tin",
+                                   "Tải lại", "Sửa tiếp"))
                 return;
 
             IsLoading = true;
@@ -320,8 +320,7 @@ namespace Frontend.ViewModel.Account
             UpdateUserRequest request = BuildRequest();
             if (request.IsEmpty)
             {
-                MessageBox.Show("Bạn chưa thay đổi thông tin nào.", "Thông tin tài khoản",
-                                MessageBoxButton.OK, MessageBoxImage.Information);
+                AppDialog.Info("Bạn chưa thay đổi thông tin nào.", "Thông tin tài khoản");
                 return;
             }
 
@@ -335,10 +334,10 @@ namespace Frontend.ViewModel.Account
                 if (result.IsSuccess)
                 {
                     success = true;
-                    MessageBox.Show(request.Password != null
-                                        ? "Đã cập nhật thông tin và đổi mật khẩu thành công."
-                                        : "Đã cập nhật thông tin thành công.",
-                                    "Cập nhật thành công", MessageBoxButton.OK, MessageBoxImage.Information);
+                    AppDialog.Success(request.Password != null
+                                          ? "Đã cập nhật thông tin và đổi mật khẩu thành công."
+                                          : "Đã cập nhật thông tin thành công.",
+                                      "Cập nhật thành công");
                 }
                 else
                 {
@@ -417,8 +416,7 @@ namespace Frontend.ViewModel.Account
                     break;
 
                 case ErrorCodes.NetworkError:
-                    MessageBox.Show(result.Message, "Không có kết nối",
-                                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                    AppDialog.Warning(result.Message, "Không có kết nối");
                     break;
 
                 // Backend chưa kiểm tra trùng email: email trùng sẽ vi phạm unique trong DB và trả 9999
@@ -427,8 +425,8 @@ namespace Frontend.ViewModel.Account
                     break;
 
                 default:
-                    MessageBox.Show(string.IsNullOrWhiteSpace(result.Message) ? "Vui lòng thử lại sau!" : result.Message,
-                                    "Cập nhật không thành công", MessageBoxButton.OK, MessageBoxImage.Error);
+                    AppDialog.Error(string.IsNullOrWhiteSpace(result.Message) ? "Vui lòng thử lại sau!" : result.Message,
+                                    "Cập nhật không thành công");
                     break;
             }
         }
@@ -445,7 +443,7 @@ namespace Frontend.ViewModel.Account
             bool hasFieldError = EmailError != "" || PhoneNumberError != "" || TargetScoreError != ""
                               || AvatarUrlError != "" || NewPasswordError != "" || CurrentPasswordError != "";
             if (!hasFieldError)
-                MessageBox.Show(result.Message, "Dữ liệu không hợp lệ", MessageBoxButton.OK, MessageBoxImage.Warning);
+                AppDialog.Warning(result.Message, "Dữ liệu không hợp lệ");
         }
         #endregion
 
@@ -455,9 +453,7 @@ namespace Frontend.ViewModel.Account
             string question = HasChanges
                 ? "Bạn có thay đổi chưa lưu. Vẫn đăng xuất?"
                 : "Bạn có chắc muốn đăng xuất?";
-            if (MessageBox.Show(question, "Đăng xuất", MessageBoxButton.YesNo, MessageBoxImage.Question)
-                != MessageBoxResult.Yes)
-                return;
+            if (!AppDialog.Confirm(question, "Đăng xuất", "Đăng xuất", "Ở lại")) return;
 
             IsBusy = true;
             try
@@ -477,8 +473,7 @@ namespace Frontend.ViewModel.Account
         {
             // APIClient đã thử làm mới token và tự báo hết phiên rồi thì thôi
             if (Session.Token == null) return;
-            MessageBox.Show("Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.", "Hết phiên đăng nhập",
-                            MessageBoxButton.OK, MessageBoxImage.Warning);
+            AppDialog.Warning("Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.", "Hết phiên đăng nhập", "Đăng nhập lại");
             EndSession();
         }
 

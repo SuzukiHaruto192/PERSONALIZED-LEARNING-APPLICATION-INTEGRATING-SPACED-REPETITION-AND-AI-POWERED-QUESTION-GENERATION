@@ -7,7 +7,6 @@ using Frontend.DTO.Quiz;
 using Frontend.Model;
 using Frontend.View;
 using Frontend.ViewModel.LearnWithAI;
-using System.Windows;
 using LiveChartsCore;
 using LiveChartsCore.Defaults;
 using LiveChartsCore.Kernel;
@@ -472,7 +471,7 @@ namespace Frontend.ViewModel
                 var page = await QuizApi.GetAttemptsAsync(_nextHistoryPage, HistoryPageSize);
                 if (!page.IsSuccess || page.Data == null)
                 {
-                    MessageBox.Show(page.Message, "Không tải thêm được", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    AppDialog.Warning(page.Message, "Không tải thêm được");
                     return;
                 }
 
@@ -504,8 +503,8 @@ namespace Frontend.ViewModel
                 var attempt = history.Data?.Attempts.FirstOrDefault(a => a.Id == result.AttemptId);
                 if (!history.IsSuccess || history.Data?.Quiz == null || attempt == null)
                 {
-                    MessageBox.Show(string.IsNullOrWhiteSpace(history.Message) ? "Không tải được bài làm này." : history.Message,
-                                    "Xem lại bài làm", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    AppDialog.Warning(string.IsNullOrWhiteSpace(history.Message) ? "Không tải được bài làm này." : history.Message,
+                                      "Xem lại bài làm");
                     return;
                 }
 

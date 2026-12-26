@@ -1,8 +1,8 @@
 using Frontend.DTO;
 using Frontend.DTO.Quiz;
+using Frontend.View;
 using System.Collections.ObjectModel;
 using System.Text.RegularExpressions;
-using System.Windows;
 using System.Windows.Input;
 using System.Windows.Threading;
 
@@ -475,14 +475,13 @@ namespace Frontend.ViewModel.LearnWithAI
             }
 
             if (UnansweredCount > 0 &&
-                MessageBox.Show($"Bạn còn {UnansweredCount} câu chưa làm. Vẫn nộp bài?", "Nộp bài",
-                                MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+                !AppDialog.Confirm($"Bạn còn {UnansweredCount} câu chưa làm. Vẫn nộp bài?", "Nộp bài", "Nộp bài", "Làm tiếp"))
                 return;
 
             var tooShort = AllQuestions.FirstOrDefault(q => q.IsEssay && q.IsAnswered && q.WordCount < q.MinWords);
             if (tooShort != null &&
-                MessageBox.Show($"Bài viết mới có {tooShort.WordCount} từ, đề yêu cầu ít nhất {tooShort.MinWords} từ. Vẫn nộp bài?",
-                                "Nộp bài", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+                !AppDialog.Confirm($"Bài viết mới có {tooShort.WordCount} từ, đề yêu cầu ít nhất {tooShort.MinWords} từ. Vẫn nộp bài?",
+                                   "Nộp bài", "Nộp bài", "Viết tiếp"))
                 return;
 
             _draftTimer.Stop();
@@ -518,8 +517,8 @@ namespace Frontend.ViewModel.LearnWithAI
             _draftTimer.Stop();
             bool saved = await SaveDraftAsync();
             if (!saved &&
-                MessageBox.Show("Chưa lưu được các câu trả lời lên máy chủ, thoát bây giờ có thể mất bài làm. Vẫn thoát?",
-                                "Thoát bài làm", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+                !AppDialog.ConfirmDanger("Chưa lưu được các câu trả lời lên máy chủ, thoát bây giờ có thể mất bài làm. Vẫn thoát?",
+                                         "Thoát bài làm", "Vẫn thoát", "Ở lại"))
                 return;
             Stop();
             _onExit();

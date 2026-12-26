@@ -15,7 +15,8 @@ import lombok.experimental.FieldDefaults;
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class GeneratedPassage {
     @JsonPropertyDescription(
-            "Reading/Listening: đoạn văn tiếng Anh. Grammar: hướng dẫn hoặc ngữ cảnh ngắn cho nhóm câu hỏi")
+            "Reading/Listening: đoạn văn tiếng Anh. Grammar: hướng dẫn hoặc ngữ cảnh ngắn cho nhóm câu hỏi."
+                    + " Writing: chỉ dẫn làm bài (thời gian, số từ tối thiểu)")
     String content;
 
     @JsonPropertyDescription("Các câu hỏi của đoạn văn này, ít nhất 1")

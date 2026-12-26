@@ -173,12 +173,14 @@ public enum ErrorCode {
     QUIZ_HAS_NO_QUESTIONS(1104, "Quiz chưa có câu hỏi nào, không thể làm bài", HttpStatus.CONFLICT),
     ATTEMPT_ANSWERS_EMPTY(1105, "Danh sách câu trả lời không được để trống", HttpStatus.BAD_REQUEST),
     ATTEMPT_QUESTION_ID_BLANK(1106, "id câu hỏi trong câu trả lời không được null", HttpStatus.BAD_REQUEST),
-    ATTEMPT_ANSWER_TEXT_SIZE(1107, "câu trả lời tối đa 255 kí tự", HttpStatus.BAD_REQUEST),
+    ATTEMPT_ANSWER_TEXT_SIZE(1107, "Câu điền tối đa 255 kí tự, bài viết tối đa 10000 kí tự", HttpStatus.BAD_REQUEST),
     ATTEMPT_QUESTION_NOT_IN_QUIZ(1108, "Câu hỏi không thuộc quiz này", HttpStatus.BAD_REQUEST),
     ATTEMPT_QUESTION_DUPLICATED(1109, "Một câu hỏi chỉ được trả lời một lần trong lượt làm", HttpStatus.BAD_REQUEST),
     ATTEMPT_OPTION_NOT_IN_QUESTION(1110, "Đáp án đã chọn không thuộc câu hỏi", HttpStatus.BAD_REQUEST),
     ATTEMPT_ANSWER_TYPE_MISMATCH(
-            1111, "Câu SINGLE_CHOICE chỉ nhận optionId, câu FILL_BLANK chỉ nhận answerText", HttpStatus.BAD_REQUEST),
+            1111,
+            "Câu SINGLE_CHOICE chỉ nhận optionId, câu FILL_BLANK và ESSAY chỉ nhận answerText",
+            HttpStatus.BAD_REQUEST),
     QUIZ_NO_ATTEMPTS(1131, "Bạn chưa có lượt làm bài nào cho quiz này", HttpStatus.NOT_FOUND),
     ATTEMPT_NOT_FOUND(1133, "Không tìm thấy lượt làm bài!", HttpStatus.NOT_FOUND),
     ATTEMPT_ALREADY_SUBMITTED(1134, "Lượt làm bài này đã được nộp", HttpStatus.CONFLICT),
@@ -186,6 +188,7 @@ public enum ErrorCode {
             1135, "Bạn đang có một lượt làm bài dở dang cho quiz này, vui lòng thử lại", HttpStatus.CONFLICT),
     ATTEMPT_DAYS_INVALID(1139, "days phải từ 1 đến 90", HttpStatus.BAD_REQUEST),
     ATTEMPT_NOT_SUBMITTED(1140, "Lượt làm bài này chưa được nộp", HttpStatus.CONFLICT),
+    ATTEMPT_NOTHING_TO_GRADE(1165, "Lượt làm bài này không có bài viết nào cần chấm lại", HttpStatus.CONFLICT),
 
     // AI exception
     AI_GENERATION_FAILED(

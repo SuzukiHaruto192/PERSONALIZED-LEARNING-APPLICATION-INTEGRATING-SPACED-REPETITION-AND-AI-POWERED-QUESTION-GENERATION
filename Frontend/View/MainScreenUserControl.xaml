@@ -494,8 +494,20 @@
                                         <Button Style="{StaticResource ResultCardButton}" Margin="0,0,0,8" Command="{Binding OpenDetailCommand}">
                                             <DockPanel>
                                                 <Border Width="72" CornerRadius="11,0,0,11" Background="{Binding ScoreGradient, Converter={StaticResource ToGradient}}">
-                                                    <TextBlock Text="{Binding ScoreText}" FontSize="24" FontWeight="Bold" Foreground="White"
-                                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                    <TextBlock Text="{Binding ScoreText}" FontWeight="Bold" Foreground="White" TextWrapping="Wrap"
+                                                               TextAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Setter Property="FontSize" Value="24"/>
+                                                                <Style.Triggers>
+                                                                    <!-- Bài viết chưa có band: hiện "Chờ chấm", "Chấm lỗi", "Bỏ trống" -->
+                                                                    <DataTrigger Binding="{Binding HasScore}" Value="False">
+                                                                        <Setter Property="FontSize" Value="13"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
                                                 </Border>
                                                 <TextBlock DockPanel.Dock="Right" Style="{StaticResource Glyph}" Text="&#xE76C;" FontSize="13" Foreground="#1D5FD1"
                                                            Margin="8,0,16,0"/>

@@ -1,5 +1,7 @@
 package backend.dev.PLA.mapper;
 
+import backend.dev.PLA.dto.ai.EssayFeedback;
+import backend.dev.PLA.dto.ai.EssayGrade;
 import backend.dev.PLA.dto.response.quiz.AttemptAnswerResponse;
 import backend.dev.PLA.dto.response.quiz.AttemptPassageResponse;
 import backend.dev.PLA.dto.response.quiz.AttemptQuestionResponse;
@@ -8,18 +10,25 @@ import backend.dev.PLA.dto.response.quiz.PassageResponse;
 import backend.dev.PLA.dto.response.quiz.QuestionResponse;
 import backend.dev.PLA.dto.response.quiz.RefResponse;
 import backend.dev.PLA.dto.response.quiz.SkillRefResponse;
-import backend.dev.PLA.entities.quiz.AttemptAnswer;
+import backend.dev.PLA.entities.quiz.AttemptObjectiveAnswer;
+import backend.dev.PLA.entities.quiz.AttemptSubjectiveAnswer;
 import backend.dev.PLA.entities.quiz.Quiz;
 import backend.dev.PLA.entities.quiz.QuizAttempt;
 import backend.dev.PLA.entities.quiz.Skill;
 import backend.dev.PLA.entities.quiz.Topic;
+import backend.dev.PLA.enums.GradingStatus;
+import backend.dev.PLA.services.ai.grading.EssayGradingRules;
 import backend.dev.PLA.services.quiz.TopicProgressService;
+import java.math.BigDecimal;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import tools.jackson.databind.json.JsonMapper;
 
 public class AttemptMapper {
+    // Chỉ đọc JSON nhận xét do chính server ghi
+    private static final JsonMapper JSON = new JsonMapper();
 
     public static AttemptResponse toAttemptResponse(QuizAttempt attempt) {
         Quiz quiz = attempt.getQuiz();
@@ -43,6 +52,39 @@ public class AttemptMapper {
     }
 
     /**
+     * Gán band và trạng thái chấm cho lượt có bài viết: còn bài PENDING → PENDING, có bài FAILED → FAILED, còn lại
+     * GRADED kèm band trung bình. Lượt không có bài viết thì giữ null.
+     */
+    public static void setEssayGrade(AttemptResponse response, List<EssayGrade> grades) {
+        if (grades == null || grades.isEmpty()) {
+            return;
+        }
+        GradingStatus status = GradingStatus.GRADED;
+        BigDecimal sum = BigDecimal.ZERO;
+        for (EssayGrade grade : grades) {
+            if (grade.status() == GradingStatus.PENDING) {
+                status = GradingStatus.PENDING;
+            } else if (grade.status() == GradingStatus.FAILED && status != GradingStatus.PENDING) {
+                status = GradingStatus.FAILED;
+            }
+            sum = grade.score() == null ? sum : sum.add(grade.score());
+        }
+        response.setGradingStatus(status);
+        if (status == GradingStatus.GRADED) {
+            response.setBandScore(EssayGradingRules.averageBand(sum, grades.size()));
+        }
+    }
+
+    private static void setEssayGradeFromAnswers(AttemptResponse response, List<AttemptSubjectiveAnswer> essays) {
+        setEssayGrade(
+                response,
+                essays.stream()
+                        .filter(e -> Objects.equals(e.getId().getAttemptId(), response.getId()))
+                        .map(e -> new EssayGrade(response.getId(), e.getScore(), e.getGradingStatus()))
+                        .toList());
+    }
+
+    /**
      * Điểm thang 10, làm tròn 1 chữ số (HALF_UP), dùng chung công thức với TopicProgressService để khớp với điểm quy
      * ra rating FSRS. null khi lượt chưa nộp hoặc quiz không có câu nào.
      */
@@ -58,9 +100,13 @@ public class AttemptMapper {
      * questionId. Câu không có câu trả lời thì answer = null.
      */
     public static AttemptResponse toAttemptHistoryResponse(
-            QuizAttempt attempt, List<QuestionResponse> questions, List<AttemptAnswer> answers) {
-        Map<Long, AttemptAnswerResponse> answerByQuestion = answersByQuestion(attempt, answers);
+            QuizAttempt attempt,
+            List<QuestionResponse> questions,
+            List<AttemptObjectiveAnswer> answers,
+            List<AttemptSubjectiveAnswer> subjectiveAnswers) {
+        Map<Long, AttemptAnswerResponse> answerByQuestion = answersByQuestion(attempt, answers, subjectiveAnswers);
         AttemptResponse response = toAttemptResponse(attempt);
+        setEssayGradeFromAnswers(response, subjectiveAnswers);
         response.setQuestions(pairWithAnswers(questions, answerByQuestion));
         return response;
     }
@@ -70,9 +116,13 @@ public class AttemptMapper {
      * mỗi câu ghép với câu trả lời của lượt làm theo questionId. Câu không có câu trả lời thì answer = null.
      */
     public static AttemptResponse toAttemptDetailResponse(
-            QuizAttempt attempt, List<PassageResponse> passages, List<AttemptAnswer> answers) {
-        Map<Long, AttemptAnswerResponse> answerByQuestion = answersByQuestion(attempt, answers);
+            QuizAttempt attempt,
+            List<PassageResponse> passages,
+            List<AttemptObjectiveAnswer> answers,
+            List<AttemptSubjectiveAnswer> subjectiveAnswers) {
+        Map<Long, AttemptAnswerResponse> answerByQuestion = answersByQuestion(attempt, answers, subjectiveAnswers);
         AttemptResponse response = toAttemptResponse(attempt);
+        setEssayGradeFromAnswers(response, subjectiveAnswers);
         response.setPassages(passages.stream()
                 .map(passage -> {
                     List<QuestionResponse> questions =
@@ -90,10 +140,19 @@ public class AttemptMapper {
         return response;
     }
 
+    // Mỗi câu hỏi chỉ nằm ở một trong hai bảng câu trả lời, tuỳ loại câu
     private static Map<Long, AttemptAnswerResponse> answersByQuestion(
-            QuizAttempt attempt, List<AttemptAnswer> answers) {
+            QuizAttempt attempt,
+            List<AttemptObjectiveAnswer> answers,
+            List<AttemptSubjectiveAnswer> subjectiveAnswers) {
         Map<Long, AttemptAnswerResponse> answerByQuestion = new HashMap<>();
-        for (AttemptAnswer answer : answers) {
+        for (AttemptObjectiveAnswer answer : answers) {
+            if (!Objects.equals(answer.getId().getAttemptId(), attempt.getId())) {
+                continue;
+            }
+            answerByQuestion.put(answer.getId().getQuestionId(), toAttemptAnswerResponse(answer));
+        }
+        for (AttemptSubjectiveAnswer answer : subjectiveAnswers) {
             if (!Objects.equals(answer.getId().getAttemptId(), attempt.getId())) {
                 continue;
             }
@@ -109,7 +168,19 @@ public class AttemptMapper {
                 .toList();
     }
 
-    public static AttemptAnswerResponse toAttemptAnswerResponse(AttemptAnswer answer) {
+    public static AttemptAnswerResponse toAttemptAnswerResponse(AttemptSubjectiveAnswer answer) {
+        return AttemptAnswerResponse.builder()
+                .attemptId(answer.getId().getAttemptId())
+                .questionId(answer.getId().getQuestionId())
+                .answerText(answer.getAnswerText())
+                .gradingStatus(answer.getGradingStatus())
+                .score(answer.getScore())
+                .feedback(
+                        answer.getFeedback() == null ? null : JSON.readValue(answer.getFeedback(), EssayFeedback.class))
+                .build();
+    }
+
+    public static AttemptAnswerResponse toAttemptAnswerResponse(AttemptObjectiveAnswer answer) {
         return AttemptAnswerResponse.builder()
                 .attemptId(answer.getId().getAttemptId())
                 .questionId(answer.getId().getQuestionId())

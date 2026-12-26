@@ -27,17 +27,19 @@ namespace Frontend.ViewModel
             ? "—"
             : TimeSpan.FromSeconds(_model.DurationSeconds).ToString(@"hh\:mm\:ss");
         public double Score => _model.Score;
-        public string ScoreText => _model.Score.ToString("0.0", CultureInfo.InvariantCulture);
+        public bool HasScore => _model.HasScore;
+        public string ScoreText => !HasScore ? _model.NoScoreText : _model.Score.ToString("0.0", CultureInfo.InvariantCulture);
         public string CorrectText => _model.CorrectText;
 
         // Nhãn kỹ năng và màu tương ứng
         public string TypeBackground => SkillColors.Background(_model.Type.ToString());
         public string TypeForeground => SkillColors.Foreground(_model.Type.ToString());
-        // Màu chuyển của ô điểm (chữ trắng): từ 8 xanh lá, từ 5 cam, dưới 5 đỏ
-        public string ScoreGradient => _model.Score >= 8 ? "#2C9A5F,#145A34"
+        // Màu chuyển của ô điểm (chữ trắng): từ 8 (band: từ 7) xanh lá, từ 5 cam, dưới 5 đỏ; chưa có điểm thì xám
+        public string ScoreGradient => !HasScore ? "#7486A3,#46556E"
+            : _model.Score >= (_model.IsBand ? 7 : 8) ? "#2C9A5F,#145A34"
             : _model.Score >= 5 ? "#D9730A,#974206"
             : "#DB3030,#8E1616";
-        // "Hôm nay · 8/10 câu"
+        // "Hôm nay · 8/10 câu", đề Writing đã chấm: "Hôm nay · band IELTS"
         public string WhenAndCorrectText
         {
             get
@@ -46,7 +48,8 @@ namespace Frontend.ViewModel
                 string when = day == DateTime.Today ? "Hôm nay"
                     : day == DateTime.Today.AddDays(-1) ? "Hôm qua"
                     : day.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
-                return CorrectText == "" ? when : $"{when} · {CorrectText}";
+                string detail = HasScore && _model.IsBand ? "band IELTS" : CorrectText;
+                return detail == "" ? when : $"{when} · {detail}";
             }
         }
         // Đề không đặt tên thì hiện chủ đề

@@ -7,8 +7,8 @@ import lombok.*;
 import lombok.experimental.FieldDefaults;
 
 /**
- * Một câu trả lời trong body POST /api/v1/quizzes/attempts/{attemptId}/submit. SINGLE_CHOICE gửi optionId, FILL_BLANK gửi
- * answerText. Bỏ trống cả hai = bỏ qua câu (được lưu, tính sai).
+ * Một câu trả lời trong body POST /api/v1/quizzes/attempts/{attemptId}/submit. SINGLE_CHOICE gửi optionId, FILL_BLANK và ESSAY
+ * gửi answerText. Bỏ trống cả hai = bỏ qua câu (được lưu, tính sai).
  */
 @Data
 @AllArgsConstructor
@@ -23,7 +23,8 @@ public class AttemptAnswerRequest {
     @Schema(example = "31", nullable = true, description = "Chỉ dùng cho câu SINGLE_CHOICE")
     Long optionId;
 
-    @Size(max = 255, message = "ATTEMPT_ANSWER_TEXT_SIZE")
-    @Schema(example = "goes", nullable = true, description = "Chỉ dùng cho câu FILL_BLANK")
+    // Bài luận 250-400 từ thường dài 1500-2500 ký tự; câu FILL_BLANK giới hạn riêng 255 ở QuizAttemptService
+    @Size(max = 10000, message = "ATTEMPT_ANSWER_TEXT_SIZE")
+    @Schema(example = "goes", nullable = true, description = "Chỉ dùng cho câu FILL_BLANK và ESSAY")
     String answerText;
 }

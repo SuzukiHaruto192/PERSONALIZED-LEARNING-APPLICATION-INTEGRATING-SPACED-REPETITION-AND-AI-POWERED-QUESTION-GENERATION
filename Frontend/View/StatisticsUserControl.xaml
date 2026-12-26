@@ -231,7 +231,7 @@
                             <TextBlock Text="Điểm trung bình" Style="{StaticResource StatLabel}"/>
                             <TextBlock Style="{StaticResource StatValue}">
                                 <Run Text="{Binding AverageScoreText, Mode=OneWay}"/>
-                                <Run Text="/10" FontSize="15" FontWeight="SemiBold"
+                                <Run Text="{Binding ScoreUnitText, Mode=OneWay}" FontSize="15" FontWeight="SemiBold"
                                      Foreground="{StaticResource TextMuted}"/>
                             </TextBlock>
                         </StackPanel>
@@ -375,7 +375,7 @@
                                 <TextBlock Grid.Column="3" Text="{Binding DurationSeconds, Converter={StaticResource DurationToText}}" VerticalAlignment="Center"
                                            FontSize="13" Foreground="{StaticResource TextMuted}"/>
                                 <StackPanel Grid.Column="4" VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding Score, StringFormat={}{0:0.#}/10}"
+                                    <TextBlock Text="{Binding ScoreLabel}"
                                                FontSize="14" FontWeight="Bold" Foreground="{StaticResource PrimaryDark}"/>
                                     <TextBlock Text="{Binding CorrectText}" FontSize="11.5" Foreground="{StaticResource TextMuted}"/>
                                 </StackPanel>

@@ -63,6 +63,8 @@ app:
   attempt:
     # Lượt làm bài chưa nộp quá số ngày này sẽ bị job dọn lúc 3h sáng xoá (AbandonedAttemptCleanupJob)
     abandon-after-days: ${ATTEMPT_ABANDON_AFTER_DAYS:7}
+    # Bài viết chờ AI chấm quá số phút này bị StaleEssayGradingCleanupJob đánh FAILED (worker chết / app restart)
+    grading-timeout-minutes: ${ATTEMPT_GRADING_TIMEOUT_MINUTES:15}
   quiz:
     # Quiz ở GENERATING quá số phút này bị StaleQuizGenerationCleanupJob đánh FAILED (worker chết / app restart).
     # Phải lớn hơn hẳn thời gian sinh tối đa (3 lần gọi Gemini).

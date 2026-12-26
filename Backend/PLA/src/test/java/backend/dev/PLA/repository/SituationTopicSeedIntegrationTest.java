@@ -12,7 +12,7 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
-/** Kiểm tra dữ liệu topic tình huống do migration V13 seed cho READING và LISTENING (DB mới, chỉ có dữ liệu Flyway). */
+/** Kiểm tra dữ liệu topic tình huống do migration V13 (READING, LISTENING) và V18 (WRITING) seed (DB mới, chỉ có dữ liệu Flyway). */
 @SpringBootTest
 @Testcontainers
 class SituationTopicSeedIntegrationTest {
@@ -35,10 +35,10 @@ class SituationTopicSeedIntegrationTest {
     @Test
     void readingAndListening_haveSituationTopics() {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM topic_groups WHERE type = 'SITUATION'", Integer.class))
-                .isEqualTo(7);
+                .isEqualTo(8);
         assertThat(jdbc.queryForObject("""
                         SELECT COUNT(*) FROM topics tp JOIN topic_groups tg ON tg.id = tp.group_id
-                        WHERE tg.type = 'SITUATION'""", Integer.class)).isEqualTo(38);
+                        WHERE tg.type = 'SITUATION'""", Integer.class)).isEqualTo(46);
 
         List<String> reading = slugsOfSkill("READING");
         List<String> listening = slugsOfSkill("LISTENING");
@@ -47,6 +47,20 @@ class SituationTopicSeedIntegrationTest {
         // Chủ đề chỉ hợp với văn viết / chỉ hợp với nghe được gắn đúng một skill
         assertThat(reading).doesNotContain("asking-directions", "travel-announcements");
         assertThat(listening).doesNotContain("business-emails", "science-innovation", "news-current-events");
+    }
+
+    @Test
+    void writing_hasEssayTopicsAndFormats() {
+        // 46 chủ đề tình huống trừ 5 chủ đề chỉ hợp với nghe / nói
+        assertThat(slugsOfSkill("WRITING"))
+                .hasSize(41)
+                .contains("education-system", "ageing-population", "business-emails")
+                .doesNotContain("asking-directions", "travel-announcements", "restaurant-ordering");
+        // Nhóm nghị luận mới chỉ gắn với WRITING
+        assertThat(slugsOfSkill("READING")).doesNotContain("education-system");
+        assertThat(jdbc.queryForObject("""
+                        SELECT COUNT(*) FROM quiz_formats f JOIN skills s ON s.id = f.skill_id
+                        WHERE s.code = 'WRITING'""", Integer.class)).isEqualTo(6);
     }
 
     @Test

@@ -39,7 +39,7 @@ namespace Frontend.View
             // Đợi danh sách câu của đoạn mới dựng xong rồi mới cuộn
             Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
             {
-                foreach (var scroll in new[] { passageScroll, readingScroll, listeningScroll, grammarScroll })
+                foreach (var scroll in new[] { passageScroll, readingScroll, listeningScroll, grammarScroll, writingScroll })
                     scroll.ScrollToTop();
             });
         }
@@ -47,7 +47,7 @@ namespace Frontend.View
         // Cuộn tới thẻ câu hỏi khi bấm số câu ở bảng bên phải
         private void ScrollToQuestion(QuestionViewModel question)
         {
-            if (viewModel == null) return;
+            if (viewModel == null || viewModel.IsWriting) return;     // màn hình viết bài chỉ hiện một câu
             ItemsControl list = viewModel.IsReading ? readingQuestions
                               : viewModel.IsListening ? listeningQuestions
                               : grammarQuestions;

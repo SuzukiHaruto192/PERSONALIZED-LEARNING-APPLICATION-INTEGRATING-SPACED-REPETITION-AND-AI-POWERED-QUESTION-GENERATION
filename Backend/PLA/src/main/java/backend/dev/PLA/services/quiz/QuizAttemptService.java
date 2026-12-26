@@ -1,15 +1,19 @@
 package backend.dev.PLA.services.quiz;
 
+import backend.dev.PLA.dto.ai.EssayGrade;
+import backend.dev.PLA.dto.ai.EssaySubmittedEvent;
 import backend.dev.PLA.dto.request.Quiz.*;
 import backend.dev.PLA.dto.response.PageResponse;
 import backend.dev.PLA.dto.response.quiz.*;
 import backend.dev.PLA.entities.quiz.*;
+import backend.dev.PLA.enums.GradingStatus;
 import backend.dev.PLA.enums.QuestionType;
 import backend.dev.PLA.enums.QuizStatus;
 import backend.dev.PLA.exceptions.AppException;
 import backend.dev.PLA.exceptions.ErrorCode;
 import backend.dev.PLA.mapper.AttemptMapper;
-import backend.dev.PLA.repositories.quiz.AttemptAnswerRepository;
+import backend.dev.PLA.repositories.quiz.AttemptObjectiveAnswerRepository;
+import backend.dev.PLA.repositories.quiz.AttemptSubjectiveAnswerRepository;
 import backend.dev.PLA.repositories.quiz.QuestionRepository;
 import backend.dev.PLA.repositories.quiz.QuizAttemptRepository;
 import backend.dev.PLA.repositories.quiz.QuizRepository;
@@ -32,6 +36,7 @@ import java.util.stream.Collectors;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -46,8 +51,12 @@ import tools.jackson.databind.json.JsonMapper;
 @RequiredArgsConstructor
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class QuizAttemptService {
+    // Cột answer_text của attempt_objective_answers là VARCHAR(255)
+    private static final int FILL_BLANK_MAX_LENGTH = 255;
+
     QuizAttemptRepository quizAttemptRepository;
-    AttemptAnswerRepository attemptAnswerRepository;
+    AttemptObjectiveAnswerRepository attemptObjectiveAnswerRepository;
+    AttemptSubjectiveAnswerRepository attemptSubjectiveAnswerRepository;
     QuizRepository quizRepository;
     QuestionRepository questionRepository;
     UserRepository userRepository;
@@ -58,6 +67,7 @@ public class QuizAttemptService {
     StudyStatsService studyStatsService;
     Clock clock;
     JsonMapper jsonMapper;
+    ApplicationEventPublisher eventPublisher;
 
     @Transactional(readOnly = true)
     public PageResponse<AttemptResponse> getMyAttempts(Long userId, AttemptSearchRequest filter) {
@@ -67,7 +77,8 @@ public class QuizAttemptService {
                 Sort.by(Sort.Direction.DESC, "submittedAt").and(Sort.by(Sort.Direction.DESC, "id")));
         // Chỉ lượt đã nộp; lượt đang làm dở không nằm trong lịch sử
         Page<QuizAttempt> attempts = quizAttemptRepository.findByUserIdAndSubmittedAtIsNotNull(userId, pageable);
-        return PageResponse.of(attempts, AttemptMapper::toAttemptResponse);
+        Map<Long, List<EssayGrade>> grades = essayGrades(attempts.getContent());
+        return PageResponse.of(attempts, attempt -> toSummary(attempt, grades));
     }
 
     /**
@@ -92,11 +103,27 @@ public class QuizAttemptService {
                 .minusDays(filter.getDays() - 1L)
                 .atStartOfDay(clock.getZone())
                 .toInstant();
-        return quizAttemptRepository
-                .findByUserIdAndSubmittedAtGreaterThanEqualOrderBySubmittedAtDescIdDesc(userId, from)
-                .stream()
-                .map(AttemptMapper::toAttemptResponse)
-                .toList();
+        List<QuizAttempt> attempts =
+                quizAttemptRepository.findByUserIdAndSubmittedAtGreaterThanEqualOrderBySubmittedAtDescIdDesc(
+                        userId, from);
+        Map<Long, List<EssayGrade>> grades = essayGrades(attempts);
+        return attempts.stream().map(attempt -> toSummary(attempt, grades)).toList();
+    }
+
+    private static AttemptResponse toSummary(QuizAttempt attempt, Map<Long, List<EssayGrade>> grades) {
+        AttemptResponse response = AttemptMapper.toAttemptResponse(attempt);
+        AttemptMapper.setEssayGrade(response, grades.get(attempt.getId()));
+        return response;
+    }
+
+    /** Band bài viết của nhiều lượt trong một query, gom theo attemptId. */
+    private Map<Long, List<EssayGrade>> essayGrades(List<QuizAttempt> attempts) {
+        if (attempts.isEmpty()) {
+            return Map.of();
+        }
+        List<Long> ids = attempts.stream().map(QuizAttempt::getId).toList();
+        return attemptSubjectiveAnswerRepository.findGradesByAttemptIds(ids).stream()
+                .collect(Collectors.groupingBy(EssayGrade::attemptId));
     }
 
     @Transactional(readOnly = true)
@@ -115,8 +142,12 @@ public class QuizAttemptService {
         // Đề kèm đáp án để ghép với câu trả lời
         QuizResponse quiz = quizService.getQuizDetail(quizId);
         List<Long> ids = attempts.stream().map(QuizAttempt::getId).toList();
-        Map<Long, List<AttemptAnswer>> answersByAttempt = attemptAnswerRepository.findByAttemptIds(ids).stream()
-                .collect(Collectors.groupingBy(a -> a.getId().getAttemptId(), Collectors.toList()));
+        Map<Long, List<AttemptObjectiveAnswer>> answersByAttempt =
+                attemptObjectiveAnswerRepository.findByAttemptIds(ids).stream()
+                        .collect(Collectors.groupingBy(a -> a.getId().getAttemptId(), Collectors.toList()));
+        Map<Long, List<AttemptSubjectiveAnswer>> essaysByAttempt =
+                attemptSubjectiveAnswerRepository.findByAttemptIds(ids).stream()
+                        .collect(Collectors.groupingBy(a -> a.getId().getAttemptId(), Collectors.toList()));
 
         // Câu hỏi nằm trong từng passage (passage đã sắp theo position, câu hỏi trong passage cũng vậy)
         List<QuestionResponse> questions = quiz.getPassages().stream()
@@ -126,7 +157,10 @@ public class QuizAttemptService {
                 .quiz(quiz)
                 .attempts(attempts.stream()
                         .map(attempt -> AttemptMapper.toAttemptHistoryResponse(
-                                attempt, questions, answersByAttempt.getOrDefault(attempt.getId(), List.of())))
+                                attempt,
+                                questions,
+                                answersByAttempt.getOrDefault(attempt.getId(), List.of()),
+                                essaysByAttempt.getOrDefault(attempt.getId(), List.of())))
                         .toList())
                 .build();
     }
@@ -150,8 +184,9 @@ public class QuizAttemptService {
 
         List<PassageResponse> passages =
                 passageService.getPassageResponses(attempt.getQuiz().getId(), true);
-        List<AttemptAnswer> answers = attemptAnswerRepository.findByAttemptIds(List.of(attemptId));
-        return AttemptMapper.toAttemptDetailResponse(attempt, passages, answers);
+        List<AttemptObjectiveAnswer> answers = attemptObjectiveAnswerRepository.findByAttemptIds(List.of(attemptId));
+        List<AttemptSubjectiveAnswer> essays = attemptSubjectiveAnswerRepository.findByAttemptIds(List.of(attemptId));
+        return AttemptMapper.toAttemptDetailResponse(attempt, passages, answers, essays);
     }
 
     /**
@@ -270,7 +305,11 @@ public class QuizAttemptService {
         return response;
     }
 
-    /** Nộp bài cho lượt đã bắt đầu: chấm điểm, lưu câu trả lời, submitted_at = giờ server lúc nộp. */
+    /**
+     * Nộp bài cho lượt đã bắt đầu, submitted_at = giờ server lúc nộp. Câu có đáp án cố định được chấm ngay và lưu vào
+     * attempt_objective_answers; câu ESSAY lưu vào attempt_subjective_answers ở trạng thái PENDING, không tính vào
+     * correctCount và lịch ôn.
+     */
     @Transactional(rollbackFor = Exception.class)
     public AttemptResponse submitAttempt(Long userId, Long attemptId, AttemptRequest request) {
         // Lượt của người khác trả 404 như không tồn tại
@@ -301,9 +340,15 @@ public class QuizAttemptService {
 
         // Số câu có thể đổi giữa lúc bắt đầu và lúc nộp: lấy theo đề hiện tại
         attempt.setTotalQuestions(questions.size());
-        if (attempt.getAttemptAnswers() == null) {
-            attempt.setAttemptAnswers(new ArrayList<>());
+        if (attempt.getObjectiveAnswers() == null) {
+            attempt.setObjectiveAnswers(new ArrayList<>());
         }
+        if (attempt.getSubjectiveAnswers() == null) {
+            attempt.setSubjectiveAnswers(new ArrayList<>());
+        }
+        int objectiveCount = (int) questions.stream()
+                .filter(q -> q.getType() != QuestionType.ESSAY)
+                .count();
 
         Set<Long> answeredIds = new HashSet<>();
         int correctCount = 0;
@@ -315,31 +360,84 @@ public class QuizAttemptService {
             if (!answeredIds.add(question.getId())) {
                 throw new AppException(ErrorCode.ATTEMPT_QUESTION_DUPLICATED);
             }
-            AttemptAnswer answer = gradeAnswer(attempt, question, answerRequest);
+            if (question.getType() == QuestionType.ESSAY) {
+                AttemptSubjectiveAnswer essay = toEssayAnswer(attempt, question, answerRequest);
+                if (essay != null) {
+                    attempt.getSubjectiveAnswers().add(essay);
+                }
+                continue;
+            }
+            AttemptObjectiveAnswer answer = gradeAnswer(attempt, question, answerRequest);
             if (answer.isCorrect()) {
                 correctCount++;
             }
-            attempt.getAttemptAnswers().add(answer);
+            attempt.getObjectiveAnswers().add(answer);
         }
-        attempt.setCorrectCount(correctCount);
+        // Đề toàn câu ESSAY: chưa có điểm, để NULL thay vì 0 (score trả về cũng là null)
+        attempt.setCorrectCount(objectiveCount == 0 ? null : correctCount);
         // Đã nộp thì nháp không còn dùng
         attempt.setDraftAnswers(null);
         // Postgres lưu tới micro giây: cắt trước để response khớp với giá trị trong DB
         attempt.setSubmittedAt(Instant.now().truncatedTo(ChronoUnit.MICROS));
         quizAttemptRepository.flush();
 
+        // Bài viết được AI chấm ở luồng nền sau khi transaction này commit (EssayGradingTrigger)
+        requestGrading(attemptId, attempt.getSubjectiveAnswers());
+
         // Cập nhật lịch ôn FSRS của cặp (skill, topic) của quiz cho user nộp bài (chỉ lưu, không trả về)
-        topicProgressService.recordAttempt(
-                userId, quiz, correctCount, attempt.getTotalQuestions(), attempt.getSubmittedAt());
+        // Đề toàn ESSAY thì cập nhật sau khi chấm xong (EssayGradingService)
+        if (objectiveCount > 0) {
+            topicProgressService.recordAttempt(userId, quiz, correctCount, objectiveCount, attempt.getSubmittedAt());
+        }
         // Điểm hiện tại của user và ngày học
         studyStatsService.onAttemptSubmitted(userId, attempt.getSubmittedAt());
 
         // Cùng dạng với GET /attempts/{attemptId}: passages[] (kèm transcript) bọc questions[] = { question, answer }
         List<PassageResponse> passages = passageService.getPassageResponses(quizId, true);
-        return AttemptMapper.toAttemptDetailResponse(attempt, passages, attempt.getAttemptAnswers());
+        return AttemptMapper.toAttemptDetailResponse(
+                attempt, passages, attempt.getObjectiveAnswers(), attempt.getSubjectiveAnswers());
+    }
+
+    /**
+     * Chấm lại các bài viết chấm lỗi (FAILED) của một lượt đã nộp. Bài đã có band thì không chấm lại, để điểm và lịch ôn
+     * không bị tính hai lần.
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public AttemptResponse regrade(Long userId, Long attemptId) {
+        quizAttemptRepository
+                .findQuizIdByIdAndUserId(attemptId, userId)
+                .orElseThrow(() -> new AppException(ErrorCode.ATTEMPT_NOT_FOUND));
+        // Khoá lượt làm: bấm hai lần liên tiếp chỉ tạo một lần chấm
+        quizAttemptRepository
+                .findByIdForUpdate(attemptId)
+                .orElseThrow(() -> new AppException(ErrorCode.ATTEMPT_NOT_FOUND));
+        List<AttemptSubjectiveAnswer> failed =
+                attemptSubjectiveAnswerRepository.findByAttemptIds(List.of(attemptId)).stream()
+                        .filter(a -> a.getGradingStatus() == GradingStatus.FAILED)
+                        .toList();
+        if (failed.isEmpty()) {
+            throw new AppException(ErrorCode.ATTEMPT_NOTHING_TO_GRADE);
+        }
+        Instant now = Instant.now();
+        for (AttemptSubjectiveAnswer answer : failed) {
+            answer.setGradingStatus(GradingStatus.PENDING);
+            answer.setGradingRequestedAt(now);
+        }
+        attemptSubjectiveAnswerRepository.flush();
+        requestGrading(attemptId, failed);
+        return getAttempt(userId, attemptId);
     }
 
     // ===== Helpers =====
+
+    private void requestGrading(Long attemptId, List<AttemptSubjectiveAnswer> essays) {
+        if (essays.isEmpty()) {
+            return;
+        }
+        List<Long> questionIds =
+                essays.stream().map(a -> a.getQuestion().getId()).toList();
+        eventPublisher.publishEvent(new EssaySubmittedEvent(attemptId, questionIds));
+    }
 
     private static void ensureReady(Quiz quiz) {
         if (quiz.getStatus() != QuizStatus.READY) {
@@ -351,7 +449,7 @@ public class QuizAttemptService {
      * SINGLE_CHOICE: đúng khi option được chọn có is_correct. FILL_BLANK: so với correct_text, không phân biệt hoa
      * thường và khoảng trắng thừa. Không chọn / không điền = bỏ qua câu, tính sai.
      */
-    private AttemptAnswer gradeAnswer(QuizAttempt attempt, Question question, AttemptAnswerRequest request) {
+    private AttemptObjectiveAnswer gradeAnswer(QuizAttempt attempt, Question question, AttemptAnswerRequest request) {
         String answerText = trimToNull(request.getAnswerText());
         Option selected = resolveSelectedOption(question, request.getOptionId(), answerText);
         boolean correct;
@@ -364,7 +462,7 @@ public class QuizAttemptService {
             correct = selected != null && selected.isCorrect();
         }
 
-        return AttemptAnswer.builder()
+        return AttemptObjectiveAnswer.builder()
                 .attempt(attempt)
                 .question(question)
                 .selectedOption(selected)
@@ -373,14 +471,34 @@ public class QuizAttemptService {
                 .build();
     }
 
+    /** Bài viết chờ chấm (PENDING). Bỏ trống thì trả null, không lưu: bảng bắt buộc có answer_text hoặc audio_url. */
+    private static AttemptSubjectiveAnswer toEssayAnswer(
+            QuizAttempt attempt, Question question, AttemptAnswerRequest request) {
+        String answerText = trimToNull(request.getAnswerText());
+        resolveSelectedOption(question, request.getOptionId(), answerText);
+        if (answerText == null) {
+            return null;
+        }
+        return AttemptSubjectiveAnswer.builder()
+                .attempt(attempt)
+                .question(question)
+                .answerText(answerText)
+                .build();
+    }
+
     /**
-     * Kiểm tra câu trả lời đúng loại câu hỏi (SINGLE_CHOICE chỉ optionId, FILL_BLANK chỉ answerText) và optionId thuộc
-     * câu hỏi. Trả option được chọn, null nếu không chọn.
+     * Kiểm tra câu trả lời đúng loại câu hỏi (SINGLE_CHOICE chỉ optionId, FILL_BLANK và ESSAY chỉ answerText), độ dài
+     * câu FILL_BLANK và optionId thuộc câu hỏi. Trả option được chọn, null nếu không chọn.
      */
     private static Option resolveSelectedOption(Question question, Long optionId, String answerText) {
-        if (question.getType() == QuestionType.FILL_BLANK) {
+        if (question.getType() != QuestionType.SINGLE_CHOICE) {
             if (optionId != null) {
                 throw new AppException(ErrorCode.ATTEMPT_ANSWER_TYPE_MISMATCH);
+            }
+            if (question.getType() == QuestionType.FILL_BLANK
+                    && answerText != null
+                    && answerText.length() > FILL_BLANK_MAX_LENGTH) {
+                throw new AppException(ErrorCode.ATTEMPT_ANSWER_TEXT_SIZE);
             }
             return null;
         }

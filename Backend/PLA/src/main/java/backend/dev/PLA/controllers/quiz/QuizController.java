@@ -6,7 +6,7 @@ import backend.dev.PLA.dto.response.ApiResponse;
 import backend.dev.PLA.dto.response.PageResponse;
 import backend.dev.PLA.dto.response.quiz.QuizResponse;
 import backend.dev.PLA.security.CustomUserDetail;
-import backend.dev.PLA.services.ai.AIGenerativeService;
+import backend.dev.PLA.services.ai.generation.AIGenerativeService;
 import backend.dev.PLA.services.quiz.QuizService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;

@@ -7,7 +7,6 @@ using Frontend.DTO.Quiz;
 using Frontend.Model;
 using Frontend.View;
 using Frontend.ViewModel.LearnWithAI;
-using System.Windows;
 using LiveChartsCore;
 using LiveChartsCore.Defaults;
 using LiveChartsCore.Kernel;
@@ -102,6 +101,7 @@ namespace Frontend.ViewModel
             new SkillOption(TestType.Listening, "🎧  Listening"),
             new SkillOption(TestType.Reading,   "📖  Reading"),
             new SkillOption(TestType.Grammar,   "✏  Grammar"),
+            new SkillOption(TestType.Writing,   "📝  Writing"),
         };
 
         public IReadOnlyList<RangeOption> Ranges { get; } = new[]
@@ -155,6 +155,9 @@ namespace Frontend.ViewModel
             private set => SetProperty(ref _totalDurationText, value); 
         }
 
+        // Writing chấm theo band 0 - 9, kỹ năng khác thang 10
+        public string ScoreUnitText => SelectedSkill.Type == TestType.Writing ? "/9" : "/10";
+
         private string _averageScoreText = "";
         public string AverageScoreText 
         { 
@@ -190,6 +193,7 @@ namespace Frontend.ViewModel
             new HistoryFilterOption(TestType.Listening, "🎧  Listening"),
             new HistoryFilterOption(TestType.Reading,   "📖  Reading"),
             new HistoryFilterOption(TestType.Grammar,   "✏  Grammar"),
+            new HistoryFilterOption(TestType.Writing,   "📝  Writing"),
         };
 
         private HistoryFilterOption _selectedHistoryFilter;
@@ -270,9 +274,12 @@ namespace Frontend.ViewModel
                 .ToList();
 
             TestCount = items.Count;
+            OnPropertyChanged(nameof(ScoreUnitText));
             TotalDurationText = FormatDuration(items.Where(r => r.DurationSeconds > 0).Sum(r => r.DurationSeconds));
-            AverageScoreText = items.Count == 0 ? "–" : items.Average(r => r.Score).ToString("0.0");
-            HasChartData = items.Count > 0;
+            // Bài viết chưa chấm không có điểm: không tính vào trung bình
+            var scored = items.Where(r => r.HasScore).ToList();
+            AverageScoreText = scored.Count == 0 ? "–" : scored.Average(r => r.Score).ToString("0.0");
+            HasChartData = (SelectedMetric.Metric == ChartMetric.Score ? scored : items).Count > 0;
 
             // 7 và 30 ngày gom theo ngày, 90 ngày gom theo tuần
             bool weekly = days > 30;
@@ -296,8 +303,9 @@ namespace Frontend.ViewModel
                 {
                     case ChartMetric.Score:
                         // Không làm bài thì không có điểm (không phải điểm 0): bỏ qua, đường nối thẳng qua
-                        if (inBucket.Count > 0)
-                            points.Add(new ObservablePoint(i, Math.Round(inBucket.Average(r => r.Score), 1)));
+                        var scoredInBucket = inBucket.Where(r => r.HasScore).ToList();
+                        if (scoredInBucket.Count > 0)
+                            points.Add(new ObservablePoint(i, Math.Round(scoredInBucket.Average(r => r.Score), 1)));
                         break;
                     case ChartMetric.Count:
                         points.Add(new ObservablePoint(i, inBucket.Count));
@@ -314,6 +322,7 @@ namespace Frontend.ViewModel
         private void BuildChart(List<ObservablePoint> points, string[] labels, int days, bool weekly)
         {
             var metric = SelectedMetric.Metric;
+            bool isBand = SelectedSkill.Type == TestType.Writing;       // Writing chấm theo band 0 - 9
             string unit = metric switch
             {
                 ChartMetric.Count => " đề",
@@ -332,7 +341,7 @@ namespace Frontend.ViewModel
                 ? new LineSeries<ObservablePoint>
                 {
                     Values = points,
-                    Name = "Điểm trung bình",
+                    Name = isBand ? "Band trung bình" : "Điểm trung bình",
                     Stroke = new SolidColorPaint(Brand) { StrokeThickness = 2 },
                     Fill = null,
                     LineSmoothness = 0,
@@ -381,8 +390,8 @@ namespace Frontend.ViewModel
                 new Axis
                 {
                     MinLimit = 0,
-                    MaxLimit = metric == ChartMetric.Score ? 10 : null,
-                    MinStep = metric == ChartMetric.Score ? 2 : 1,
+                    MaxLimit = metric == ChartMetric.Score ? (isBand ? 9 : 10) : null,
+                    MinStep = metric == ChartMetric.Score ? (isBand ? 3 : 2) : 1,
                     Labeler = v => metric == ChartMetric.Duration ? $"{v:0}p" : $"{v:0.#}",
                     LabelsPaint = new SolidColorPaint(Muted),
                     TextSize = 12,
@@ -393,7 +402,8 @@ namespace Frontend.ViewModel
             string per = weekly ? "theo tuần" : "theo ngày";
             (ChartTitle, ChartSubtitle) = metric switch
             {
-                ChartMetric.Score => ($"Điểm trung bình {per}", "Thang điểm 10 · những ngày không làm bài được bỏ qua"),
+                ChartMetric.Score => ($"{(isBand ? "Band" : "Điểm")} trung bình {per}",
+                                      $"{(isBand ? "Thang band 9" : "Thang điểm 10")} · những ngày không làm bài được bỏ qua"),
                 ChartMetric.Count => ($"Số đề đã làm {per}", ""),
                 _ => ($"Thời gian học {per}", "Đơn vị: phút")
             };
@@ -461,7 +471,7 @@ namespace Frontend.ViewModel
                 var page = await QuizApi.GetAttemptsAsync(_nextHistoryPage, HistoryPageSize);
                 if (!page.IsSuccess || page.Data == null)
                 {
-                    MessageBox.Show(page.Message, "Không tải thêm được", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    AppDialog.Warning(page.Message, "Không tải thêm được");
                     return;
                 }
 
@@ -493,8 +503,8 @@ namespace Frontend.ViewModel
                 var attempt = history.Data?.Attempts.FirstOrDefault(a => a.Id == result.AttemptId);
                 if (!history.IsSuccess || history.Data?.Quiz == null || attempt == null)
                 {
-                    MessageBox.Show(string.IsNullOrWhiteSpace(history.Message) ? "Không tải được bài làm này." : history.Message,
-                                    "Xem lại bài làm", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    AppDialog.Warning(string.IsNullOrWhiteSpace(history.Message) ? "Không tải được bài làm này." : history.Message,
+                                      "Xem lại bài làm");
                     return;
                 }
 
@@ -502,7 +512,8 @@ namespace Frontend.ViewModel
                 Detail = new QuizResultViewModel(quiz, attempt,
                     retry: () => { Detail = null; RetryQuizRequested?.Invoke(quiz); },
                     newQuiz: () => { Detail = null; NewQuizRequested?.Invoke(); },
-                    back: () => Detail = null);
+                    back: () => Detail = null,
+                    onGraded: () => _ = LoadAsync());
             }
             finally
             {

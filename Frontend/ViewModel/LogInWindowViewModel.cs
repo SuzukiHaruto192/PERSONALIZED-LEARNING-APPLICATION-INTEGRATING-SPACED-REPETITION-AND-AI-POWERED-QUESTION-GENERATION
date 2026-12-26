@@ -1,8 +1,8 @@
 ﻿using Frontend.DTO;
 using Frontend.DTO.Auth;
 using Frontend.DTO.User;
+using Frontend.View;
 using System.Text.RegularExpressions;
-using System.Windows;
 using System.Windows.Input;
 using static SkiaSharp.HarfBuzz.SKShaper;
 
@@ -158,12 +158,10 @@ namespace Frontend.ViewModel
                     break;
 
                 case ErrorCodes.NetworkError:
-                    MessageBox.Show(result.Message, "Không có kết nối",
-                                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                    AppDialog.Warning(result.Message, "Không có kết nối");
                     break;
                 default:
-                    MessageBox.Show("Vui lòng thử lại sau!", "Đăng nhập không thành công",
-                                    MessageBoxButton.OK, MessageBoxImage.Error);
+                    AppDialog.Error("Vui lòng thử lại sau!", "Đăng nhập không thành công");
                     break;
             }
         }
@@ -191,9 +189,9 @@ namespace Frontend.ViewModel
 
                 if (result.IsSuccess && result.Data != null)
                 {
-                    MessageBox.Show(
+                    AppDialog.Success(
                         $"Đăng ký thành công tài khoản \"{result.Data.Username}\".\nHãy đăng nhập để bắt đầu học.",
-                        "Đăng ký thành công", MessageBoxButton.OK, MessageBoxImage.Information);
+                        "Đăng ký thành công", "Đăng nhập");
 
                     string registeredName = result.Data.Username;
                     ExecuteChangeUI(null);
@@ -231,13 +229,12 @@ namespace Frontend.ViewModel
                     break;
 
                 case ErrorCodes.NetworkError:
-                    MessageBox.Show(result.Message, "Không có kết nối",
-                                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                    AppDialog.Warning(result.Message, "Không có kết nối");
                     break;
                 default:
-                    MessageBox.Show(
+                    AppDialog.Error(
                         string.IsNullOrWhiteSpace(result.Message) ? "Vui lòng thử lại sau!" : result.Message,
-                        "Đăng ký không thành công", MessageBoxButton.OK, MessageBoxImage.Error);
+                        "Đăng ký không thành công");
                     break;
             }
         }

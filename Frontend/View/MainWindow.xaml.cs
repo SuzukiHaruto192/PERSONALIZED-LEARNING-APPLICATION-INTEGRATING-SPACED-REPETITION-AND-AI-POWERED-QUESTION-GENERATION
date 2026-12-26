@@ -38,8 +38,7 @@ namespace Frontend
         private void OnSessionExpired()
         {
             if (_isLeaving) return;
-            MessageBox.Show("Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.", "Hết phiên đăng nhập",
-                            MessageBoxButton.OK, MessageBoxImage.Warning);
+            AppDialog.Warning("Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.", "Hết phiên đăng nhập", "Đăng nhập lại");
             BackToLogin();
         }
 

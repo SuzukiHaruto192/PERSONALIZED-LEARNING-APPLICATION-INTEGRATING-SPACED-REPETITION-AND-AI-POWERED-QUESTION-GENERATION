@@ -1,4 +1,4 @@
-package backend.dev.PLA.services.ai;
+package backend.dev.PLA.services.ai.generation;
 
 import backend.dev.PLA.dto.ai.TopicModerationResult;
 import backend.dev.PLA.exceptions.AppException;

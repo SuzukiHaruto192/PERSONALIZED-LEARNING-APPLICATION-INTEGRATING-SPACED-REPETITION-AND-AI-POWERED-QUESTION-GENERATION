@@ -55,7 +55,7 @@ public interface QuizAttemptRepository extends JpaRepository<QuizAttempt, Long> 
             + " AND a.quiz.createdBy.id = :userId")
     long countSubmittedOfOwnQuizzes(@Param("userId") Long userId);
 
-    // Xoá lượt bỏ dở: chưa nộp và bắt đầu trước mốc cutoff. attempt_answers tự xoá theo ON DELETE CASCADE.
+    // Xoá lượt bỏ dở: chưa nộp và bắt đầu trước mốc cutoff. attempt_objective_answers tự xoá theo ON DELETE CASCADE.
     @Modifying
     @Query("DELETE FROM QuizAttempt a WHERE a.submittedAt IS NULL AND a.startedAt < :cutoff")
     int deleteAbandonedBefore(@Param("cutoff") Instant cutoff);

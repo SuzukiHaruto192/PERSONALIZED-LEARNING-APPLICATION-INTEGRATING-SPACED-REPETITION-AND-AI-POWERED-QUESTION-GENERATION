@@ -137,7 +137,7 @@ public class QuizAttemptController {
             - 1108 ATTEMPT_QUESTION_NOT_IN_QUIZ: questionId không thuộc quiz
             - 1109 ATTEMPT_QUESTION_DUPLICATED: một câu được trả lời 2 lần
             - 1110 ATTEMPT_OPTION_NOT_IN_QUESTION: optionId không thuộc câu hỏi
-            - 1111 ATTEMPT_ANSWER_TYPE_MISMATCH: SINGLE_CHOICE gửi answerText hoặc FILL_BLANK gửi optionId
+            - 1111 ATTEMPT_ANSWER_TYPE_MISMATCH: SINGLE_CHOICE gửi answerText hoặc FILL_BLANK / ESSAY gửi optionId
             """;
 
     static final String DRAFT_RESPONSE_EXAMPLE = """
@@ -174,7 +174,7 @@ public class QuizAttemptController {
             - 1108 ATTEMPT_QUESTION_NOT_IN_QUIZ: questionId không thuộc quiz
             - 1109 ATTEMPT_QUESTION_DUPLICATED: một câu xuất hiện 2 lần
             - 1110 ATTEMPT_OPTION_NOT_IN_QUESTION: optionId không thuộc câu hỏi
-            - 1111 ATTEMPT_ANSWER_TYPE_MISMATCH: SINGLE_CHOICE gửi answerText hoặc FILL_BLANK gửi optionId
+            - 1111 ATTEMPT_ANSWER_TYPE_MISMATCH: SINGLE_CHOICE gửi answerText hoặc FILL_BLANK / ESSAY gửi optionId
             """;
 
     QuizAttemptService quizAttemptService;
@@ -343,7 +343,9 @@ public class QuizAttemptController {
             description = "Chấm điểm và lưu câu trả lời cho lượt làm của user hiện tại (lấy từ token, không nhận "
                     + "userId từ body); submittedAt = giờ server lúc nộp. Mỗi lượt chỉ nộp được một lần. "
                     + "SINGLE_CHOICE gửi optionId, FILL_BLANK gửi answerText (so không phân biệt hoa thường / khoảng "
-                    + "trắng thừa), bỏ trống cả hai = bỏ qua câu. totalQuestions là tổng số câu của quiz. "
+                    + "trắng thừa), ESSAY gửi answerText (AI chấm ở nền: gradingStatus = PENDING, isCorrect = null; polling "
+                    + "GET /api/v1/quizzes/attempts/{attemptId} tới khi GRADED kèm band 0-9 và feedback, hoặc FAILED; đề toàn "
+                    + "ESSAY thì correctCount và score = null), bỏ trống cả hai = bỏ qua câu. totalQuestions là tổng số câu của quiz. "
                     + "Response có passages[] (sắp theo position, kèm transcript), mỗi passage có questions[] = cặp "
                     + "{ question (kèm options và đáp án đúng), answer } sắp theo position (cùng shape với GET "
                     + "/api/v1/quizzes/attempts/{attemptId}); answer = null là câu không gửi lên. "
@@ -379,6 +381,26 @@ public class QuizAttemptController {
             @Validated @RequestBody AttemptRequest request) {
         return ResponseEntity.ok(
                 ApiResponse.success(quizAttemptService.submitAttempt(userDetail.getId(), attemptId, request)));
+    }
+
+    @PostMapping("/attempts/{attemptId}/regrade")
+    @Operation(
+            summary = "Chấm lại bài viết chấm lỗi",
+            description = "Chỉ dùng khi bài viết (ESSAY) có gradingStatus = FAILED: chuyển về PENDING và AI chấm lại ở "
+                    + "nền. Trả chi tiết lượt làm như GET /api/v1/quizzes/attempts/{attemptId}; client polling tiếp API "
+                    + "đó. Bài đã có band không chấm lại được.",
+            responses = {
+                @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200"),
+                @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                        responseCode = "404",
+                        description = "ATTEMPT_NOT_FOUND (code 1133): không có lượt này hoặc lượt của user khác"),
+                @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                        responseCode = "409",
+                        description = "ATTEMPT_NOTHING_TO_GRADE (code 1165): không có bài viết nào đang FAILED")
+            })
+    public ResponseEntity<ApiResponse<AttemptResponse>> regradeAttempt(
+            @AuthenticationPrincipal CustomUserDetail userDetail, @PathVariable Long attemptId) {
+        return ResponseEntity.ok(ApiResponse.success(quizAttemptService.regrade(userDetail.getId(), attemptId)));
     }
 
     @GetMapping("/attempts/{attemptId}/draft")

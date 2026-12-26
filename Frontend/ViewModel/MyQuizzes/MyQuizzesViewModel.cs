@@ -1,8 +1,8 @@
 using Frontend.DTO;
 using Frontend.DTO.Quiz;
 using Frontend.Model;
+using Frontend.View;
 using System.Collections.ObjectModel;
-using System.Windows;
 using System.Windows.Input;
 
 namespace Frontend.ViewModel.MyQuizzes
@@ -190,10 +190,8 @@ namespace Frontend.ViewModel.MyQuizzes
 
         private async Task DeleteAsync(QuizItemViewModel item)
         {
-            var confirm = MessageBox.Show(
-                $"Xoá đề \"{item.Title}\"? Thao tác này không hoàn tác được.",
-                "Xoá đề", MessageBoxButton.YesNo, MessageBoxImage.Question);
-            if (confirm != MessageBoxResult.Yes) return;
+            if (!AppDialog.ConfirmDanger($"Xoá đề \"{item.Title}\"? Thao tác này không hoàn tác được.",
+                                         "Xoá đề", "Xoá đề", "Huỷ")) return;
 
             item.IsBusy = true;
             try
@@ -209,7 +207,7 @@ namespace Frontend.ViewModel.MyQuizzes
                 else
                 {
                     string msg = string.IsNullOrWhiteSpace(result.Message) ? "Không xoá được đề." : result.Message;
-                    MessageBox.Show(msg, "Không xoá được", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    AppDialog.Warning(msg, "Không xoá được");
                 }
             }
             finally

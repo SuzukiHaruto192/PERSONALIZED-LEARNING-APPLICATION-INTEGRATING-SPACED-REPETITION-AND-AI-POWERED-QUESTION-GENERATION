@@ -6,12 +6,12 @@ namespace Frontend.DTO.Quiz
     public class SkillDto
     {
         public short Id { get; set; }
-        public string Code { get; set; } = "";          // LISTENING / READING / GRAMMAR
+        public string Code { get; set; } = "";          // LISTENING / READING / GRAMMAR / WRITING …
         public string Name { get; set; } = "";
         public string? Icon { get; set; }
         public List<TopicGroupDto> TopicGroups { get; set; } = new();
 
-        // Backend chưa trả danh sách dạng bài; khi có thì frontend dùng luôn danh sách này
+        // Không có trong GET /skills: frontend điền từ GET /skills/{id}/formats
         public List<FormatDto>? Formats { get; set; }
     }
 
@@ -111,7 +111,7 @@ namespace Frontend.DTO.Quiz
     {
         public long Id { get; set; }
         public short Position { get; set; }
-        public string Type { get; set; } = "";          // SINGLE_CHOICE / FILL_BLANK
+        public string Type { get; set; } = "";          // SINGLE_CHOICE / FILL_BLANK / ESSAY
         public string Content { get; set; } = "";
         public string? CorrectText { get; set; }        // chỉ có sau khi nộp bài
         public string? Explanation { get; set; }        // chỉ có sau khi nộp bài
@@ -120,6 +120,7 @@ namespace Frontend.DTO.Quiz
 
         public const string SingleChoice = "SINGLE_CHOICE";
         public const string FillBlank = "FILL_BLANK";
+        public const string Essay = "ESSAY";
     }
 
     public class OptionDto
@@ -143,6 +144,8 @@ namespace Frontend.DTO.Quiz
         public int? CorrectCount { get; set; }
         public int? TotalQuestions { get; set; }
         public double? Score { get; set; }              // thang 10
+        public double? BandScore { get; set; }          // đề Writing đã chấm: band 0 - 9
+        public string? GradingStatus { get; set; }      // đề Writing: PENDING / GRADED / FAILED
         // Lịch sử theo đề (GET /quizzes/{id}/attempts): câu hỏi xếp phẳng
         public List<AttemptQuestionDto>? Questions { get; set; }
 
@@ -185,7 +188,44 @@ namespace Frontend.DTO.Quiz
         public long QuestionId { get; set; }
         public long? SelectedOptionId { get; set; }
         public string? AnswerText { get; set; }
-        public bool? IsCorrect { get; set; }
+        public bool? IsCorrect { get; set; }            // null với câu ESSAY
+        public string? GradingStatus { get; set; }      // chỉ câu ESSAY: PENDING / GRADED / FAILED
+        public double? Score { get; set; }              // chỉ câu ESSAY đã chấm: band 0 - 9
+        public EssayFeedbackDto? Feedback { get; set; }
+    }
+
+    // Trạng thái AI chấm bài viết
+    public static class GradingStatuses
+    {
+        public const string Pending = "PENDING";
+        public const string Graded = "GRADED";
+        public const string Failed = "FAILED";
+    }
+
+    // Nhận xét của AI cho một bài viết, theo 4 tiêu chí IELTS Writing
+    public class EssayFeedbackDto
+    {
+        public CriterionDto? TaskResponse { get; set; }
+        public CriterionDto? CoherenceCohesion { get; set; }
+        public CriterionDto? LexicalResource { get; set; }
+        public CriterionDto? GrammaticalRange { get; set; }
+        public string? OverallComment { get; set; }
+        public List<string>? Strengths { get; set; }
+        public List<string>? Improvements { get; set; }
+        public List<CorrectionDto>? Corrections { get; set; }
+    }
+
+    public class CriterionDto
+    {
+        public double? Band { get; set; }
+        public string? Comment { get; set; }
+    }
+
+    public class CorrectionDto
+    {
+        public string Original { get; set; } = "";
+        public string Corrected { get; set; } = "";
+        public string? Explanation { get; set; }
     }
 
     // GET /api/v1/quizzes/{id}/attempts

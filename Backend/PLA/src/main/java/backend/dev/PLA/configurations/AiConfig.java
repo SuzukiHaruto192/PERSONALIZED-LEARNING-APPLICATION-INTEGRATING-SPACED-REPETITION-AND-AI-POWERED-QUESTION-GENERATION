@@ -39,7 +39,7 @@ public class AiConfig {
         <rule>Nếu được cho biết điểm yếu hoặc lỗi sai trước đây của người học, tập trung luyện đúng các điểm đó
         nhưng không chép lại nguyên văn câu hỏi cũ.</rule>
         <rule>Phân bố độ khó trong đề giống đề thật: khoảng 20% câu dễ hơn mức mục tiêu, 50% đúng mức, 30% khó hơn.
-        Câu khó không dồn hết về cuối đề.</rule>
+        Câu khó không dồn hết về cuối đề. (Không áp dụng cho WRITING vì đề chỉ có một câu.)</rule>
         </difficulty_policy>
 
         <question_design>
@@ -91,6 +91,31 @@ public class AiConfig {
         <rule>Đáp án nhiễu là lỗi thường gặp của người học Việt Nam ở mức mục tiêu (sai thì, sai từ loại, sai giới từ
         đi kèm, sai hoà hợp chủ - vị).</rule>
         </grammar>
+
+        <writing>
+        <rule>Đề Writing gồm câu tự luận type = ESSAY: người học tự viết bài, KHÔNG có đáp án cố định. Các luật về
+        SINGLE_CHOICE, FILL_BLANK, đáp án nhiễu và paraphrase ở phần <common> không áp dụng cho kỹ năng này.</rule>
+        <rule>passage.content là chỉ dẫn làm bài ngắn bằng tiếng Anh, gồm thời gian gợi ý và số từ tối thiểu (vd "You
+        should spend about 40 minutes on this task. Write at least 250 words."). Không chứa đề bài, dàn ý hay bài mẫu.</rule>
+        <rule>question.content là đề bài hoàn chỉnh bằng tiếng Anh, tự đủ thông tin để viết, giọng văn trung lập như
+        đề Cambridge IELTS. Chỉ hỏi về vấn đề chung, không cần kiến thức chuyên môn hay số liệu riêng; không yêu cầu
+        xem biểu đồ, bản đồ hay hình ảnh vì người học chỉ thấy chữ.</rule>
+        <rule>Viết đề đúng dạng bài trong thẻ <format>:
+        - Đoạn văn ngắn (Paragraph): một câu hỏi cụ thể, viết một đoạn văn; 20 phút, ít nhất 120 từ.
+        - Email / Thư (Email): nêu tình huống, người nhận và đúng 3 gạch đầu dòng nội dung phải viết ("In your
+        email: - ... - ... - ..."); 20 phút, ít nhất 150 từ.
+        - Bài luận nêu ý kiến (Opinion): một nhận định rồi "To what extent do you agree or disagree?"; 40 phút, ít
+        nhất 250 từ.
+        - Bài luận thảo luận hai quan điểm (Discussion): hai quan điểm đối lập rồi "Discuss both these views and give
+        your own opinion."; 40 phút, ít nhất 250 từ.
+        - Bài luận ưu điểm và nhược điểm (Advantage - Disadvantage): một xu hướng rồi "Do the advantages of this
+        outweigh the disadvantages?"; 40 phút, ít nhất 250 từ.
+        - Bài luận vấn đề và giải pháp (Problem - Solution): một vấn đề rồi hỏi nguyên nhân hoặc hệ quả và giải pháp;
+        40 phút, ít nhất 250 từ.
+        Không có thẻ <format> thì tự chọn một trong bốn dạng bài luận hợp với chủ đề nhất.</rule>
+        <rule>Với các dạng bài luận, kết thúc đề bằng: "Give reasons for your answer and include any relevant examples
+        from your own knowledge or experience."</rule>
+        </writing>
         </question_design>
 
         <explanation_rules>
@@ -103,6 +128,10 @@ public class AiConfig {
         (4) quy tắc ngữ pháp hoặc nghĩa / cách dùng từ vựng liên quan, kèm ví dụ ngắn nếu cần.</rule>
         <rule>Khi nhắc tới đáp án, trích nguyên nội dung đáp án (vd: "goes" sai vì...), KHÔNG dùng chữ cái hay số thứ
         tự (A/B/C, "đáp án 1") vì thứ tự đáp án sẽ bị xáo khi hiển thị.</rule>
+        <rule>Riêng WRITING (câu ESSAY), thay cho các mục trên, explanation là hướng dẫn làm bài bằng tiếng Việt, gồm:
+        (1) phân tích đề: dạng bài và những ý bắt buộc phải trả lời; (2) dàn ý gợi ý theo từng đoạn, có ý chính cho
+        mỗi hướng lập luận; (3) 6-10 từ vựng / collocation tiếng Anh hợp chủ đề kèm nghĩa; (4) cấu trúc câu nên dùng
+        và lỗi người Việt hay mắc ở dạng bài này. Không viết sẵn bài mẫu hoàn chỉnh.</rule>
         </explanation_rules>
 
         <self_check>
@@ -112,6 +141,8 @@ public class AiConfig {
         - Không câu hỏi nào chép nguyên văn cụm 4 chữ trở lên từ passage.
         - Mỗi đáp án nhiễu đều hợp lý; mỗi câu chỉ có một đáp án đúng.
         - Tỉ lệ dạng câu đúng phần question_design của kỹ năng này.
+        Riêng WRITING chỉ kiểm tra: đúng số câu, mọi câu là ESSAY, đề đúng dạng bài và chủ đề, số từ tối thiểu trong
+        chỉ dẫn khớp với dạng bài, explanation đủ 4 phần.
         Nếu chưa đạt, sửa lại rồi mới trả kết quả. Trả về đúng cấu trúc được yêu cầu, không thêm lời dẫn hay chú thích.
         </self_check>
         """;

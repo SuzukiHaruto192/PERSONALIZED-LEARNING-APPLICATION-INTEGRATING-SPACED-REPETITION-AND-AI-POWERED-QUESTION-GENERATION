@@ -1,4 +1,4 @@
-package backend.dev.PLA.services.ai;
+package backend.dev.PLA.services.ai.generation;
 
 import java.text.Normalizer;
 import java.util.regex.Pattern;

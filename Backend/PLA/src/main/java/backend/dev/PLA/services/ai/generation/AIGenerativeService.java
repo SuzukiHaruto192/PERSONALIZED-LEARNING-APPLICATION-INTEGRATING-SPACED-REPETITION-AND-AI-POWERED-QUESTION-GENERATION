@@ -1,4 +1,4 @@
-package backend.dev.PLA.services.ai;
+package backend.dev.PLA.services.ai.generation;
 
 import backend.dev.PLA.dto.ai.QuizPromptInput;
 import backend.dev.PLA.dto.request.Quiz.QuizRequest;
@@ -16,6 +16,7 @@ import backend.dev.PLA.repositories.quiz.SkillRepository;
 import backend.dev.PLA.repositories.quiz.TopicRepository;
 import backend.dev.PLA.repositories.quiz.UserTopicProgressRepository;
 import backend.dev.PLA.repositories.user.UserRepository;
+import backend.dev.PLA.services.ai.AiQuizRules;
 import backend.dev.PLA.services.quiz.QuizService;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -90,8 +91,7 @@ public class AIGenerativeService {
 
         // B5: gọi LLM + lưu nội dung chạy nền trên pool aiExecutor
         try {
-            quizGenerationWorker.generate(
-                    pending.getId(), prompt, request.getQuestionCount(), AiQuizRules.needsAudio(skill.getCode()));
+            quizGenerationWorker.generate(pending.getId(), prompt, promptInput.getQuestionCount(), skill.getCode());
         } catch (TaskRejectedException e) {
             // Pool và hàng đợi đều đầy: không để lại quiz GENERATING không ai xử lý
             log.warn("Pool sinh quiz đã đầy, từ chối quiz {}", pending.getId());

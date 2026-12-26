@@ -1,7 +1,9 @@
-package backend.dev.PLA.services.ai;
+package backend.dev.PLA.services.ai.generation;
 
 import backend.dev.PLA.configurations.CacheNames;
 import backend.dev.PLA.dto.ai.TopicModerationResult;
+import backend.dev.PLA.services.ai.AiQuizRules;
+import backend.dev.PLA.services.ai.GeminiCaller;
 import java.util.Locale;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -34,7 +36,7 @@ public class TopicModerationClient {
      */
     @Cacheable(
             cacheNames = CacheNames.TOPIC_MODERATION,
-            key = "T(backend.dev.PLA.services.ai.TopicModerationClient).cacheKey(#customTopic)",
+            key = "T(backend.dev.PLA.services.ai.generation.TopicModerationClient).cacheKey(#customTopic)",
             unless = "#result == null || #result.valid() == null")
     public TopicModerationResult moderate(String customTopic) {
         String content;
@@ -61,7 +63,7 @@ public class TopicModerationClient {
         try {
             return call(prompt);
         } catch (RuntimeException e) {
-            if (!QuizGenerationWorker.isServerError(e)) {
+            if (!GeminiCaller.isServerError(e)) {
                 throw e;
             }
             log.warn("Gemini lỗi 5xx khi kiểm duyệt chủ đề, thử lại 1 lần");
@@ -89,7 +91,7 @@ public class TopicModerationClient {
                 <custom_topic>%s</custom_topic>
                 </user_input>
 
-                <output_format>Chỉ trả JSON: {"valid": true|false, "reason": "lý do ngắn bằng tiếng Việt"}</output_format>""".formatted(QuizPromptService.sanitize(customTopic));
+                <output_format>Chỉ trả JSON: {"valid": true|false, "reason": "lý do ngắn bằng tiếng Việt"}</output_format>""".formatted(AiQuizRules.sanitize(customTopic));
     }
 
     /** "Du lịch", " du  LỊCH " dùng chung một kết quả. public vì được gọi từ SpEL của @Cacheable. */

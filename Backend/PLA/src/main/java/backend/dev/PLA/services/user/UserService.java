@@ -115,7 +115,8 @@ public class UserService {
 
     /** Ngày đặt mục tiêu chỉ đổi khi điểm hoặc hạn thật sự thay đổi. */
     private void setGoal(User user, BigDecimal score, LocalDate date) {
-        boolean sameScore = user.getTargetScore() != null && user.getTargetScore().compareTo(score) == 0;
+        boolean sameScore =
+                user.getTargetScore() != null && user.getTargetScore().compareTo(score) == 0;
         if (sameScore && Objects.equals(user.getTargetDate(), date)) {
             return;
         }

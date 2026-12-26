@@ -226,7 +226,9 @@ class UserServiceTest {
 
         assertEquals(
                 setAt,
-                userService.updateGoal(1L, new GoalRequest(new BigDecimal("8"), null)).getTargetSetAt());
+                userService
+                        .updateGoal(1L, new GoalRequest(new BigDecimal("8"), null))
+                        .getTargetSetAt());
     }
 
     @Test

@@ -51,6 +51,14 @@ namespace Frontend.DTO.Quiz
         public static Task<APIResponse<AttemptDto>> SubmitAttemptAsync(long attemptId, SubmitAttemptRequest request)
             => APIClient.PostAsync<AttemptDto>($"/api/v1/quizzes/attempts/{attemptId}/submit", request);
 
+        // Chi tiết một lượt đã nộp (dùng để chờ AI chấm bài viết)
+        public static Task<APIResponse<AttemptDto>> GetAttemptAsync(long attemptId)
+            => APIClient.GetAsync<AttemptDto>($"/api/v1/quizzes/attempts/{attemptId}");
+
+        // Chấm lại bài viết chấm lỗi
+        public static Task<APIResponse<AttemptDto>> RegradeAttemptAsync(long attemptId)
+            => APIClient.PostAsync<AttemptDto>($"/api/v1/quizzes/attempts/{attemptId}/regrade", new { });
+
         // Các lượt đã nộp trong N ngày gần nhất (1 - 90), mới nhất trước
         public static Task<APIResponse<List<AttemptDto>>> GetRecentAttemptsAsync(int days)
             => APIClient.GetAsync<List<AttemptDto>>($"/api/v1/quizzes/attempts/recent?days={days}");

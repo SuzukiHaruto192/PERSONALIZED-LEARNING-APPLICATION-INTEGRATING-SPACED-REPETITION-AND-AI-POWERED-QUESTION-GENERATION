@@ -61,7 +61,7 @@ namespace Frontend.ViewModel.LearnWithAI
         public string Name { get; init; } = "";
     }
 
-    // Form tạo đề cho một kỹ năng (Listening / Reading / Grammar)
+    // Form tạo đề cho một kỹ năng (kỹ năng lấy từ GET /skills)
     public class QuizSetupViewModel : BaseViewModel
     {
         public const int MinQuestions = 20;
@@ -75,9 +75,19 @@ namespace Frontend.ViewModel.LearnWithAI
         public short SkillId { get; }
         public string SkillCode { get; }
         public string SkillName { get; }
+
+        // Đề Writing luôn có 1 bài viết (máy chủ bỏ qua questionCount) nên ẩn thanh chọn số câu
+        public bool IsWriting => SkillCode == "WRITING";
+        public bool CanChooseQuestionCount => !IsWriting;
         public string Icon { get; }
+        public string IconBackground { get; }
+        public string Caption { get; }          // dòng chữ nhỏ ở cột chọn kỹ năng
         public string Subtitle { get; }
         public string Hint { get; }
+
+        // Đang được chọn ở cột trái
+        private bool _isSelected;
+        public bool IsSelected { get => _isSelected; set => SetProperty(ref _isSelected, value); }
 
         public ObservableCollection<TopicGroupOption> TopicGroups { get; } = new();
         public bool HasTopics => TopicGroups.Count > 0;
@@ -110,24 +120,47 @@ namespace Frontend.ViewModel.LearnWithAI
             SkillCode = skill.Code.ToUpperInvariant();
             SkillName = skill.Name;
 
+            // Phần trang trí cho các kỹ năng đã biết; kỹ năng mới dùng nhánh mặc định nên không cần sửa code
+            string icon;
             switch (SkillCode)
             {
                 case "LISTENING":
-                    Icon = "🎧";
+                    icon = "🎧";
+                    IconBackground = "#FDE4EC";
+                    Caption = "Nghe theo chủ đề";
                     Subtitle = "Nghe hội thoại, podcast, thông báo theo chủ đề";
                     Hint = "🔊 AI soạn bài nghe kèm giọng đọc, thường mất 30 – 90 giây.";
                     break;
                 case "READING":
-                    Icon = "📖";
+                    icon = "📖";
+                    IconBackground = "#E3F6EA";
+                    Caption = "Đọc hiểu theo chủ đề";
                     Subtitle = "Đọc tin nhắn, email, truyện ngắn, bài báo theo chủ đề";
                     Hint = "📝 AI soạn đoạn văn và câu hỏi đọc hiểu, thường mất 30 – 60 giây.";
                     break;
-                default:
-                    Icon = "✏";
+                case "GRAMMAR":
+                    icon = "✏";
+                    IconBackground = "#FFF4D6";
+                    Caption = "Ngữ pháp theo chủ đề";
                     Subtitle = "Luyện ngữ pháp theo chủ đề với câu trắc nghiệm và điền từ";
                     Hint = "💡 Sau khi nộp bài, mỗi câu đều có giải thích bằng tiếng Việt.";
                     break;
+                case "WRITING":
+                    icon = "📝";
+                    IconBackground = "#F0E9FB";
+                    Caption = "Viết theo chủ đề";
+                    Subtitle = "Viết đoạn văn, email và bài luận theo chủ đề";
+                    Hint = "📝 AI soạn một đề viết, thường mất dưới 30 giây. Nộp bài xong bạn xem được dàn ý và từ vựng gợi ý.";
+                    break;
+                default:
+                    icon = "📘";
+                    IconBackground = "#E6EEFB";
+                    Caption = "Luyện theo chủ đề";
+                    Subtitle = $"Luyện {SkillName} theo chủ đề";
+                    Hint = "✨ AI soạn đề theo chủ đề bạn chọn.";
+                    break;
             }
+            Icon = string.IsNullOrWhiteSpace(skill.Icon) ? icon : skill.Icon;
 
             foreach (var group in skill.TopicGroups.OrderBy(g => g.OrderBy ?? int.MaxValue))
             {
@@ -151,24 +184,13 @@ namespace Frontend.ViewModel.LearnWithAI
             CancelWaitCommand = new RelayCommand(_ => onCancelWait());
         }
 
-        // Backend chưa có API danh sách dạng bài: dùng danh sách từ skill nếu có,
-        // không thì dùng bảng mặc định theo dữ liệu seed V2 (id 1 – 7).
+        // Dạng bài lấy từ GET /skills/{id}/formats; kỹ năng không có dạng bài thì ẩn mục này
         private void BuildFormats(SkillDto skill)
         {
-            if (SkillCode == "GRAMMAR") return;
+            if (skill.Formats is not { Count: > 0 }) return;
 
             Formats.Add(new FormatOption { Id = null, Name = "AI tự chọn" });
-
-            if (skill.Formats is { Count: > 0 })
-            {
-                foreach (var f in skill.Formats) Formats.Add(new FormatOption { Id = f.Id, Name = f.Name });
-                return;
-            }
-
-            var defaults = SkillCode == "LISTENING"
-                ? new (short, string)[] { (1, "Hội thoại"), (2, "Podcast ngắn"), (3, "Thông báo") }
-                : new (short, string)[] { (4, "Tin nhắn"), (5, "Email"), (6, "Truyện ngắn"), (7, "Bài báo") };
-            foreach (var (id, name) in defaults) Formats.Add(new FormatOption { Id = id, Name = name });
+            foreach (var f in skill.Formats) Formats.Add(new FormatOption { Id = f.Id, Name = f.Name });
         }
 
         #region Lựa chọn

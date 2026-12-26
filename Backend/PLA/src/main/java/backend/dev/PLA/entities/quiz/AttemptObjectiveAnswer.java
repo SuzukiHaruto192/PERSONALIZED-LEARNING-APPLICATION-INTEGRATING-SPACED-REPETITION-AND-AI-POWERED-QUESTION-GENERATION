@@ -3,14 +3,15 @@ package backend.dev.PLA.entities.quiz;
 import jakarta.persistence.*;
 import lombok.*;
 
+/** Câu có đáp án cố định (SINGLE_CHOICE, FILL_BLANK), code tự so đúng / sai. */
 @Entity
 @Getter
 @Setter
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-@Table(name = "attempt_answers")
-public class AttemptAnswer {
+@Table(name = "attempt_objective_answers")
+public class AttemptObjectiveAnswer {
     @EmbeddedId
     @Builder.Default
     private AttemptAnswerId id = new AttemptAnswerId();

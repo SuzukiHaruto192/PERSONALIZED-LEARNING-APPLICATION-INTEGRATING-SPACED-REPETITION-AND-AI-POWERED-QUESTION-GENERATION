@@ -40,7 +40,7 @@
             ["QUIZ_QUESTION_COUNT_OUT_OF_RANGE"] = "Số câu hỏi phải từ 20 đến 40",
             ["SKILL_BLANK"] = "Vui lòng chọn kỹ năng",
             ["ATTEMPT_ANSWERS_EMPTY"] = "Bạn chưa trả lời câu nào",
-            ["ATTEMPT_ANSWER_TEXT_SIZE"] = "Câu trả lời tối đa 255 ký tự",
+            ["ATTEMPT_ANSWER_TEXT_SIZE"] = "Câu trả lời quá dài (câu điền tối đa 255 ký tự, bài viết tối đa 10000 ký tự)",
             ["TARGET_SCORE_BLANK"] = "Vui lòng nhập điểm mục tiêu",
             ["TARGET_SCORE_MIN"] = "Điểm mục tiêu tối thiểu là 0.0",
             ["TARGET_SCORE_MAX"] = "Điểm mục tiêu tối đa là 10.0",

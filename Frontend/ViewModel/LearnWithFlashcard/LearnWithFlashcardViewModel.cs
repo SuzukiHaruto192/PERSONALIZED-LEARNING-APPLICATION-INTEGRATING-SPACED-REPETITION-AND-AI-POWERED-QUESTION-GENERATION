@@ -1,8 +1,8 @@
 ﻿using Frontend.DTO;
 using Frontend.DTO.Flashcard;
 using Frontend.Model;
+using Frontend.View;
 using System.Collections.ObjectModel;
-using System.Windows;
 using System.Windows.Input;
 using System.Windows.Threading;
 
@@ -371,10 +371,9 @@ namespace Frontend.ViewModel.LearnWithFlashcard
         {
             if (SelectedDeck == null) return;
             var deck = SelectedDeck;
-            var answer = MessageBox.Show(
-                $"Xoá bộ thẻ \"{deck.Name}\" cùng lịch ôn của {deck.TotalCount} thẻ trong bộ?\nThao tác này không hoàn tác được.",
-                "Xoá bộ thẻ", MessageBoxButton.YesNo, MessageBoxImage.Warning);
-            if (answer != MessageBoxResult.Yes) return;
+            if (!AppDialog.ConfirmDanger(
+                    $"Xoá bộ thẻ \"{deck.Name}\" cùng lịch ôn của {deck.TotalCount} thẻ trong bộ?\nThao tác này không hoàn tác được.",
+                    "Xoá bộ thẻ", "Xoá bộ thẻ", "Huỷ")) return;
 
             var result = await FlashcardApi.DeleteDeckAsync(deck.Id);
             if (!result.IsSuccess)
@@ -493,9 +492,8 @@ namespace Frontend.ViewModel.LearnWithFlashcard
         {
             if (SelectedDeck == null) return;
             var deck = SelectedDeck;
-            var answer = MessageBox.Show($"Gỡ thẻ \"{card.Term}\" khỏi bộ \"{deck.Name}\"?\nLịch ôn của thẻ trong bộ này sẽ mất.",
-                                         "Xoá thẻ", MessageBoxButton.YesNo, MessageBoxImage.Question);
-            if (answer != MessageBoxResult.Yes) return;
+            if (!AppDialog.ConfirmDanger($"Gỡ thẻ \"{card.Term}\" khỏi bộ \"{deck.Name}\"?\nLịch ôn của thẻ trong bộ này sẽ mất.",
+                                         "Xoá thẻ", "Xoá thẻ", "Huỷ")) return;
 
             var result = await FlashcardApi.RemoveCardFromDeckAsync(deck.Id, card.Model.Id);
             if (!result.IsSuccess)

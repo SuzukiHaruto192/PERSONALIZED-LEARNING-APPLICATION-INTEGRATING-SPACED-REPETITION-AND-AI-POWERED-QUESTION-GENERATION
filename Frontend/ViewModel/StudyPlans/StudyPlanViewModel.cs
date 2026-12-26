@@ -2,8 +2,8 @@ using Frontend.DTO;
 using Frontend.DTO.Quiz;
 using Frontend.DTO.StudyPlans;
 using Frontend.Model;
+using Frontend.View;
 using System.Collections.ObjectModel;
-using System.Windows;
 using System.Windows.Input;
 
 namespace Frontend.ViewModel.StudyPlans
@@ -422,8 +422,7 @@ namespace Frontend.ViewModel.StudyPlans
             }
 
             SetCompletion(planId, key, wasDone);
-            MessageBox.Show(MessageOf(result, "Không lưu được trạng thái hoàn thành."), "Chưa lưu được",
-                            MessageBoxButton.OK, MessageBoxImage.Warning);
+            AppDialog.Warning(MessageOf(result, "Không lưu được trạng thái hoàn thành."), "Chưa lưu được");
             await ReloadPlanAsync(planId);              // quá thời gian chờ thì có thể máy chủ đã lưu rồi
         }
 
@@ -560,8 +559,7 @@ namespace Frontend.ViewModel.StudyPlans
                 {
                     CloseDialog();
                     RemovePlan(item);
-                    MessageBox.Show("Lịch học này không còn tồn tại.", "Không sửa được",
-                                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                    AppDialog.Warning("Lịch học này không còn tồn tại.", "Không sửa được");
                     return;
                 }
                 if (!result.IsSuccess || result.Data == null)
@@ -606,8 +604,7 @@ namespace Frontend.ViewModel.StudyPlans
 
             item.Model.IsActive = !isActive;
             item.Refresh();
-            MessageBox.Show(MessageOf(result, "Không đổi được trạng thái lịch học."), "Chưa lưu được",
-                            MessageBoxButton.OK, MessageBoxImage.Warning);
+            AppDialog.Warning(MessageOf(result, "Không đổi được trạng thái lịch học."), "Chưa lưu được");
             await ReloadPlanAsync(planId);              // quá thời gian chờ thì có thể máy chủ đã lưu rồi
         }
 
@@ -622,9 +619,7 @@ namespace Frontend.ViewModel.StudyPlans
                                   ? $"{item.Model.Tasks.Count} việc cùng toàn bộ tiến độ của lịch này cũng bị xóa. "
                                   : "") +
                               "Không thể khôi phục lại.";
-            if (MessageBox.Show(question, "Xóa lịch học", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No)
-                != MessageBoxResult.Yes)
-                return;
+            if (!AppDialog.ConfirmDanger(question, "Xóa lịch học", "Xóa lịch học", "Hủy")) return;
 
             if (!_deletedPlanIds.Add(planId)) return;
             var result = await StudyPlanApi.DeletePlanAsync(planId);
@@ -641,8 +636,7 @@ namespace Frontend.ViewModel.StudyPlans
 
             _deletedPlanIds.Remove(planId);
             CommandManager.InvalidateRequerySuggested();
-            MessageBox.Show(MessageOf(result, "Không xóa được lịch học."), "Chưa xóa được",
-                            MessageBoxButton.OK, MessageBoxImage.Warning);
+            AppDialog.Warning(MessageOf(result, "Không xóa được lịch học."), "Chưa xóa được");
             await ReloadPlanAsync(planId);              // quá thời gian chờ thì có thể máy chủ đã xóa rồi
         }
         #endregion
@@ -701,7 +695,7 @@ namespace Frontend.ViewModel.StudyPlans
                 {
                     _changeVersion++;
                     CloseDialog();
-                    MessageBox.Show("Việc này không còn tồn tại.", "Không sửa được", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    AppDialog.Warning("Việc này không còn tồn tại.", "Không sửa được");
                     await ReloadPlanAsync(planId);
                     return;
                 }

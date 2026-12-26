@@ -12,4 +12,8 @@
     <PackageReference Include="LiveChartsCore.SkiaSharpView.WPF" Version="2.1.0-dev-798" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Resource Include="Fonts\BeVietnamPro-ExtraBold.ttf" />
+  </ItemGroup>
+
 </Project>

@@ -5,213 +5,545 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:Frontend.View"
         mc:Ignorable="d"
+        Title="EngLearn"
         WindowStartupLocation="CenterScreen" WindowState="Maximized"
         WindowStyle="None"
+        FontFamily="Segoe UI"
+        Background="{StaticResource PrimaryDark}"
         Height="700" Width="1000">
-    
+
+    <!-- Ý tưởng: form là một tấm flashcard. Mặt trước "log in", mặt sau "sign up"; đổi chế độ thì lật thẻ.
+         Phía sau là đường cong trí nhớ: mỗi lần ôn đúng lúc thì quên chậm hơn.
+         Các chuyển động nằm ở LogInWindow.Motion.cs -->
     <Window.Resources>
-        <Style x:Key="ModernInput" TargetType="Control">
-            <Setter Property="Height" Value="40"/>
-            <Setter Property="Margin" Value="0,5,0,15"/>
-            <Setter Property="FontSize" Value="14"/>
+        <!-- Font tiêu đề, có đủ dấu tiếng Việt. Thiếu file font thì tự dùng Segoe UI -->
+        <FontFamily x:Key="DisplayFont">/Frontend;component/Fonts/#Be Vietnam Pro, Segoe UI</FontFamily>
+
+        <!-- ===== HAI MẶT THẺ: chỉ hiện ở mặt đăng nhập / chỉ hiện ở mặt đăng ký ===== -->
+        <Style x:Key="LogInFace" TargetType="FrameworkElement">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsRegisterFace, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="RegisterFace" TargetType="FrameworkElement">
+            <Setter Property="Visibility" Value="Collapsed"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsRegisterFace, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                    <Setter Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- ===== Ô NHẬP ===== -->
+        <Style x:Key="FieldLabel" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="13.5"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{StaticResource PrimaryDark}"/>
+            <Setter Property="Margin" Value="0,14,0,6"/>
+        </Style>
+
+        <!-- Dùng chung cho TextBox và PasswordBox. Tag = câu báo lỗi của ô: khác rỗng thì viền đỏ -->
+        <Style x:Key="FieldInput" TargetType="Control">
+            <Setter Property="Height" Value="44"/>
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="Foreground" Value="{StaticResource PrimaryDark}"/>
+            <Setter Property="Background" Value="{StaticResource SoftBg}"/>
+            <Setter Property="BorderBrush" Value="#C62828"/>
+            <Setter Property="BorderThickness" Value="1.5"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
-            <Setter Property="BorderBrush" Value="#E0E0E0"/>
-            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Control">
-
-                        <Border Background="#F5F5F5" 
-                                CornerRadius="8" 
-                                BorderThickness="{TemplateBinding BorderThickness}" 
-                                BorderBrush="{TemplateBinding BorderBrush}">
-                            <ScrollViewer x:Name="PART_ContentHost" Margin="10,0"/>
+                        <Border Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="10" SnapsToDevicePixels="True">
+                            <ScrollViewer x:Name="PART_ContentHost" Margin="11,0" VerticalAlignment="Center" Focusable="False"/>
                         </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="Tag" Value="{x:Null}">
+                    <Setter Property="BorderBrush" Value="#7A8DB0"/>
+                </Trigger>
+                <Trigger Property="Tag" Value="">
+                    <Setter Property="BorderBrush" Value="#7A8DB0"/>
+                </Trigger>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="White"/>
+                </Trigger>
+                <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                    <Setter Property="Background" Value="White"/>
+                    <Setter Property="BorderBrush" Value="{StaticResource PrimaryMid}"/>
+                    <Setter Property="BorderThickness" Value="2"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- Dòng báo lỗi: tự ẩn khi không có nội dung -->
+        <Style x:Key="ErrorText" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#C62828"/>
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Margin" Value="0,5,0,0"/>
+            <Setter Property="AutomationProperties.LiveSetting" Value="Polite"/>
+            <Style.Triggers>
+                <Trigger Property="Text" Value="">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- Gợi ý quy tắc nhập, chỉ hiện ở mặt đăng ký. Tag = câu báo lỗi của ô: có lỗi thì nhường chỗ -->
+        <Style x:Key="HintText" TargetType="TextBlock">
+            <Setter Property="Visibility" Value="Collapsed"/>
+            <Setter Property="Foreground" Value="#5C6B8A"/>
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Margin" Value="0,5,0,0"/>
+            <Style.Triggers>
+                <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding IsRegisterFace, RelativeSource={RelativeSource AncestorType=Window}}" Value="True"/>
+                        <Condition Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value=""/>
+                    </MultiDataTrigger.Conditions>
+                    <Setter Property="Visibility" Value="Visible"/>
+                </MultiDataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- ===== NÚT ===== -->
+        <Style x:Key="FocusRing">
+            <Setter Property="Control.Template">
+                <Setter.Value>
+                    <ControlTemplate>
+                        <Rectangle Margin="-4" RadiusX="13" RadiusY="13" StrokeThickness="2"
+                                   Stroke="{StaticResource PrimaryMid}"/>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
 
-        <Style x:Key="TextBlockInput" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="12"/>
-            <Setter Property="Foreground" Value="#082B63"/>
-            <Setter Property="FontWeight" Value="Medium"/>
+        <Style x:Key="PrimaryButton" TargetType="Button">
+            <Setter Property="Height" Value="50"/>
+            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Foreground" Value="{StaticResource PrimaryDark}"/>
+            <Setter Property="Background" Value="{StaticResource AccentGold}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="bd" Background="{TemplateBinding Background}" CornerRadius="10" RenderTransformOrigin="0.5,0.5">
+                            <Border.RenderTransform><ScaleTransform/></Border.RenderTransform>
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="#FFB92E"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="#F2A913"/>
+                                <!-- Nút lún xuống khi nhấn -->
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="bd" To="0.97" Duration="0:0:0.08"
+                                                             Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)"/>
+                                            <DoubleAnimation Storyboard.TargetName="bd" To="0.94" Duration="0:0:0.08"
+                                                             Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="bd" To="1" Duration="0:0:0.16"
+                                                             Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)"/>
+                                            <DoubleAnimation Storyboard.TargetName="bd" To="1" Duration="0:0:0.16"
+                                                             Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.ExitActions>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="bd" Property="Background" Value="#FFE3A8"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
 
-        <!-- Dòng báo lỗi: tự ẩn khi không có nội dung -->
-        <Style x:Key="ErrorText" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="#D32F2F"/>
-            <Setter Property="FontSize" Value="11"/>
-            <Setter Property="TextWrapping" Value="Wrap"/>
-            <Setter Property="Margin" Value="2,-10,0,10"/>
-            <Style.Triggers>
-                <DataTrigger Binding="{Binding Text, RelativeSource={RelativeSource Self}}" Value="">
-                    <Setter Property="Visibility" Value="Collapsed"/>
-                </DataTrigger>
-            </Style.Triggers>
+        <Style x:Key="SwitchButton" TargetType="Button">
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Foreground" Value="{StaticResource PrimaryMid}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="Transparent" Padding="6,4">
+                            <TextBlock x:Name="text" Text="{TemplateBinding Content}"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="text" Property="TextDecorations" Value="Underline"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Nút thu nhỏ / đóng ở góc cửa sổ (cửa sổ không có thanh tiêu đề) -->
+        <Style x:Key="WindowButton" TargetType="Button">
+            <Setter Property="Width" Value="48"/>
+            <Setter Property="Height" Value="40"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="bd" Background="Transparent">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="#26FFFFFF"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- ===== ĐƯỜNG CONG TRÍ NHỚ ===== -->
+        <!-- Mỗi đoạn vẽ trong ô 1×1 rồi kéo giãn theo cột: vạch đứng là lần ôn (trí nhớ về lại đỉnh), phần cong là quên dần.
+             Lề âm bằng nửa nét để các đoạn nối liền nhau -->
+        <Style x:Key="MemorySegment" TargetType="Path">
+            <Setter Property="Grid.Row" Value="1"/>
+            <Setter Property="Stretch" Value="Fill"/>
+            <Setter Property="Stroke" Value="{StaticResource AccentGold}"/>
+            <Setter Property="StrokeThickness" Value="4"/>
+            <Setter Property="StrokeLineJoin" Value="Round"/>
+            <Setter Property="StrokeStartLineCap" Value="Round"/>
+            <Setter Property="StrokeEndLineCap" Value="Round"/>
+            <Setter Property="Margin" Value="-2"/>
+        </Style>
+
+        <!-- Mốc ôn: chấm vàng ở đầu mỗi đoạn, chữ nằm phía trên -->
+        <Style x:Key="ReviewDot" TargetType="Ellipse">
+            <Setter Property="Grid.Row" Value="1"/>
+            <Setter Property="Width" Value="22"/>
+            <Setter Property="Height" Value="22"/>
+            <Setter Property="Fill" Value="{StaticResource AccentGold}"/>
+            <Setter Property="Stroke" Value="{StaticResource PrimaryDark}"/>
+            <Setter Property="StrokeThickness" Value="4"/>
+            <Setter Property="HorizontalAlignment" Value="Left"/>
+            <Setter Property="VerticalAlignment" Value="Top"/>
+            <Setter Property="Margin" Value="-11,-11,0,0"/>
+            <Setter Property="RenderTransformOrigin" Value="0.5,0.5"/>
+        </Style>
+
+        <Style x:Key="ReviewLabel" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="Margin" Value="0,0,8,20"/>
         </Style>
     </Window.Resources>
 
-    <Border>
-        <Border.Background>
-            <DrawingBrush Stretch="Fill">
-                <DrawingBrush.Drawing>
-                    <DrawingGroup>
-                        <!-- Lớp nền: gradient chéo -->
-                        <GeometryDrawing Geometry="M0,0 H1 V1 H0 Z">
-                            <GeometryDrawing.Brush>
-                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                    <GradientStop Color="#01061A" Offset="0.0" />
-                                    <GradientStop Color="#061A45" Offset="0.4" />
-                                    <GradientStop Color="#0B3A82" Offset="0.75" />
-                                    <GradientStop Color="#082B63" Offset="1.0" />
-                                </LinearGradientBrush>
-                            </GeometryDrawing.Brush>
-                        </GeometryDrawing>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="54*"/>
+            <RowDefinition Height="46*"/>
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="58*"/>
+            <ColumnDefinition Width="42*"/>
+        </Grid.ColumnDefinitions>
 
-                        <!-- Lớp sáng loang ở góc trên phải -->
-                        <GeometryDrawing Geometry="M0,0 H1 V1 H0 Z">
-                            <GeometryDrawing.Brush>
-                                <RadialGradientBrush Center="0.85,0.15" GradientOrigin="0.85,0.15"
-                                             RadiusX="0.6" RadiusY="0.6">
-                                    <GradientStop Color="#661E88E5" Offset="0.0" />
-                                    <GradientStop Color="#001E88E5" Offset="1.0" />
-                                </RadialGradientBrush>
-                            </GeometryDrawing.Brush>
-                        </GeometryDrawing>
+        <!-- ===== NỀN: ĐƯỜNG CONG TRÍ NHỚ =====
+             Số ngày là khoảng cách ôn FSRS của backend (SpacedRepetitionService) khi lần nào cũng nhớ ở mức "Good" -->
+        <Grid x:Name="memoryCurve" Grid.Row="1" Grid.ColumnSpan="2" Margin="72,0,0,0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="10*"/>
+                <ColumnDefinition Width="15*"/>
+                <ColumnDefinition Width="22*"/>
+                <ColumnDefinition Width="45*"/>
+            </Grid.ColumnDefinitions>
 
-                        <!-- Lớp sáng xanh ngọc nhẹ ở góc dưới trái -->
-                        <GeometryDrawing Geometry="M0,0 H1 V1 H0 Z">
-                            <GeometryDrawing.Brush>
-                                <RadialGradientBrush Center="0.1,0.9" GradientOrigin="0.1,0.9"
-                                             RadiusX="0.55" RadiusY="0.55">
-                                    <GradientStop Color="#4400B4D8" Offset="0.0" />
-                                    <GradientStop Color="#0000B4D8" Offset="1.0" />
-                                </RadialGradientBrush>
-                            </GeometryDrawing.Brush>
-                        </GeometryDrawing>
-                    </DrawingGroup>
-                </DrawingBrush.Drawing>
-            </DrawingBrush>
-        </Border.Background>
+            <Path Grid.Column="0" Style="{StaticResource MemorySegment}" Fill="#0D3A80">
+                <Path.Data>
+                    <PathGeometry>
+                        <PathFigure StartPoint="0,1">
+                            <LineSegment Point="0,0"/>
+                            <BezierSegment Point1="0.12,0.42" Point2="0.45,0.64" Point3="1,0.72"/>
+                            <LineSegment Point="1,1" IsStroked="False"/>
+                        </PathFigure>
+                    </PathGeometry>
+                </Path.Data>
+            </Path>
+            <Path Grid.Column="1" Style="{StaticResource MemorySegment}" Fill="#114A9E">
+                <Path.Data>
+                    <PathGeometry>
+                        <PathFigure StartPoint="0,1">
+                            <LineSegment Point="0,0.72" IsStroked="False"/>
+                            <LineSegment Point="0,0"/>
+                            <BezierSegment Point1="0.14,0.3" Point2="0.45,0.47" Point3="1,0.55"/>
+                            <LineSegment Point="1,1" IsStroked="False"/>
+                        </PathFigure>
+                    </PathGeometry>
+                </Path.Data>
+            </Path>
+            <Path Grid.Column="2" Style="{StaticResource MemorySegment}" Fill="#175BBD">
+                <Path.Data>
+                    <PathGeometry>
+                        <PathFigure StartPoint="0,1">
+                            <LineSegment Point="0,0.55" IsStroked="False"/>
+                            <LineSegment Point="0,0"/>
+                            <BezierSegment Point1="0.16,0.2" Point2="0.5,0.33" Point3="1,0.4"/>
+                            <LineSegment Point="1,1" IsStroked="False"/>
+                        </PathFigure>
+                    </PathGeometry>
+                </Path.Data>
+            </Path>
+            <Path Grid.Column="3" Style="{StaticResource MemorySegment}" Fill="#1F6FDB">
+                <Path.Data>
+                    <PathGeometry>
+                        <PathFigure StartPoint="0,1">
+                            <LineSegment Point="0,0.4" IsStroked="False"/>
+                            <LineSegment Point="0,0"/>
+                            <BezierSegment Point1="0.2,0.12" Point2="0.6,0.22" Point3="1,0.27"/>
+                            <LineSegment Point="1,1" IsStroked="False"/>
+                        </PathFigure>
+                    </PathGeometry>
+                </Path.Data>
+            </Path>
 
-        <Border CornerRadius="20" Background="White" Width="400" MinHeight="550"
-                HorizontalAlignment="Center" VerticalAlignment="Center">
-            <Border.Effect>
-                <DropShadowEffect BlurRadius="20" Opacity="0.2" ShadowDepth="5"/>
-            </Border.Effect>
-
-            <Grid Margin="30">
-                <Button Content="✕" HorizontalAlignment="Right" VerticalAlignment="Top" 
-                    Background="Transparent" BorderThickness="0" Cursor="Hand" Click="Button_Close"/>
-
-                <StackPanel VerticalAlignment="Center">
-                    <!-- Logo/Icon -->
-                    <TextBlock Text="📚" FontSize="50" HorizontalAlignment="Center" Margin="0,0,0,10" Foreground="#0B3A82"/>
-                    <TextBlock FontSize="24" FontWeight="Bold" 
-                               Foreground="#0B3A82" HorizontalAlignment="Center" Margin="0,0,0,30">
-                        <TextBlock.Style>
-                            <Style TargetType="TextBlock">
-                                <Setter Property="Text" Value="Đăng nhập"/>
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding isRegisterMode}" Value="True">
-                                        <Setter Property="Text" Value="Đăng ký"/>
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
-
-                    <!-- VÙNG NHẬP LIỆU CHUNG -->
-                    
-                    <!--Tên đăng nhập-->
-                    <TextBlock Text="Tên đăng nhập" Style="{StaticResource TextBlockInput}"/>
-                    <TextBox x:Name="txbUsername" Style="{StaticResource ModernInput}"
-                             Text="{Binding username, UpdateSourceTrigger=PropertyChanged}"/>
-                    <TextBlock Text="{Binding usernameError}" Style="{StaticResource ErrorText}"/>
-
-                    <!--Mật khẩu-->
-                    <TextBlock Text="Mật khẩu" Style="{StaticResource TextBlockInput}"/>
-                    <PasswordBox x:Name="pwbPassword" Style="{StaticResource ModernInput}"
-                                 PasswordChanged="pwbPassword_PasswordChanged"/>
-                    <TextBlock Text="{Binding passwordError}" Style="{StaticResource ErrorText}"/>
-
-                    <!-- VÙNG NHẬP LIỆU RIÊNG CHO ĐĂNG KÝ (ẨN MẶC ĐỊNH) -->
-                    <StackPanel x:Name="stkpnRegisterOnly">
-                        <StackPanel.Style>
-                            <Style TargetType="StackPanel">
-                                <Setter Property="Visibility" Value="Collapsed"/>
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding isRegisterMode}" Value="True">
-                                        <Setter Property="Visibility" Value="Visible"/>
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </StackPanel.Style>
-
-                        <!--Xác nhận mật khẩu-->
-                        <TextBlock Text="Xác nhận mật khẩu" Style="{StaticResource TextBlockInput}"/>
-                        <PasswordBox x:Name="pwbConfirmPassword" Style="{StaticResource ModernInput}"
-                                     PasswordChanged="pwbConfirmPassword_PasswordChanged"/>
-                        <TextBlock Text="{Binding passwordConfirmError}" Style="{StaticResource ErrorText}"/>
-
-                        <!--Email-->
-                        <TextBlock Text="Email" Style="{StaticResource TextBlockInput}"/>
-                        <TextBox x:Name="txbEmail" Style="{StaticResource ModernInput}"
-                                 Text="{Binding email, UpdateSourceTrigger=PropertyChanged}"/>
-                        <TextBlock Text="{Binding emailError}" Style="{StaticResource ErrorText}"/>
-
-                        <!--Số điện thoại-->
-                        <TextBlock Text="Số điện thoại" Style="{StaticResource TextBlockInput}"/>
-                        <TextBox x:Name="txbPhoneNumber" Style="{StaticResource ModernInput}"
-                                 Text="{Binding phoneNumber, UpdateSourceTrigger=PropertyChanged}"/>
-                        <TextBlock Text="{Binding phoneNumberError}" Style="{StaticResource ErrorText}"/>
-                    </StackPanel>
-
-                    <Button x:Name="btnRegister" 
-                            Background="Transparent"
-                            BorderThickness="0"
-                            Foreground="#082B63"
-                            FontWeight="Bold"
-                            Cursor="Hand"
-                            HorizontalAlignment="Right" 
-                            Margin="0,0,0,15"
-                            Command="{Binding ChangeUICommand}">
-                        <Button.Style>
-                            <Style TargetType="Button">
-                                <Setter Property="Content" Value="Chưa có tài khoản?"/>
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding isRegisterMode}" Value="True">
-                                        <Setter Property="Content" Value="Đăng nhập ngay"/>
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </Button.Style>
-                    </Button>
-
-                    <!--Các nút thao tác-->
-                    <Button x:Name="btnMain" Height="45" Command="{Binding SubmitCommand}"
-                            FontSize="17" FontWeight="Bold" Margin="0,10,0,20"
-                            Foreground="White" Background="#082B63"  Cursor="Hand">
-                        <Button.Style>
-                            <Style TargetType="Button">
-                                <Setter Property="Content" Value="ĐĂNG NHẬP"/>
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding isRegisterMode}" Value="True">
-                                        <Setter Property="Content" Value="ĐĂNG KÝ"/>
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </Button.Style>
-
-                        <Button.Resources>
-                            <Style TargetType="Border">
-                                <Setter Property="CornerRadius" Value="10"/>
-                            </Style>
-                        </Button.Resources>
-                    </Button>
-                </StackPanel>
+            <!-- Đường nét đứt: từ học một lần rồi bỏ -->
+            <Grid Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="3">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="72*"/>
+                    <RowDefinition Height="20*"/>
+                    <RowDefinition Height="8*"/>
+                </Grid.RowDefinitions>
+                <Path Grid.Row="1" Stretch="Fill" Stroke="#B7CDF2" StrokeThickness="2.5" StrokeDashArray="1 3"
+                      StrokeDashCap="Round" Data="M0,0 C0.1,0.45 0.35,0.85 1,1"/>
             </Grid>
-        </Border>
-    </Border>
+            <Grid Grid.Row="1" Grid.Column="2">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="72*"/>
+                    <RowDefinition Height="28*"/>
+                </Grid.RowDefinitions>
+                <TextBlock Text="Không ôn lại thì quên dần" FontSize="14" Foreground="#DCE8FB"
+                           VerticalAlignment="Bottom" Margin="18,0,8,-10"/>
+            </Grid>
+
+            <Ellipse Grid.Column="0" Style="{StaticResource ReviewDot}"/>
+            <Ellipse Grid.Column="1" Style="{StaticResource ReviewDot}"/>
+            <Ellipse Grid.Column="2" Style="{StaticResource ReviewDot}"/>
+            <Ellipse Grid.Column="3" Style="{StaticResource ReviewDot}"/>
+
+            <!-- Chấm trắng chạy dọc đường cong, chỉ hiện khi có chuyển động -->
+            <Canvas Grid.Row="1" Grid.ColumnSpan="4" IsHitTestVisible="False">
+                <Ellipse x:Name="memoryDot" Width="14" Height="14" Canvas.Left="-7" Canvas.Top="-7" Fill="White" Opacity="0">
+                    <Ellipse.RenderTransform><TranslateTransform/></Ellipse.RenderTransform>
+                </Ellipse>
+            </Canvas>
+
+            <TextBlock Grid.Column="0" Text="Học từ mới" Style="{StaticResource ReviewLabel}"/>
+            <TextBlock Grid.Column="1" Text="Ôn sau 4 ngày" Style="{StaticResource ReviewLabel}"/>
+            <TextBlock Grid.Column="2" Text="Ôn sau 15 ngày" Style="{StaticResource ReviewLabel}"/>
+            <TextBlock Grid.Column="3" Text="Ôn sau 49 ngày" Style="{StaticResource ReviewLabel}"/>
+        </Grid>
+
+        <!-- ===== LOGO + LỜI GIỚI THIỆU ===== -->
+        <Grid Margin="72,44,24,0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <StackPanel Orientation="Horizontal">
+                <Border Width="42" Height="42" CornerRadius="12" Background="{StaticResource AccentGold}">
+                    <TextBlock Text="📚" FontSize="22" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+                <TextBlock FontSize="22" FontWeight="Bold" Foreground="White" Margin="12,0,0,0" VerticalAlignment="Center"><Run Text="Eng"/><Run Text="Learn" Foreground="{StaticResource AccentGold}"/></TextBlock>
+            </StackPanel>
+
+            <Viewbox Grid.Row="1" StretchDirection="DownOnly" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,24,0,16">
+                <StackPanel>
+                    <TextBlock FontFamily="{StaticResource DisplayFont}" FontWeight="ExtraBold" FontSize="88"
+                               LineHeight="104" LineStackingStrategy="BlockLineHeight" Foreground="White"
+                               Margin="-4,0,0,0"><Run Text="Ôn đúng lúc,"/><LineBreak/><Run Text="nhớ thật lâu."/></TextBlock>
+                    <TextBlock Text="EngLearn tính ngày bạn sắp quên một từ và xếp lịch ôn đúng hôm đó."
+                               FontSize="20" LineHeight="30" Foreground="#C9D8F2" TextWrapping="Wrap"
+                               Width="500" HorizontalAlignment="Left" Margin="0,18,0,0"/>
+                </StackPanel>
+            </Viewbox>
+        </Grid>
+
+        <!-- ===== THẺ ĐĂNG NHẬP / ĐĂNG KÝ ===== -->
+        <!-- Màn hình thấp thì Viewbox tự thu nhỏ cả thẻ, không cần cuộn -->
+        <Viewbox Grid.Column="1" Grid.RowSpan="2" StretchDirection="DownOnly" Margin="0,44,24,16"
+                 HorizontalAlignment="Center" VerticalAlignment="Center">
+            <Grid Width="440" Margin="56,28" RenderTransformOrigin="0.5,0.5">
+                <Grid.RenderTransform>
+                    <TransformGroup>
+                        <ScaleTransform x:Name="cardFlip"/>
+                        <TranslateTransform x:Name="cardShake"/>
+                    </TransformGroup>
+                </Grid.RenderTransform>
+
+                <!-- Hai thẻ nằm dưới trong chồng -->
+                <Border CornerRadius="22" Background="#8FB4EE" RenderTransformOrigin="0.5,0.5">
+                    <Border.RenderTransform><RotateTransform x:Name="backCardTilt" Angle="-6"/></Border.RenderTransform>
+                </Border>
+                <Border CornerRadius="22" Background="{StaticResource AccentGold}" RenderTransformOrigin="0.5,0.5">
+                    <Border.RenderTransform><RotateTransform x:Name="middleCardTilt" Angle="-3"/></Border.RenderTransform>
+                </Border>
+
+                <!-- Bóng đổ tách riêng để chữ trên thẻ không bị nhoè -->
+                <Border CornerRadius="22" Background="White">
+                    <Border.Effect>
+                        <DropShadowEffect BlurRadius="28" ShadowDepth="6" Direction="270" Opacity="0.28" Color="#01061A"/>
+                    </Border.Effect>
+                </Border>
+
+                <Border CornerRadius="22" Background="White" Padding="40,30,40,28">
+                    <StackPanel>
+                        <!-- Mặt thẻ: từ tiếng Anh, phiên âm, nghĩa -->
+                        <StackPanel Style="{StaticResource LogInFace}">
+                            <TextBlock Text="log in" FontFamily="{StaticResource DisplayFont}" FontWeight="ExtraBold"
+                                       FontSize="46" Foreground="{StaticResource PrimaryDark}" Margin="-2,0,0,0"/>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="/ˌlɒɡ ˈɪn/" FontSize="16" Foreground="#5C6B8A"/>
+                                <TextBlock Text="đăng nhập" FontSize="16" FontWeight="SemiBold" Margin="14,0,0,0"
+                                           Foreground="{StaticResource PrimaryMid}"/>
+                            </StackPanel>
+                        </StackPanel>
+                        <StackPanel Style="{StaticResource RegisterFace}">
+                            <TextBlock Text="sign up" FontFamily="{StaticResource DisplayFont}" FontWeight="ExtraBold"
+                                       FontSize="46" Foreground="{StaticResource PrimaryDark}" Margin="-2,0,0,0"/>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="/ˌsaɪn ˈʌp/" FontSize="16" Foreground="#5C6B8A"/>
+                                <TextBlock Text="đăng ký" FontSize="16" FontWeight="SemiBold" Margin="14,0,0,0"
+                                           Foreground="{StaticResource PrimaryMid}"/>
+                            </StackPanel>
+                        </StackPanel>
+
+                        <!-- VÙNG NHẬP LIỆU CHUNG -->
+                        <!--Tên đăng nhập-->
+                        <TextBlock x:Name="lblUsername" Text="Tên đăng nhập" Style="{StaticResource FieldLabel}" Margin="0,20,0,6"/>
+                        <TextBox x:Name="txbUsername" Style="{StaticResource FieldInput}"
+                                 Text="{Binding username, UpdateSourceTrigger=PropertyChanged}" Tag="{Binding usernameError}"
+                                 AutomationProperties.LabeledBy="{Binding ElementName=lblUsername}"/>
+                        <TextBlock Text="{Binding usernameError}" Style="{StaticResource ErrorText}"/>
+                        <TextBlock Text="6 đến 50 ký tự, chỉ gồm chữ cái không dấu và số" Tag="{Binding usernameError}"
+                                   Style="{StaticResource HintText}"/>
+
+                        <!--Mật khẩu-->
+                        <TextBlock x:Name="lblPassword" Text="Mật khẩu" Style="{StaticResource FieldLabel}"/>
+                        <PasswordBox x:Name="pwbPassword" Style="{StaticResource FieldInput}"
+                                     PasswordChanged="pwbPassword_PasswordChanged" Tag="{Binding passwordError}"
+                                     AutomationProperties.LabeledBy="{Binding ElementName=lblPassword}"/>
+                        <TextBlock Text="{Binding passwordError}" Style="{StaticResource ErrorText}"/>
+                        <TextBlock Text="Từ 6 ký tự, có chữ hoa, chữ thường, số và ký tự !@#$%/|&amp;"
+                                   Tag="{Binding passwordError}" Style="{StaticResource HintText}"/>
+
+                        <!-- VÙNG NHẬP LIỆU RIÊNG CHO ĐĂNG KÝ -->
+                        <StackPanel x:Name="stkpnRegisterOnly" Style="{StaticResource RegisterFace}">
+                            <!--Xác nhận mật khẩu-->
+                            <TextBlock x:Name="lblConfirmPassword" Text="Nhập lại mật khẩu" Style="{StaticResource FieldLabel}"/>
+                            <PasswordBox x:Name="pwbConfirmPassword" Style="{StaticResource FieldInput}"
+                                         PasswordChanged="pwbConfirmPassword_PasswordChanged" Tag="{Binding passwordConfirmError}"
+                                         AutomationProperties.LabeledBy="{Binding ElementName=lblConfirmPassword}"/>
+                            <TextBlock Text="{Binding passwordConfirmError}" Style="{StaticResource ErrorText}"/>
+
+                            <!--Email-->
+                            <TextBlock x:Name="lblEmail" Text="Email" Style="{StaticResource FieldLabel}"/>
+                            <TextBox x:Name="txbEmail" Style="{StaticResource FieldInput}"
+                                     Text="{Binding email, UpdateSourceTrigger=PropertyChanged}" Tag="{Binding emailError}"
+                                     AutomationProperties.LabeledBy="{Binding ElementName=lblEmail}"/>
+                            <TextBlock Text="{Binding emailError}" Style="{StaticResource ErrorText}"/>
+
+                            <!--Số điện thoại-->
+                            <TextBlock x:Name="lblPhoneNumber" Text="Số điện thoại" Style="{StaticResource FieldLabel}"/>
+                            <TextBox x:Name="txbPhoneNumber" Style="{StaticResource FieldInput}"
+                                     Text="{Binding phoneNumber, UpdateSourceTrigger=PropertyChanged}" Tag="{Binding phoneNumberError}"
+                                     AutomationProperties.LabeledBy="{Binding ElementName=lblPhoneNumber}"/>
+                            <TextBlock Text="{Binding phoneNumberError}" Style="{StaticResource ErrorText}"/>
+                        </StackPanel>
+
+                        <!--Các nút thao tác-->
+                        <Button x:Name="btnMain" Command="{Binding SubmitCommand}" IsDefault="True" Margin="0,24,0,0">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource PrimaryButton}">
+                                    <Setter Property="Content" Value="Đăng nhập"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsRegisterFace, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                                            <Setter Property="Content" Value="Đăng ký"/>
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding isBusy}" Value="True">
+                                            <Setter Property="Content" Value="Đang gửi…"/>
+                                            <Setter Property="IsEnabled" Value="False"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,14,0,0">
+                            <TextBlock FontSize="14" Foreground="#5C6B8A" VerticalAlignment="Center">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Text" Value="Chưa có tài khoản?"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsRegisterFace, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                                                <Setter Property="Text" Value="Đã có tài khoản?"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <Button x:Name="btnRegister" Command="{Binding ChangeUICommand}">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource SwitchButton}">
+                                        <Setter Property="Content" Value="Đăng ký"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsRegisterFace, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                                                <Setter Property="Content" Value="Đăng nhập"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Viewbox>
+
+        <!-- ===== NÚT CỬA SỔ ===== -->
+        <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
+            <Button Style="{StaticResource WindowButton}" Click="Button_Minimize" ToolTip="Thu nhỏ" AutomationProperties.Name="Thu nhỏ">
+                <Path Data="M0,0 H11" Stroke="White" StrokeThickness="1.5"/>
+            </Button>
+            <Button Style="{StaticResource WindowButton}" Click="Button_Close" ToolTip="Đóng" AutomationProperties.Name="Đóng">
+                <Path Data="M0,0 L11,11 M11,0 L0,11" Stroke="White" StrokeThickness="1.5"/>
+            </Button>
+        </StackPanel>
+    </Grid>
 </Window>

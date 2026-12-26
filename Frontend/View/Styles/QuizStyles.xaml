@@ -85,6 +85,33 @@
         </Setter>
     </Style>
 
+    <!-- Ô viết bài luận: nhiều dòng, tự cuộn -->
+    <Style x:Key="EssayBox" TargetType="TextBox">
+        <Setter Property="AcceptsReturn" Value="True"/>
+        <Setter Property="TextWrapping" Value="Wrap"/>
+        <Setter Property="FontSize" Value="15"/>
+        <Setter Property="TextBlock.LineHeight" Value="26"/>
+        <Setter Property="Foreground" Value="{StaticResource PrimaryDark}"/>
+        <Setter Property="Background" Value="White"/>
+        <Setter Property="VerticalScrollBarVisibility" Value="Auto"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TextBox">
+                    <Border x:Name="bd" Background="{TemplateBinding Background}" CornerRadius="12"
+                            BorderBrush="{StaticResource LineColor}" BorderThickness="1.5">
+                        <ScrollViewer x:Name="PART_ContentHost" Margin="16,14,6,14"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                            <Setter TargetName="bd" Property="BorderBrush" Value="{StaticResource PrimaryMid}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- Ô điền từ nằm ngay trong câu: chỉ có gạch chân -->
     <Style x:Key="BlankBox" TargetType="TextBox">
         <Setter Property="MinWidth" Value="130"/>

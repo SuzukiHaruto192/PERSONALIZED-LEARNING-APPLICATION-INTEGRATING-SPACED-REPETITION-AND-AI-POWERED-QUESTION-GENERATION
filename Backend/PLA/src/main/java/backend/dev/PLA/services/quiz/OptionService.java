@@ -45,7 +45,8 @@ public class OptionService {
         if (question.getType() != QuestionType.SINGLE_CHOICE) {
             throw new AppException(ErrorCode.OPTION_NOT_ALLOWED);
         }
-        // attempt_answers.selected_option_id trỏ tới options: không thêm / xoá / đổi đáp án đúng khi đã có lượt làm
+        // attempt_objective_answers.selected_option_id trỏ tới options: không thêm / xoá / đổi đáp án đúng khi đã có
+        // lượt làm
         if (quizAttemptRepository.existsByQuizIdAndSubmittedAtIsNotNull(quizId)) {
             throw new AppException(ErrorCode.QUIZ_HAS_ATTEMPTS, HAS_ATTEMPTS_MESSAGE);
         }
@@ -138,7 +139,7 @@ public class OptionService {
         Option option = findOption(optionId);
         Long quizId = option.getQuestion().getQuiz().getId();
         quizAccessService.findWritableQuiz(userId, quizId);
-        // attempt_answers.selected_option_id không có ON DELETE: chặn trước khi database báo lỗi khoá ngoại
+        // attempt_objective_answers.selected_option_id không có ON DELETE: chặn trước khi database báo lỗi khoá ngoại
         if (quizAttemptRepository.existsByQuizIdAndSubmittedAtIsNotNull(quizId)) {
             throw new AppException(ErrorCode.QUIZ_HAS_ATTEMPTS, HAS_ATTEMPTS_MESSAGE);
         }

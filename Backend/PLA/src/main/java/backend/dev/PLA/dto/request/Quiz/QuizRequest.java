@@ -64,7 +64,11 @@ public class QuizRequest {
     @NotNull(message = "QUIZ_QUESTION_COUNT_BLANK")
     @Min(value = 20, message = "QUIZ_QUESTION_COUNT_OUT_OF_RANGE")
     @Max(value = 40, message = "QUIZ_QUESTION_COUNT_OUT_OF_RANGE")
-    @Schema(example = "20", minimum = "20", maximum = "40", description = "Số câu hỏi AI sinh ra")
+    @Schema(
+            example = "20",
+            minimum = "20",
+            maximum = "40",
+            description = "Số câu hỏi AI sinh ra. Skill WRITING bỏ qua giá trị này: mỗi đề luôn có 1 câu ESSAY")
     Integer questionCount;
 
     @JsonIgnore

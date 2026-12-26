@@ -1,10 +1,10 @@
 ﻿using Frontend.DTO;
-using System.Windows;
 using Frontend.DTO.StudyPlans;
 using Frontend.DTO.Flashcard;
 using Frontend.DTO.Quiz;
 using Frontend.DTO.User;
 using Frontend.Model;
+using Frontend.View;
 using System.Collections.ObjectModel;
 using System.Windows.Input;
 
@@ -342,8 +342,8 @@ namespace Frontend.ViewModel
 
             item.SetDone(wasDone);
             NotifyToday();
-            MessageBox.Show(string.IsNullOrWhiteSpace(result.Message) ? "Không lưu được trạng thái hoàn thành." : result.Message,
-                            "Chưa lưu được", MessageBoxButton.OK, MessageBoxImage.Warning);
+            AppDialog.Warning(string.IsNullOrWhiteSpace(result.Message) ? "Không lưu được trạng thái hoàn thành." : result.Message,
+                              "Chưa lưu được");
             await LoadTodayTasksAsync();    // quá thời gian chờ thì có thể máy chủ đã lưu rồi
         }
         #endregion

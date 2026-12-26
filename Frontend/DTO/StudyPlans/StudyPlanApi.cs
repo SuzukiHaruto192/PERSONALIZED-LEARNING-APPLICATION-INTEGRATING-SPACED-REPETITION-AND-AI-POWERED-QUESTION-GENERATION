@@ -31,6 +31,15 @@ namespace Frontend.DTO.StudyPlans
         public static Task<APIResponse<StudyTaskDto>> CreateTaskAsync(long planId, StudyTaskRequest request)
             => APIClient.PostAsync<StudyTaskDto>($"{BaseUrl}/{planId}/tasks", request);
 
+        // Ghi đè việc: SavedDates là TOÀN BỘ ngày học sau khi sửa, ngày không gửi lên sẽ bị xoá;
+        // ngày giữ lại thì vẫn giữ trạng thái hoàn thành
+        public static Task<APIResponse<StudyTaskDto>> UpdateTaskAsync(long planId, long taskId, StudyTaskRequest request)
+            => APIClient.PutAsync<StudyTaskDto>($"{BaseUrl}/{planId}/tasks/{taskId}", request);
+
+        // Xoá hẳn việc kèm mọi ngày học (204)
+        public static Task<APIResponse<object>> DeleteTaskAsync(long planId, long taskId)
+            => APIClient.DeleteAsync($"{BaseUrl}/{planId}/tasks/{taskId}");
+
         // ĐẢO trạng thái hoàn thành của một ngày học, trả về trạng thái mới.
         // Gọi hai lần là về như cũ: khoá ô tick trong lúc chờ và hiển thị theo IsCompleted trả về.
         public static Task<APIResponse<StudyTaskDayDto>> ToggleDayAsync(long taskId, DateOnly date)

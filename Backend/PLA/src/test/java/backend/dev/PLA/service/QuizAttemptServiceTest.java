@@ -53,6 +53,7 @@ import backend.dev.PLA.services.quiz.QuizAccessService;
 import backend.dev.PLA.services.quiz.QuizAttemptService;
 import backend.dev.PLA.services.quiz.QuizService;
 import backend.dev.PLA.services.quiz.TopicProgressService;
+import backend.dev.PLA.services.user.StudyStatsService;
 import backend.dev.PLA.support.TestClocks;
 import java.time.Clock;
 import java.time.Instant;
@@ -110,6 +111,9 @@ class QuizAttemptServiceTest {
 
     @Mock
     TopicProgressService topicProgressService;
+
+    @Mock
+    StudyStatsService studyStatsService;
 
     @Mock
     Clock clock;

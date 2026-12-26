@@ -50,6 +50,11 @@ public interface QuizAttemptRepository extends JpaRepository<QuizAttempt, Long> 
     // Lượt đang làm (chưa nộp) mới nhất của user với quiz; dùng để không tạo lượt mới khi đã có lượt dở dang
     Optional<QuizAttempt> findFirstByQuizIdAndUserIdAndSubmittedAtIsNullOrderByIdDesc(Long quizId, Long userId);
 
+    // Lượt đã nộp của các đề do AI tạo cho user (đề hệ thống có created_by = NULL nên không tính)
+    @Query("SELECT COUNT(a) FROM QuizAttempt a WHERE a.user.id = :userId AND a.submittedAt IS NOT NULL"
+            + " AND a.quiz.createdBy.id = :userId")
+    long countSubmittedOfOwnQuizzes(@Param("userId") Long userId);
+
     // Xoá lượt bỏ dở: chưa nộp và bắt đầu trước mốc cutoff. attempt_answers tự xoá theo ON DELETE CASCADE.
     @Modifying
     @Query("DELETE FROM QuizAttempt a WHERE a.submittedAt IS NULL AND a.startedAt < :cutoff")

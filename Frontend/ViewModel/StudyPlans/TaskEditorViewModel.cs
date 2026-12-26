@@ -1,5 +1,6 @@
 using Frontend.DTO;
 using Frontend.DTO.StudyPlans;
+using Frontend.Model;
 using System.Collections.ObjectModel;
 using System.Windows.Input;
 
@@ -29,30 +30,116 @@ namespace Frontend.ViewModel.StudyPlans
         }
     }
 
-    // Hộp thoại thêm việc cần làm (chỉnh sửa, xóa: chờ backend có API)
+    // Hộp thoại thêm / sửa việc cần làm: học trong một tuần, hoặc lặp lại hằng tuần đến khi lịch kết thúc
     class TaskEditorViewModel : BaseViewModel
     {
         private bool _hasTriedSave;
-        private readonly DateOnly _startDate;
-        private readonly DateOnly _endDate;
+        private readonly StudyPlan _plan;
+        private readonly StudyTask? _task;              // null: thêm mới
 
-        public string PlanTitle { get; }
-        public string DialogTitle => "Thêm việc cần làm";
-        public string SaveText => IsSaving ? "Đang lưu…" : "Thêm việc";
+        private readonly DateOnly _weekStart;           // thứ 2 của tuần đang xem
+        private readonly List<DateOnly> _weekDates;     // các ngày của tuần đó còn xếp được
+        private readonly DateOnly _repeatStart;         // lặp lại thì xếp từ ngày này đến hết lịch
 
-        // Chỉ gồm các thứ còn lại của tuần đang xem: thứ 7 thì còn T7, CN; thứ 3 thì còn T3 … CN
+        // Các thứ đang chọn, nhớ cả thứ đang bị ẩn khi bật / tắt lặp lại
+        private readonly HashSet<DayOfWeek> _selected = new();
+        private bool _isRebuildingDays;
+
+        // Lúc mở form sửa: không đổi gì về ngày học thì giữ nguyên các ngày đã lưu (kể cả ngày đã xóa lẻ)
+        private readonly bool _originalRepeating;
+        private readonly HashSet<DayOfWeek> _originalDays = new();
+
+        public bool IsEditing => _task != null;
+        public string PlanTitle => _plan.Title;
+        public string DialogTitle => IsEditing ? "Sửa việc cần làm" : "Thêm việc cần làm";
+        public string SaveText => IsSaving ? "Đang lưu…" : IsEditing ? "Lưu thay đổi" : "Thêm việc";
+
+        // Chỉ gồm các thứ còn ngày để xếp: không lặp lại thì là phần còn lại của tuần đang xem
         public ObservableCollection<DayToggleViewModel> Days { get; } = new();
+        public bool HasDays => Days.Count > 0;
         public bool HasWeekdays => Days.Any(d => d.Day != DayOfWeek.Saturday && d.Day != DayOfWeek.Sunday);
         public bool HasWeekend => Days.Any(d => d.Day == DayOfWeek.Saturday || d.Day == DayOfWeek.Sunday);
 
-        public string WeekText
+        #region Lặp lại hằng tuần
+        private bool _isRepeating;
+        public bool IsRepeating
+        {
+            get => _isRepeating;
+            set
+            {
+                if (!SetProperty(ref _isRepeating, value)) return;
+                RebuildDays();
+                if (_hasTriedSave) ValidateDays();
+            }
+        }
+
+        // Lịch kết thúc ngay trong tuần đang xem thì không có tuần nào để lặp
+        public bool CanRepeat => _originalRepeating
+            || (_plan.EndDate >= StudyDays.Today && _plan.EndDate > _weekStart.AddDays(6));
+
+        private IEnumerable<DateOnly> RangeDates
         {
             get
             {
-                DateOnly monday = StudyDays.StartOfWeek(_startDate);
-                return $"Chỉ thêm cho tuần {StudyDays.FormatDate(monday, "dd/MM")} – {StudyDays.FormatDate(monday.AddDays(6), "dd/MM/yyyy")}, không lặp lại ở tuần khác";
+                if (!IsRepeating) return _weekDates;
+                int count = Math.Max(0, _plan.EndDate.DayNumber - _repeatStart.DayNumber + 1);
+                return Enumerable.Range(0, count).Select(_repeatStart.AddDays);
             }
         }
+
+        private IEnumerable<DateOnly> SelectedDates
+        {
+            get
+            {
+                var days = SelectedDays.ToHashSet();
+                return RangeDates.Where(d => days.Contains(d.DayOfWeek));
+            }
+        }
+
+        private bool IsScheduleChanged => !IsEditing || IsRepeating != _originalRepeating || !_originalDays.SetEquals(SelectedDays);
+
+        // Sửa ngày học thì các buổi đã qua hoặc đã hoàn thành vẫn được giữ
+        private IEnumerable<DateOnly> KeptDates => _task == null
+            ? Enumerable.Empty<DateOnly>()
+            : _task.Dates.Where(d => d < StudyDays.Today || _plan.Completions.Contains(new TaskCompletion(_task.Id, d)));
+
+        // Dòng giải thích các buổi học sẽ được xếp ở đâu
+        public string ScopeText
+        {
+            get
+            {
+                if (!IsScheduleChanged) return $"Việc này có {_task!.Dates.Count} buổi. Không đổi ngày học thì các buổi giữ nguyên.";
+
+                string text;
+                if (IsRepeating)
+                    text = $"Lặp lại hằng tuần từ {StudyDays.FormatDate(_repeatStart, "dd/MM")} đến hết {StudyDays.FormatDate(_plan.EndDate, "dd/MM/yyyy")} · {SelectedDates.Count()} buổi.";
+                else if (_weekDates.Count == 0)
+                    text = "Tuần đang xem không còn ngày nào để xếp.";
+                else
+                    text = $"Chỉ học trong tuần {StudyDays.FormatDate(_weekStart, "dd/MM")} – {StudyDays.FormatDate(_weekStart.AddDays(6), "dd/MM/yyyy")}, không lặp lại.";
+
+                if (!IsEditing) return text;
+                if (!IsRepeating && _originalRepeating) text += " Các buổi sắp tới ở tuần khác sẽ bị bỏ.";
+                return text + " Các buổi đã qua hoặc đã hoàn thành vẫn được giữ.";
+            }
+        }
+
+        private void RebuildDays()
+        {
+            var available = RangeDates.Take(7).Select(d => d.DayOfWeek).ToHashSet();
+            _isRebuildingDays = true;
+            Days.Clear();
+            foreach (var day in StudyDays.WeekOrder.Where(available.Contains))
+                Days.Add(new DayToggleViewModel(day, _selected.Contains(day), OnDaysChanged));
+            _isRebuildingDays = false;
+
+            OnPropertyChanged(nameof(HasDays));
+            OnPropertyChanged(nameof(HasWeekdays));
+            OnPropertyChanged(nameof(HasWeekend));
+            OnPropertyChanged(nameof(DaysSummary));
+            OnPropertyChanged(nameof(ScopeText));
+        }
+        #endregion
 
         // Các mức thời lượng hay dùng
         public int[] QuickDurations { get; } = { 15, 30, 45, 60, 90 };
@@ -105,16 +192,34 @@ namespace Frontend.ViewModel.StudyPlans
         #endregion
 
         // onSave gọi API, xong thì tự đóng hộp thoại; lỗi thì báo lại qua ShowServerError
-        // dates: các ngày của tuần đang xem còn thêm việc được, tăng dần, ít nhất một ngày
-        public TaskEditorViewModel(string planTitle, IReadOnlyList<DateOnly> dates, DayOfWeek? defaultDay,
+        // task = null là thêm mới (tuần weekStart phải còn ít nhất một ngày xếp được), khác null là sửa việc đó
+        public TaskEditorViewModel(StudyPlan plan, StudyTask? task, DateOnly weekStart, DayOfWeek? defaultDay,
                                    Func<StudyTaskRequest, Task> onSave, Action onCancel)
         {
-            PlanTitle = planTitle;
-            _startDate = dates[0];
-            _endDate = dates[^1];
+            _plan = plan;
+            _task = task;
+            _weekStart = weekStart;
+            _weekDates = StudyDays.AddableDates(weekStart, StudyDays.Today, plan.EndDate).ToList();
 
-            foreach (var date in dates)
-                Days.Add(new DayToggleViewModel(date.DayOfWeek, date.DayOfWeek == defaultDay || dates.Count == 1, OnDaysChanged));
+            if (task == null)
+            {
+                _repeatStart = _weekDates[0];
+                if (_weekDates.Count == 1) _selected.Add(_weekDates[0].DayOfWeek);
+                else if (defaultDay != null) _selected.Add(defaultDay.Value);
+            }
+            else
+            {
+                _title = task.Title;
+                _durationText = task.DurationMinutes.ToString();
+
+                DateOnly first = task.Dates.Min(), last = task.Dates.Max();
+                _repeatStart = first > StudyDays.Today ? first : StudyDays.Today;
+                // Có buổi ở nhiều tuần thì coi là việc lặp lại
+                _isRepeating = _originalRepeating = StudyDays.StartOfWeek(first) != StudyDays.StartOfWeek(last);
+                _selected.UnionWith(_isRepeating ? task.Days : _weekDates.Where(task.Dates.Contains).Select(d => d.DayOfWeek));
+            }
+            RebuildDays();
+            _originalDays.UnionWith(SelectedDays);
 
             SaveCommand = new RelayCommand(async _ =>
             {
@@ -138,9 +243,9 @@ namespace Frontend.ViewModel.StudyPlans
             SetDurationCommand = new RelayCommand(p => DurationText = p?.ToString() ?? DurationText);
         }
 
-        // Các buổi học chỉ nằm trong tuần đang xem
-        private StudyTaskRequest ToRequest()
-            => StudyPlanMapper.ToTaskRequest(Title, DurationMinutes, SelectedDays, _startDate, _endDate);
+        private StudyTaskRequest ToRequest() => IsScheduleChanged
+            ? StudyPlanMapper.ToTaskRequest(Title, DurationMinutes, SelectedDays, KeptDates.Concat(SelectedDates))
+            : StudyPlanMapper.ToTaskRequest(Title, DurationMinutes, _task!.Days, _task.Dates);
 
         public void ShowServerError<T>(APIResponse<T> result)
         {
@@ -150,7 +255,7 @@ namespace Frontend.ViewModel.StudyPlans
             if (DaysError == "") DaysError = result.GetFieldError("savedDates");
 
             bool shownOnField = TitleError != "" || DurationError != "" || DaysError != "";
-            SaveError = shownOnField ? "" : StudyPlanViewModel.MessageOf(result, "Không thêm được việc cần làm.");
+            SaveError = shownOnField ? "" : StudyPlanViewModel.MessageOf(result, "Không lưu được việc cần làm.");
         }
 
         private void SelectDays(Func<DayOfWeek, bool> predicate)
@@ -160,7 +265,14 @@ namespace Frontend.ViewModel.StudyPlans
 
         private void OnDaysChanged()
         {
+            if (_isRebuildingDays) return;
+            foreach (var day in Days)
+            {
+                if (day.IsSelected) _selected.Add(day.Day);
+                else _selected.Remove(day.Day);
+            }
             OnPropertyChanged(nameof(DaysSummary));
+            OnPropertyChanged(nameof(ScopeText));
             if (_hasTriedSave) ValidateDays();
         }
 
@@ -183,7 +295,8 @@ namespace Frontend.ViewModel.StudyPlans
 
         private bool ValidateDays()
         {
-            DaysError = Days.Any(d => d.IsSelected) ? "" : "Chọn ít nhất một ngày trong tuần";
+            // Sửa mà không đụng tới ngày học thì không cần chọn lại
+            DaysError = !IsScheduleChanged || SelectedDays.Any() ? "" : "Chọn ít nhất một ngày trong tuần";
             return DaysError == "";
         }
     }

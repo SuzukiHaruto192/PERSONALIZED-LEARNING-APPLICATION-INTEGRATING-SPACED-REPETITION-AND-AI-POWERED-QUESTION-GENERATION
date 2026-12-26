@@ -36,7 +36,18 @@ namespace Frontend.DTO.StudyPlans
         }
 
         // Thêm một việc (kèm các ngày học và trạng thái đã tick) vào lịch
-        public static void AddTask(StudyPlan plan, StudyTaskDto dto)
+        public static void AddTask(StudyPlan plan, StudyTaskDto dto) => plan.Tasks.Add(ToTask(plan, dto));
+
+        // Thay một việc bằng dữ liệu máy chủ trả về sau khi sửa, giữ nguyên vị trí trong lịch
+        public static void ReplaceTask(StudyPlan plan, StudyTaskDto dto)
+        {
+            plan.Completions.RemoveWhere(c => c.TaskId == dto.Id);
+            int index = plan.Tasks.FindIndex(t => t.Id == dto.Id);
+            if (index < 0) AddTask(plan, dto);
+            else plan.Tasks[index] = ToTask(plan, dto);
+        }
+
+        private static StudyTask ToTask(StudyPlan plan, StudyTaskDto dto)
         {
             var task = new StudyTask { Id = dto.Id, Title = dto.Title, DurationMinutes = dto.DurationMinutes };
             foreach (int day in dto.DaysOfWeek) task.Days.Add(FromApiDay(day));
@@ -45,26 +56,17 @@ namespace Frontend.DTO.StudyPlans
                 task.Dates.Add(day.Date);
                 if (day.IsCompleted) plan.Completions.Add(new TaskCompletion(dto.Id, day.Date));
             }
-            plan.Tasks.Add(task);
+            return task;
         }
 
-        // Tạo body thêm việc: SavedDates là mọi ngày rơi vào các thứ đã chọn, từ startDate đến hết endDate.
-        // SavedDates rỗng nghĩa là không còn ngày nào khớp trước khi lịch kết thúc: báo người dùng, đừng gửi lên.
+        // Body thêm / sửa việc. dates là mọi ngày học (sửa thì gồm cả các ngày cũ muốn giữ)
         public static StudyTaskRequest ToTaskRequest(
-            string title, int durationMinutes, IEnumerable<DayOfWeek> days, DateOnly startDate, DateOnly endDate)
+            string title, int durationMinutes, IEnumerable<DayOfWeek> days, IEnumerable<DateOnly> dates) => new()
         {
-            var selected = days.ToHashSet();
-            var request = new StudyTaskRequest
-            {
-                Title = title.Trim(),
-                DurationMinutes = durationMinutes,
-                DaysOfWeek = selected.Select(ToApiDay).Order().ToList()
-            };
-
-            for (DateOnly date = startDate; date <= endDate; date = date.AddDays(1))
-                if (selected.Contains(date.DayOfWeek)) request.SavedDates.Add(date);
-
-            return request;
-        }
+            Title = title.Trim(),
+            DurationMinutes = durationMinutes,
+            DaysOfWeek = days.Select(ToApiDay).Distinct().Order().ToList(),
+            SavedDates = dates.Distinct().Order().ToList()
+        };
     }
 }

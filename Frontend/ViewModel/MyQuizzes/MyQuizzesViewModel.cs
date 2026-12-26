@@ -1,5 +1,6 @@
 using Frontend.DTO;
 using Frontend.DTO.Quiz;
+using Frontend.Model;
 using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Input;
@@ -9,11 +10,13 @@ namespace Frontend.ViewModel.MyQuizzes
     record SkillFilterOption(short? Id, string Name);
     record StatusFilterOption(string? Status, string Name);
 
-    // Trang "Quiz của tôi": GET /api/v1/quizzes (phân trang + lọc), làm bài, xoá đề
+    // Trang "Quiz của tôi": bài đang làm dở (GET /quizzes/attempts/in-progress) ở trên cùng,
+    // rồi tới các đề đã tạo (GET /api/v1/quizzes, phân trang + lọc): làm bài, xoá đề
     class MyQuizzesViewModel : BaseViewModel
     {
         private const int PageSize = 20;
         private int _nextPage;
+        private int _loadedCount;       // số đề máy chủ đã trả, gồm cả đề nằm ở mục Đang làm dở
         private int _loadVersion;       // bỏ kết quả của lần tải cũ khi người dùng đổi bộ lọc liên tục
 
         // MainWindow chuyển sang Học với AI khi nhận các sự kiện này
@@ -21,6 +24,12 @@ namespace Frontend.ViewModel.MyQuizzes
         public event Action? NewQuizRequested;
 
         public ObservableCollection<QuizItemViewModel> Quizzes { get; } = new();
+
+        // Bài đang làm dở, theo cùng bộ lọc với danh sách đề. Đề đã hiện ở đây thì không lặp lại bên dưới
+        public ObservableCollection<InProgressAttempt> InProgress { get; } = new();
+        public bool HasInProgress => InProgress.Count > 0;
+        public string InProgressTitle => $"Đang làm dở ({InProgress.Count})";
+
         public ObservableCollection<SkillFilterOption> SkillFilters { get; } = new() { new(null, "Tất cả") };
 
         public IReadOnlyList<StatusFilterOption> StatusFilters { get; } = new StatusFilterOption[]
@@ -63,7 +72,9 @@ namespace Frontend.ViewModel.MyQuizzes
         private string _error = "";
         public string Error { get => _error; private set => SetProperty(ref _error, value); }
 
-        public bool IsEmpty => !IsLoading && Quizzes.Count == 0 && string.IsNullOrEmpty(Error);
+        public bool IsEmpty => !IsLoading && Quizzes.Count == 0 && !HasInProgress && !HasMore && string.IsNullOrEmpty(Error);
+        // Chỉ hiện tiêu đề "Các đề khác" khi phía trên có bài làm dở
+        public bool ShowQuizHeader => HasInProgress && Quizzes.Count > 0;
         public string SummaryText => $"{Total} đề";
         #endregion
 
@@ -71,6 +82,7 @@ namespace Frontend.ViewModel.MyQuizzes
         public ICommand RefreshCommand { get; }
         public ICommand LoadMoreCommand { get; }
         public ICommand StartCommand { get; }       // tham số: QuizItemViewModel
+        public ICommand ContinueCommand { get; }    // tham số: InProgressAttempt
         public ICommand DeleteCommand { get; }      // tham số: QuizItemViewModel
         public ICommand NewQuizCommand { get; }
 
@@ -85,12 +97,13 @@ namespace Frontend.ViewModel.MyQuizzes
             StartCommand = new RelayCommand(
                 p => { if (p is QuizItemViewModel q) StartQuizRequested?.Invoke(q.Id); },
                 p => p is QuizItemViewModel q && q.IsReady);
+            ContinueCommand = new RelayCommand(p => { if (p is InProgressAttempt a) StartQuizRequested?.Invoke(a.QuizId); });
             DeleteCommand = new RelayCommand(
                 async p => { if (p is QuizItemViewModel q) await DeleteAsync(q); },
                 p => p is QuizItemViewModel q && q.CanDelete && !q.IsBusy);
             NewQuizCommand = new RelayCommand(_ => NewQuizRequested?.Invoke());
 
-            Quizzes.CollectionChanged += (_, _) => OnPropertyChanged(nameof(IsEmpty));
+            Quizzes.CollectionChanged += (_, _) => { OnPropertyChanged(nameof(IsEmpty)); OnPropertyChanged(nameof(ShowQuizHeader)); };
         }
 
         // Gọi mỗi lần mở trang: tải kỹ năng (lần đầu) rồi tải lại danh sách
@@ -110,12 +123,14 @@ namespace Frontend.ViewModel.MyQuizzes
         {
             int version = ++_loadVersion;
             _nextPage = 0;
+            _loadedCount = 0;
             Quizzes.Clear();
             HasMore = false;
-            await LoadPageAsync(version);
+            await LoadPageAsync(version, QuizApi.GetInProgressAttemptsAsync());
         }
 
-        private async Task LoadPageAsync(int version)
+        // inProgressTask: chỉ có ở trang đầu
+        private async Task LoadPageAsync(int version, Task<APIResponse<List<AttemptDto>>>? inProgressTask = null)
         {
             IsLoading = true;
             Error = "";
@@ -124,7 +139,10 @@ namespace Frontend.ViewModel.MyQuizzes
             {
                 var result = await QuizApi.SearchMyQuizzesAsync(
                     _nextPage, PageSize, SelectedSkill?.Id, SelectedStatus?.Status, Keyword);
+                var inProgress = inProgressTask == null ? null : await inProgressTask;
                 if (version != _loadVersion) return;      // đã có lần tải mới hơn
+
+                if (inProgress != null) ShowInProgress(inProgress);
 
                 if (!result.IsSuccess || result.Data == null)
                 {
@@ -132,11 +150,13 @@ namespace Frontend.ViewModel.MyQuizzes
                     return;
                 }
 
-                foreach (var q in result.Data.Content)
+                var inProgressIds = InProgress.Select(a => a.QuizId).ToHashSet();
+                foreach (var q in result.Data.Content.Where(q => !inProgressIds.Contains(q.Id)))
                     Quizzes.Add(new QuizItemViewModel(q));
+                _loadedCount += result.Data.Content.Count;
                 _nextPage++;
                 Total = result.Data.TotalElements;
-                HasMore = Quizzes.Count < Total;
+                HasMore = result.Data.Content.Count > 0 && _loadedCount < Total;
                 OnPropertyChanged(nameof(SummaryText));
             }
             finally
@@ -145,6 +165,27 @@ namespace Frontend.ViewModel.MyQuizzes
                 OnPropertyChanged(nameof(IsEmpty));
                 CommandManager.InvalidateRequerySuggested();
             }
+        }
+
+        // Tải lỗi thì bỏ qua mục này: đề vẫn còn trong danh sách bên dưới và bấm "Làm bài" vẫn mở lại bài dở
+        private void ShowInProgress(APIResponse<List<AttemptDto>> result)
+        {
+            InProgress.Clear();
+            // Đề đang tạo / tạo lỗi thì không thể có bài làm dở
+            bool statusMatches = SelectedStatus?.Status is null or QuizDto.Ready;
+            if (result.IsSuccess && result.Data != null && statusMatches)
+            {
+                string keyword = Keyword.Trim();
+                foreach (var attempt in result.Data.Where(a => SelectedSkill?.Id == null || a.Skill?.Id == SelectedSkill.Id))
+                {
+                    if (AttemptMapper.ToInProgress(attempt) is { } item
+                        && (keyword == "" || item.QuizTitle.Contains(keyword, StringComparison.OrdinalIgnoreCase)))
+                        InProgress.Add(item);
+                }
+            }
+            OnPropertyChanged(nameof(HasInProgress));
+            OnPropertyChanged(nameof(InProgressTitle));
+            OnPropertyChanged(nameof(ShowQuizHeader));
         }
 
         private async Task DeleteAsync(QuizItemViewModel item)
@@ -161,6 +202,7 @@ namespace Frontend.ViewModel.MyQuizzes
                 if (result.IsSuccess)
                 {
                     Quizzes.Remove(item);
+                    _loadedCount--;
                     Total = Math.Max(0, Total - 1);
                     OnPropertyChanged(nameof(SummaryText));
                 }

@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
+import backend.dev.PLA.dto.request.auth.GoalRequest;
 import backend.dev.PLA.dto.request.auth.InformationUserRequest;
 import backend.dev.PLA.dto.request.flashcard.SignupRequest;
 import backend.dev.PLA.dto.response.user.UserResponse;
@@ -15,7 +16,9 @@ import backend.dev.PLA.repositories.user.UserRepository;
 import backend.dev.PLA.security.CustomUserDetail;
 import backend.dev.PLA.services.auth.RefreshTokenService;
 import backend.dev.PLA.services.user.UserService;
+import backend.dev.PLA.support.TestClocks;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -24,7 +27,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.mapstruct.factory.Mappers;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -47,7 +49,6 @@ class UserServiceTest {
     @Mock
     private RefreshTokenService refreshTokenService; // đổi mật khẩu thì thu hồi refresh token
 
-    @InjectMocks
     private UserService userService;
 
     private SignupRequest signupRequest;
@@ -57,7 +58,8 @@ class UserServiceTest {
 
     @BeforeEach
     void initData() {
-        //        userService = new UserService(userRepository, passwordEncoder, userMapper);
+        userService = new UserService(
+                userRepository, passwordEncoder, userMapper, refreshTokenService, TestClocks.VN_MORNING);
 
         signupRequest = SignupRequest.builder()
                 .password("Quang2006@")
@@ -76,7 +78,6 @@ class UserServiceTest {
 
         informationUserRequest = InformationUserRequest.builder()
                 .imageUrl("1234.com")
-                .currentScore(new BigDecimal(3.0))
                 .targetScore(new BigDecimal("7.5"))
                 .password("Quang123@")
                 .oldPassword("OldPass1@")
@@ -197,9 +198,50 @@ class UserServiceTest {
         assertTrue(passwordEncoder.matches("Quang123@", saved.getPassword()));
         assertEquals("0706101617", saved.getPhoneNumber());
         assertEquals("1234.com", saved.getAvatarUrl());
-        assertEquals(0, new BigDecimal("3.0").compareTo(saved.getCurrentScore()));
         assertEquals(0, new BigDecimal("7.5").compareTo(saved.getTargetScore()));
+        assertEquals(LocalDate.now(TestClocks.VN_MORNING), saved.getTargetSetAt());
         assertEquals("Quang123@gmail.com", saved.getEmail()); // request không có email → giữ nguyên
+    }
+
+    @Test
+    void updateGoal_setsScoreDateAndSetAt() {
+        LocalDate today = LocalDate.now(TestClocks.VN_MORNING);
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(userRepository.saveAndFlush(user)).thenReturn(user);
+
+        UserResponse response = userService.updateGoal(1L, new GoalRequest(new BigDecimal("8.0"), today));
+
+        assertEquals(new BigDecimal("8.0"), response.getTargetScore());
+        assertEquals(today, response.getTargetDate());
+        assertEquals(today, response.getTargetSetAt());
+    }
+
+    @Test
+    void updateGoal_unchanged_keepsSetAt() {
+        LocalDate setAt = LocalDate.now(TestClocks.VN_MORNING).minusDays(9);
+        user.setTargetScore(new BigDecimal("8.00"));
+        user.setTargetSetAt(setAt);
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(userRepository.saveAndFlush(user)).thenReturn(user);
+
+        assertEquals(
+                setAt,
+                userService.updateGoal(1L, new GoalRequest(new BigDecimal("8"), null)).getTargetSetAt());
+    }
+
+    @Test
+    void updateGoal_newDateInPast_throws_butKeepingOldPastDateIsAllowed() {
+        LocalDate yesterday = LocalDate.now(TestClocks.VN_MORNING).minusDays(1);
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        GoalRequest request = new GoalRequest(new BigDecimal("8"), yesterday);
+
+        AppException ex = assertThrows(AppException.class, () -> userService.updateGoal(1L, request));
+        assertEquals(ErrorCode.TARGET_DATE_IN_PAST, ex.getErrorCode());
+        verify(userRepository, never()).saveAndFlush(any());
+
+        user.setTargetDate(yesterday);
+        when(userRepository.saveAndFlush(user)).thenReturn(user);
+        assertEquals(yesterday, userService.updateGoal(1L, request).getTargetDate());
     }
 
     @Test

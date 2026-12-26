@@ -1,5 +1,6 @@
 package backend.dev.PLA.services.user;
 
+import backend.dev.PLA.dto.request.auth.GoalRequest;
 import backend.dev.PLA.dto.request.auth.InformationUserRequest;
 import backend.dev.PLA.dto.request.flashcard.SignupRequest;
 import backend.dev.PLA.dto.response.user.UserResponse;
@@ -9,7 +10,11 @@ import backend.dev.PLA.exceptions.ErrorCode;
 import backend.dev.PLA.mapper.UserMapper;
 import backend.dev.PLA.repositories.user.UserRepository;
 import backend.dev.PLA.services.auth.RefreshTokenService;
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.LocalDate;
 import java.util.Locale;
+import java.util.Objects;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -26,6 +31,7 @@ public class UserService {
     PasswordEncoder passwordEncoder;
     UserMapper userMapper;
     RefreshTokenService refreshTokenService;
+    Clock clock;
 
     @Transactional(rollbackFor = Exception.class)
     public UserResponse createNewUser(SignupRequest signupRequest) {
@@ -86,14 +92,36 @@ public class UserService {
                 && !informationUserRequest.getImageUrl().isBlank()) {
             currentUser.setAvatarUrl(informationUserRequest.getImageUrl());
         }
-        if (informationUserRequest.getCurrentScore() != null) {
-            currentUser.setCurrentScore(informationUserRequest.getCurrentScore());
-        }
         if (informationUserRequest.getTargetScore() != null) {
-            currentUser.setTargetScore(informationUserRequest.getTargetScore());
+            setGoal(currentUser, informationUserRequest.getTargetScore(), currentUser.getTargetDate());
         }
 
         saveUser(currentUser);
+    }
+
+    /** Đặt mục tiêu: ghi đè điểm và hạn. Hạn chỉ bị kiểm tra khi thay đổi, để sửa được điểm của mục tiêu đã quá hạn. */
+    @Transactional(rollbackFor = Exception.class)
+    public UserResponse updateGoal(Long userId, GoalRequest request) {
+        User user = userRepository.findById(userId).orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
+        LocalDate targetDate = request.getTargetDate();
+        if (targetDate != null
+                && !targetDate.equals(user.getTargetDate())
+                && targetDate.isBefore(LocalDate.now(clock))) {
+            throw new AppException(ErrorCode.TARGET_DATE_IN_PAST);
+        }
+        setGoal(user, request.getTargetScore(), targetDate);
+        return userMapper.toResponse(saveUser(user));
+    }
+
+    /** Ngày đặt mục tiêu chỉ đổi khi điểm hoặc hạn thật sự thay đổi. */
+    private void setGoal(User user, BigDecimal score, LocalDate date) {
+        boolean sameScore = user.getTargetScore() != null && user.getTargetScore().compareTo(score) == 0;
+        if (sameScore && Objects.equals(user.getTargetDate(), date)) {
+            return;
+        }
+        user.setTargetScore(score);
+        user.setTargetDate(date);
+        user.setTargetSetAt(LocalDate.now(clock));
     }
 
     /**

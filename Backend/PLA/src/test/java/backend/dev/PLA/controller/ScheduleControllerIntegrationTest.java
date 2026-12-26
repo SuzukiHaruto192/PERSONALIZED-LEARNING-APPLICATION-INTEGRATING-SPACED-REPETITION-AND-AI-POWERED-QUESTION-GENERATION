@@ -167,6 +167,102 @@ class ScheduleControllerIntegrationTest {
         }
     }
 
+    // ===================== PUT / DELETE /study-plans/{planId}/tasks/{taskId} =====================
+
+    @Nested
+    class UpdateAndDeleteTask {
+        static final String URL = "/api/v1/study-plans/{planId}/tasks/{taskId}";
+
+        long planId;
+        long taskId;
+        long otherTaskId;
+
+        @BeforeEach
+        void prepare() {
+            planId = insertPlan(userA, "Kế hoạch", true, "2026-12-20T00:00:00Z"); // end_date 2027-01-31
+            taskId = insertTask(planId, "2026-12-21", "2026-12-23");
+            otherTaskId = insertTask(planId, "2026-12-21");
+            jdbc.update("UPDATE study_task_days SET is_completed = TRUE WHERE task_id = ?", taskId);
+        }
+
+        @Test
+        void update_overwritesFields_andKeepsCompletionOfRemainingDays() throws Exception {
+            // Bỏ 23/12, giữ 21/12 (đã hoàn thành), thêm 28/12 và 25/12; ngày trùng chỉ lưu 1 lần
+            update(userA, planId, taskId, "\"2026-12-28\", \"2026-12-21\", \"2026-12-25\", \"2026-12-25\"")
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.id").value(taskId))
+                    .andExpect(jsonPath("$.data.title").value("Tên mới"))
+                    .andExpect(jsonPath("$.data.durationMinutes").value(45))
+                    .andExpect(jsonPath("$.data.daysOfWeek").value(contains(1, 5)))
+                    .andExpect(jsonPath("$.data.savedDates[*].date")
+                            .value(contains("2026-12-21", "2026-12-25", "2026-12-28")))
+                    .andExpect(jsonPath("$.data.savedDates[*].isCompleted").value(contains(true, false, false)));
+
+            assertThat(daysOf(taskId)).containsExactly("2026-12-21", "2026-12-25", "2026-12-28");
+            assertThat(daysOf(otherTaskId)).containsExactly("2026-12-21");
+        }
+
+        @Test
+        void update_dateAfterPlanEnd_returns1159_andChangesNothing() throws Exception {
+            update(userA, planId, taskId, "\"2027-02-01\"")
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value(ErrorCode.STUDY_TASK_DATE_AFTER_PLAN_END.getCode()));
+            assertThat(daysOf(taskId)).containsExactly("2026-12-21", "2026-12-23");
+        }
+
+        @Test
+        void update_noDates_returns400() throws Exception {
+            update(userA, planId, taskId, "")
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errors.savedDates").value("STUDY_TASK_SAVED_DATE_BLANK"));
+        }
+
+        @Test
+        void update_planOfOtherUser_returnsPlanNotFound() throws Exception {
+            update(userB, planId, taskId, "\"2026-12-21\"")
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value(ErrorCode.STUDY_PLAN_NOT_FOUND.getCode()));
+        }
+
+        @Test
+        void update_taskNotInPlan_returnsTaskNotFound() throws Exception {
+            long planB = insertPlan(userB, "Của B", true, "2026-12-20T00:00:00Z");
+            update(userB, planB, taskId, "\"2026-12-21\"")
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value(ErrorCode.STUDY_TASK_NOT_FOUND.getCode()));
+            assertThat(daysOf(taskId)).hasSize(2);
+        }
+
+        @Test
+        void delete_removesTaskWithAllDays_andKeepsOthers() throws Exception {
+            mockMvc.perform(delete(URL, planId, taskId).with(as(userA))).andExpect(status().isNoContent());
+
+            assertThat(daysOf(taskId)).isEmpty();
+            assertThat(taskCount()).isEqualTo(1);
+            assertThat(daysOf(otherTaskId)).hasSize(1);
+        }
+
+        @Test
+        void delete_notOwnedOrNotInPlan_returns404() throws Exception {
+            mockMvc.perform(delete(URL, planId, taskId).with(as(userB)))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value(ErrorCode.STUDY_PLAN_NOT_FOUND.getCode()));
+            long planB = insertPlan(userB, "Của B", true, "2026-12-20T00:00:00Z");
+            mockMvc.perform(delete(URL, planB, taskId).with(as(userB)))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value(ErrorCode.STUDY_TASK_NOT_FOUND.getCode()));
+            assertThat(taskCount()).isEqualTo(2);
+        }
+
+        ResultActions update(long userId, long planId, long taskId, String dates) throws Exception {
+            return mockMvc.perform(put(URL, planId, taskId)
+                    .with(as(userId))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"title\": \"  Tên mới  \", \"durationMinutes\": 45, \"daysOfWeek\": [5, 1],"
+                            + " \"savedDates\": [" + dates + "]}"));
+        }
+    }
+
     // ===================== PUT /study-plans/{planId} =====================
 
     @Nested

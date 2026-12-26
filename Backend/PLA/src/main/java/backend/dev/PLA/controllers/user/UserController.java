@@ -1,5 +1,6 @@
 package backend.dev.PLA.controllers.user;
 
+import backend.dev.PLA.dto.request.auth.GoalRequest;
 import backend.dev.PLA.dto.request.auth.InformationUserRequest;
 import backend.dev.PLA.dto.request.flashcard.SignupRequest;
 import backend.dev.PLA.dto.response.ApiResponse;
@@ -39,6 +40,20 @@ public class UserController {
         userService.updateUser(userDetail.getId(), informationUserRequest);
         return ApiResponse.<Void>builder()
                 .message("update user detail successfully!")
+                .build();
+    }
+
+    @PutMapping("/me/goal")
+    @Operation(
+            summary = "đặt mục tiêu",
+            description = "Ghi đè điểm mục tiêu (0 - 10, bắt buộc) và hạn đạt (yyyy-MM-dd, null = không đặt hạn). Hạn mới"
+                    + " không được trước hôm nay (TARGET_DATE_IN_PAST 1164); giữ nguyên hạn cũ đã qua thì vẫn được."
+                    + " targetSetAt được đặt lại thành hôm nay khi điểm hoặc hạn thay đổi.")
+    public ApiResponse<UserResponse> updateGoal(
+            @AuthenticationPrincipal CustomUserDetail userDetail, @Valid @RequestBody GoalRequest request) {
+        return ApiResponse.<UserResponse>builder()
+                .message("update goal successfully!")
+                .data(userService.updateGoal(userDetail.getId(), request))
                 .build();
     }
 

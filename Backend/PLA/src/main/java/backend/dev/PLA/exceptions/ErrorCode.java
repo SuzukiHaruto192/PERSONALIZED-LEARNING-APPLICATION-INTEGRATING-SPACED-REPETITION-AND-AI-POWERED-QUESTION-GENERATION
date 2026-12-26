@@ -227,6 +227,11 @@ public enum ErrorCode {
     STUDY_TASK_DAY_NOT_FOUND(1160, "Không tìm thấy ngày học của công việc", HttpStatus.NOT_FOUND),
     STUDY_PLAN_END_DATE_BEFORE_TASKS(
             1161, "Kế hoạch còn công việc sau ngày kết thúc mới, hãy xoá các ngày đó trước", HttpStatus.CONFLICT),
+    STUDY_TASK_NOT_FOUND(1162, "Không tìm thấy công việc trong kế hoạch", HttpStatus.NOT_FOUND),
+
+    // Mục tiêu
+    TARGET_SCORE_BLANK(1163, "Điểm mục tiêu không được để trống", HttpStatus.BAD_REQUEST),
+    TARGET_DATE_IN_PAST(1164, "Hạn đạt mục tiêu không được trước hôm nay", HttpStatus.BAD_REQUEST),
     ;
 
     private final int code;

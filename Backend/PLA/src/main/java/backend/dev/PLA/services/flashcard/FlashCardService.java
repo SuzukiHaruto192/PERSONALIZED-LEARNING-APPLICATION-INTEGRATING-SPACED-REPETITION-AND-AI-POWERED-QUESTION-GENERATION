@@ -30,6 +30,7 @@ import backend.dev.PLA.repositories.user.UserRepository;
 import backend.dev.PLA.security.CustomUserDetail;
 import backend.dev.PLA.services.quiz.QuizAccessService;
 import backend.dev.PLA.services.repetition.SpacedRepetitionService;
+import backend.dev.PLA.services.user.StudyStatsService;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -60,6 +61,7 @@ public class FlashCardService {
     QuizAccessService quizAccessService;
     FlashCardStudySettings studySettings;
     Clock clock;
+    StudyStatsService studyStatsService;
 
     /** Mọi thẻ trong các deck của tôi (mỗi thẻ 1 lần), phân trang, thẻ tạo sau đứng trước. */
     @Transactional(readOnly = true)
@@ -175,6 +177,7 @@ public class FlashCardService {
         detail.setFsrsState(spacedRepetitionService.nextState(detail.getFsrsState(), request.getRating()));
 
         detail = flashCardDetailRepository.save(detail);
+        studyStatsService.onFlashCardReviewed(userDetail.getId());
         return flashCardMapper.detailToResponse(detail, LocalDate.now(clock));
     }
 

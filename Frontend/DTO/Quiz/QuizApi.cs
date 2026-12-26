@@ -67,8 +67,11 @@ namespace Frontend.DTO.Quiz
         public static Task<APIResponse<QuizAttemptHistoryDto>> GetQuizAttemptsAsync(long quizId)
             => APIClient.GetAsync<QuizAttemptHistoryDto>($"/api/v1/quizzes/{quizId}/attempts");
 
-        public static Task<APIResponse<PageDto<DueTopicDto>>> GetDueTopicsAsync()
-            => APIClient.GetAsync<PageDto<DueTopicDto>>("/api/v1/progress/due?size=3");
+        public static Task<APIResponse<PageDto<DueTopicDto>>> GetDueTopicsAsync(int size = 3)
+            => APIClient.GetAsync<PageDto<DueTopicDto>>($"/api/v1/progress/due?size={size}");
+
+        // Số chủ đề đến hạn tối đa backend trả về trong một trang
+        public const int MaxDuePageSize = 100;
 
         // Số ngày tối đa giữa startDate và endDate mà backend chấp nhận (@CheckDateSchedule maxDays)
         public const int MaxScheduleRangeDays = 8;

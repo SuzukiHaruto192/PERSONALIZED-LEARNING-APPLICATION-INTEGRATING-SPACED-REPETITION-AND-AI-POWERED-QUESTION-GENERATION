@@ -36,7 +36,7 @@ namespace Frontend.ViewModel
 
         // Tab Thống kê: các lượt trong 90 ngày gần nhất, lọc 7/30/90 ngay trên máy
         private List<TestResult> _statsResults = new();
-        // Tab Lịch sử: tải dần từng trang
+        // Tab Lịch sử: chỉ bài đã nộp, tải dần từng trang (bài làm dở nằm ở Quiz của tôi)
         private readonly ObservableCollection<TestResult> _allResults = new();
         private int _nextHistoryPage;
 
@@ -73,16 +73,6 @@ namespace Frontend.ViewModel
         public bool IsOpeningDetail { get => _isOpeningDetail; private set => SetProperty(ref _isOpeningDetail, value); }
 
         public ICommand OpenDetailCommand { get; }      // tham số: TestResult
-
-        // Lượt đang làm dở: hiện đầu tab Lịch sử, bấm "Làm tiếp" để mở lại đúng lượt đó
-        private List<InProgressAttempt> _allInProgress = new();
-        public ObservableCollection<InProgressAttempt> InProgress { get; } = new();
-
-        private bool _hasInProgress;
-        public bool HasInProgress { get => _hasInProgress; private set => SetProperty(ref _hasInProgress, value); }
-
-        public ICommand ContinueAttemptCommand { get; }     // tham số: InProgressAttempt
-        public event Action<long>? ContinueQuizRequested;   // quizId
 
         // MainWindow chuyển sang trang Học với AI để làm lại / tạo đề mới
         public event Action<QuizDto>? RetryQuizRequested;
@@ -212,7 +202,6 @@ namespace Frontend.ViewModel
                 {
                     HistoryView.Refresh();
                     UpdateHistoryCount();
-                    RefreshInProgress();
                 }
             }
         }
@@ -250,7 +239,6 @@ namespace Frontend.ViewModel
                                                       _ => HasMoreHistory && !IsLoadingMore && !IsLoading);
             OpenDetailCommand = new RelayCommand(async p => { if (p is TestResult r) await OpenDetailAsync(r); },
                                                  _ => !IsOpeningDetail);
-            ContinueAttemptCommand = new RelayCommand(p => { if (p is InProgressAttempt a) ContinueQuizRequested?.Invoke(a.QuizId); });
 
             RefreshStatistics();
             UpdateHistoryCount();
@@ -435,8 +423,7 @@ namespace Frontend.ViewModel
             {
                 var recentTask = QuizApi.GetRecentAttemptsAsync(RecentDays);
                 var pageTask = QuizApi.GetAttemptsAsync(0, HistoryPageSize);
-                var inProgressTask = QuizApi.GetInProgressAttemptsAsync();
-                await Task.WhenAll(recentTask, pageTask, inProgressTask);
+                await Task.WhenAll(recentTask, pageTask);
                 var recent = recentTask.Result;
                 var page = pageTask.Result;
 
@@ -455,30 +442,14 @@ namespace Frontend.ViewModel
                 _nextHistoryPage = 1;
                 HasMoreHistory = (page.Data?.Content.Count ?? 0) == HistoryPageSize && _allResults.Count < HistoryTotal;
 
-                // Lỗi riêng phần làm dở thì bỏ qua, không chặn cả trang
-                var inProgress = inProgressTask.Result;
-                _allInProgress = inProgress.IsSuccess
-                    ? (inProgress.Data ?? new()).Select(AttemptMapper.ToInProgress).OfType<InProgressAttempt>().ToList()
-                    : new();
-
                 RefreshStatistics();
                 UpdateHistoryCount();
-                RefreshInProgress();
             }
             finally
             {
                 IsLoading = false;
                 CommandManager.InvalidateRequerySuggested();
             }
-        }
-
-        // Lọc theo kỹ năng giống danh sách lịch sử
-        private void RefreshInProgress()
-        {
-            InProgress.Clear();
-            foreach (var a in _allInProgress.Where(a => SelectedHistoryFilter.Type == null || a.Type == SelectedHistoryFilter.Type))
-                InProgress.Add(a);
-            HasInProgress = InProgress.Count > 0;
         }
 
         private async Task LoadMoreHistoryAsync()

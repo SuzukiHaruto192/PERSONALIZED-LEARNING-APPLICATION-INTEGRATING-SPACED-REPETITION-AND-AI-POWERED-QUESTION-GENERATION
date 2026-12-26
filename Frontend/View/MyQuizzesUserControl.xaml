@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:local="clr-namespace:Frontend.View"
              mc:Ignorable="d"
              d:DesignHeight="720" d:DesignWidth="1200"
              Background="#EEF3FB"
@@ -13,6 +14,8 @@
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="Styles/QuizStyles.xaml"/>
             </ResourceDictionary.MergedDictionaries>
+
+            <local:TestTypeToIconConverter x:Key="TypeToIcon"/>
 
             <!-- Nhãn trạng thái: màu theo Status -->
             <Style x:Key="StatusBadge" TargetType="Border">
@@ -165,6 +168,56 @@
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,8,0"
                               Visibility="{Binding IsEmpty, Converter={StaticResource InvBoolToVis}}">
                     <StackPanel>
+                        <!-- Đang làm dở: thoát giữa chừng, nháp còn trên máy chủ -->
+                        <Border Background="#FFF8E6" BorderBrush="#F6DFA6" BorderThickness="1" CornerRadius="14" Padding="18,14,18,10" Margin="0,0,0,18"
+                                Visibility="{Binding HasInProgress, Converter={StaticResource BoolToVis}}">
+                            <StackPanel>
+                                <TextBlock Text="{Binding InProgressTitle}" FontSize="16" FontWeight="Bold" Foreground="#8A5A00"/>
+                                <TextBlock Text="Câu trả lời đã được lưu nháp. Bài làm dở quá 7 ngày sẽ bị xoá tự động." FontSize="12.5"
+                                           Foreground="#8A5A00" TextWrapping="Wrap" Margin="0,2,0,12"/>
+                                <ItemsControl ItemsSource="{Binding InProgress}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Background="White" CornerRadius="12" Padding="14,10" Margin="0,0,0,8">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="180"/>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <Border Width="46" Height="46" CornerRadius="12" Background="{StaticResource SoftBg}">
+                                                        <TextBlock Text="{Binding Type, Converter={StaticResource TypeToIcon}}" FontSize="20"
+                                                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                    </Border>
+                                                    <StackPanel Grid.Column="1" Margin="14,0,16,0" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding QuizTitle}" ToolTip="{Binding QuizTitle}" FontSize="15.5" FontWeight="SemiBold"
+                                                                   Foreground="{StaticResource PrimaryDark}" TextTrimming="CharacterEllipsis"/>
+                                                        <TextBlock Style="{StaticResource MutedText}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap">
+                                                            <Run Text="{Binding Topic, Mode=OneWay}"/><Run Text="  ·  "/><Run Text="{Binding StartedText, Mode=OneWay}"/>
+                                                        </TextBlock>
+                                                    </StackPanel>
+                                                    <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="0,0,20,0">
+                                                        <TextBlock FontSize="12.5" Foreground="{StaticResource PrimaryDark}">
+                                                            <Run Text="Đã làm"/> <Run Text="{Binding ProgressText, Mode=OneWay}" FontWeight="Bold"/>
+                                                        </TextBlock>
+                                                        <ProgressBar Height="6" Minimum="0" Maximum="100" Margin="0,6,0,0" Value="{Binding ProgressValue, Mode=OneWay}"
+                                                                     Foreground="#F5A623" Background="#F1E6C8" BorderThickness="0"/>
+                                                    </StackPanel>
+                                                    <Button Grid.Column="3" Style="{StaticResource PrimaryButton}" Height="38" FontSize="13.5" Padding="18,0"
+                                                            Content="Làm tiếp" VerticalAlignment="Center" ToolTip="Mở lại bài làm, khôi phục các câu đã trả lời"
+                                                            Command="{Binding DataContext.ContinueCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                            CommandParameter="{Binding}"/>
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+                        <TextBlock Text="Các đề khác" FontSize="16" FontWeight="Bold" Foreground="{StaticResource PrimaryDark}" Margin="2,0,0,10"
+                                   Visibility="{Binding ShowQuizHeader, Converter={StaticResource BoolToVis}}"/>
+
                         <ItemsControl ItemsSource="{Binding Quizzes}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>

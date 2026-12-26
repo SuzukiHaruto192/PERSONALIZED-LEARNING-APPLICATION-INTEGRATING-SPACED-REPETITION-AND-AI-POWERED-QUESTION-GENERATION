@@ -11,6 +11,7 @@ namespace Frontend.ViewModel.LearnWithAI
         public long Id { get; }
         public string Name { get; }
         public string NameEn { get; }
+        public string? Description { get; }
         public string? Level { get; }
         public bool HasLevel => !string.IsNullOrWhiteSpace(Level);
         public bool HasNameEn => !string.IsNullOrWhiteSpace(NameEn) && NameEn != Name;
@@ -22,6 +23,7 @@ namespace Frontend.ViewModel.LearnWithAI
             Id = dto.Id;
             Name = string.IsNullOrWhiteSpace(dto.NameVi) ? dto.NameEn : dto.NameVi;
             NameEn = dto.NameEn;
+            Description = dto.Description;
             Level = dto.Level;
         }
 
@@ -94,6 +96,7 @@ namespace Frontend.ViewModel.LearnWithAI
 
         public ICommand SelectTopicCommand { get; }
         public ICommand SelectGroupCommand { get; }
+        public ICommand UseSuggestionCommand { get; }       // tham số: TopicOption
         public ICommand StartCommand { get; }
         public ICommand CancelWaitCommand { get; }
 
@@ -142,6 +145,7 @@ namespace Frontend.ViewModel.LearnWithAI
             UpdateAutoTitle();
 
             SelectTopicCommand = new RelayCommand(p => { if (p is TopicOption t) SelectTopic(t); });
+            UseSuggestionCommand = new RelayCommand(p => { if (p is TopicOption t) SelectTopicById(t.Id); });
             SelectGroupCommand = new RelayCommand(p => { if (p is TopicGroupOption g) SelectedGroup = g; });
             StartCommand = new RelayCommand(async _ => await ExecuteStart(), _ => !IsGenerating && !_isBusyElsewhere());
             CancelWaitCommand = new RelayCommand(_ => onCancelWait());
@@ -238,8 +242,27 @@ namespace Frontend.ViewModel.LearnWithAI
                 {
                     if (!string.IsNullOrWhiteSpace(value)) SelectedTopic = null;
                     OnTopicChanged();
+                    RefreshSuggestions();
                 }
             }
+        }
+
+        // Lịch ôn lưu theo mã chủ đề nên chủ đề tự nhập không có lịch ôn: báo trước và gợi ý chủ đề có sẵn gần giống
+        public bool HasCustomTopic => !string.IsNullOrWhiteSpace(CustomTopic);
+        public ObservableCollection<TopicOption> SuggestedTopics { get; } = new();
+        public bool HasSuggestions => SuggestedTopics.Count > 0;
+
+        private void RefreshSuggestions()
+        {
+            var found = TopicSuggester.Find(CustomTopic, TopicGroups.SelectMany(g => g.Topics));
+            // Gõ thêm mà gợi ý không đổi thì để nguyên, tránh nhấp nháy
+            if (!found.SequenceEqual(SuggestedTopics))
+            {
+                SuggestedTopics.Clear();
+                foreach (var topic in found) SuggestedTopics.Add(topic);
+            }
+            OnPropertyChanged(nameof(HasCustomTopic));
+            OnPropertyChanged(nameof(HasSuggestions));
         }
 
         private FormatOption? _selectedFormat;

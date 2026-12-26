@@ -279,6 +279,34 @@
                             </Grid>
                             <TextBlock Text="{Binding TopicError}" Style="{StaticResource ErrorText}"/>
 
+                            <!-- Tự nhập: không có lịch ôn, gợi ý chủ đề có sẵn gần giống -->
+                            <Border Background="#FFF8E6" BorderBrush="#F6DFA6" BorderThickness="1" CornerRadius="10" Padding="14,10"
+                                    Margin="0,8,0,0" MaxWidth="620" HorizontalAlignment="Left"
+                                    Visibility="{Binding HasCustomTopic, Converter={StaticResource BoolToVis}}">
+                                <StackPanel>
+                                    <TextBlock Text="Chủ đề tự nhập sẽ không có lịch ôn: hệ thống không nhắc bạn ôn lại sau khi làm bài."
+                                               FontSize="12.5" Foreground="#8A5A00" TextWrapping="Wrap"/>
+                                    <StackPanel Visibility="{Binding HasSuggestions, Converter={StaticResource BoolToVis}}">
+                                        <TextBlock Text="Chủ đề có sẵn gần giống, có lịch ôn. Bấm để chọn:" FontSize="12.5" FontWeight="SemiBold"
+                                                   Foreground="#8A5A00" TextWrapping="Wrap" Margin="0,8,0,8"/>
+                                        <ItemsControl ItemsSource="{Binding SuggestedTopics}">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <WrapPanel/>
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Button Style="{StaticResource TopicChip}" Content="{Binding Name}" ToolTip="{Binding ToolTip}"
+                                                            Command="{Binding DataContext.UseSuggestionCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                            CommandParameter="{Binding}"/>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+
                             <!-- Dạng bài (Listening / Reading) -->
                             <StackPanel Visibility="{Binding HasFormats, Converter={StaticResource BoolToVis}}">
                                 <TextBlock Text="Hình thức" Margin="0,22,0,10" Style="{StaticResource FieldLabel}"/>

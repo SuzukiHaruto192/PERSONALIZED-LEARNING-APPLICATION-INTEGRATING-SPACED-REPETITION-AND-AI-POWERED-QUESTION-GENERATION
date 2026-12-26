@@ -147,7 +147,7 @@ namespace Frontend.ViewModel.LearnWithAI
             await LoadDueAsync();
         }
 
-        // Làm tiếp một lượt dở dang (mở từ Thống kê → Lịch sử làm bài): backend trả lại đúng lượt đó kèm nháp
+        // Làm tiếp một lượt dở dang (mở từ Quiz của tôi): backend trả lại đúng lượt đó kèm nháp
         public async Task ContinueQuizAsync(long quizId)
         {
             var detail = await QuizApi.GetQuizAsync(quizId);
@@ -300,7 +300,7 @@ namespace Frontend.ViewModel.LearnWithAI
             Screen = new QuizSessionViewModel(quiz, attempt.Data, OnSubmittedAsync, onExit: () =>
             {
                 BackToSetup();
-                Notice = $"Đã lưu nháp bài \"{quiz.Title}\". Bạn làm tiếp ở Thống kê kết quả → Lịch sử làm bài → Đang làm dở.";
+                Notice = $"Đã lưu nháp bài \"{quiz.Title}\". Bạn làm tiếp ở Quiz của tôi → Đang làm dở.";
             });
             return null;
         }

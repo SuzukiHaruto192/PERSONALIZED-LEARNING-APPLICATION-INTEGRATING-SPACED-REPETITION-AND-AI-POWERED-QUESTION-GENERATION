@@ -2,6 +2,7 @@ package backend.dev.PLA.dto.response.user;
 
 import backend.dev.PLA.enums.Role;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -18,6 +19,8 @@ public class UserResponse {
     private String phoneNumber;
     private BigDecimal currentScore;
     private BigDecimal targetScore;
+    private LocalDate targetDate;
+    private LocalDate targetSetAt;
     private String avatarUrl;
     private Role role;
 }

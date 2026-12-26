@@ -1,4 +1,4 @@
-package backend.dev.PLA.services.ai;
+package backend.dev.PLA.services.ai.grading;
 
 import static backend.dev.PLA.services.ai.AiQuizRules.MAX_ATTEMPTS;
 
@@ -7,6 +7,8 @@ import backend.dev.PLA.dto.ai.EssayFeedback;
 import backend.dev.PLA.dto.ai.EssayGradingInput;
 import backend.dev.PLA.exceptions.AppException;
 import backend.dev.PLA.exceptions.ErrorCode;
+import backend.dev.PLA.services.ai.AiQuizRules;
+import backend.dev.PLA.services.ai.GeminiCaller;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;

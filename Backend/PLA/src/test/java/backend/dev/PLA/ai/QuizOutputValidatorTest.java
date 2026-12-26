@@ -7,7 +7,7 @@ import backend.dev.PLA.dto.ai.GeneratedQuiz;
 import backend.dev.PLA.enums.QuestionType;
 import backend.dev.PLA.exceptions.AiOutputInvalidException;
 import backend.dev.PLA.services.ai.AiQuizRules;
-import backend.dev.PLA.services.ai.QuizOutputValidator;
+import backend.dev.PLA.services.ai.generation.QuizOutputValidator;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;

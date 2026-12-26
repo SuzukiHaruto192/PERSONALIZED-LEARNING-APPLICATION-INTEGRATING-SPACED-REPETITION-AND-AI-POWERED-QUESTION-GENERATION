@@ -1,4 +1,4 @@
-package backend.dev.PLA.services.ai;
+package backend.dev.PLA.services.ai.generation;
 
 import static backend.dev.PLA.services.ai.AiQuizRules.*;
 
@@ -7,6 +7,7 @@ import backend.dev.PLA.dto.ai.GeneratedQuiz;
 import backend.dev.PLA.exceptions.AiOutputInvalidException;
 import backend.dev.PLA.exceptions.AppException;
 import backend.dev.PLA.exceptions.ErrorCode;
+import backend.dev.PLA.services.ai.GeminiCaller;
 import backend.dev.PLA.services.tts.QuizAudioService;
 import java.util.ArrayList;
 import java.util.List;

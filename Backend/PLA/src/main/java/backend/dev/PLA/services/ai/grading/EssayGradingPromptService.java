@@ -1,7 +1,8 @@
-package backend.dev.PLA.services.ai;
+package backend.dev.PLA.services.ai.grading;
 
 import backend.dev.PLA.dto.ai.EssayFeedback;
 import backend.dev.PLA.dto.ai.EssayGradingInput;
+import backend.dev.PLA.services.ai.AiQuizRules;
 import java.util.List;
 import org.springframework.ai.converter.BeanOutputConverter;
 import org.springframework.stereotype.Service;
@@ -88,7 +89,7 @@ public class EssayGradingPromptService {
         sb.append('<')
                 .append(name)
                 .append('>')
-                .append(QuizPromptService.sanitize(value, ESSAY_MAX_LENGTH))
+                .append(AiQuizRules.sanitize(value, ESSAY_MAX_LENGTH))
                 .append("</")
                 .append(name)
                 .append(">\n");

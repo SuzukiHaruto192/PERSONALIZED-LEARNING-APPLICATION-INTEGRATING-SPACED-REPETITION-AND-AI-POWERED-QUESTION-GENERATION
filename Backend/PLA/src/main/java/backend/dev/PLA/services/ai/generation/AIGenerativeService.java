@@ -1,4 +1,4 @@
-package backend.dev.PLA.services.ai;
+package backend.dev.PLA.services.ai.generation;
 
 import backend.dev.PLA.dto.ai.QuizPromptInput;
 import backend.dev.PLA.dto.request.Quiz.QuizRequest;
@@ -16,6 +16,7 @@ import backend.dev.PLA.repositories.quiz.SkillRepository;
 import backend.dev.PLA.repositories.quiz.TopicRepository;
 import backend.dev.PLA.repositories.quiz.UserTopicProgressRepository;
 import backend.dev.PLA.repositories.user.UserRepository;
+import backend.dev.PLA.services.ai.AiQuizRules;
 import backend.dev.PLA.services.quiz.QuizService;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;

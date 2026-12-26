@@ -13,7 +13,7 @@ import org.springframework.ai.chat.messages.Message;
 
 /** Gọi Gemini có thử lại khi quá tải (5xx) hoặc hết quota (429), dùng chung cho worker sinh quiz và chấm bài viết. */
 @Slf4j
-abstract class GeminiCaller {
+public abstract class GeminiCaller {
     /**
      * Thời gian chờ trước mỗi lần gọi lại khi Gemini báo lỗi 5xx (vd 503 "model is currently experiencing high
      * demand"). Lỗi quá tải thường hết sau vài giây nên thử lại tối đa 3 lần, tổng chờ 17 giây.
@@ -101,7 +101,7 @@ abstract class GeminiCaller {
     }
 
     /** Có ServerException (HTTP 5xx) của SDK google-genai trong chuỗi cause hay không. */
-    static boolean isServerError(Throwable e) {
+    public static boolean isServerError(Throwable e) {
         for (Throwable t = e; t != null; t = t.getCause() == t ? null : t.getCause()) {
             if (t instanceof ServerException) {
                 return true;

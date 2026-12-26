@@ -7,9 +7,13 @@ namespace Frontend.ViewModel.StudyPlans
     {
         public StudyPlan Model { get; private set; }
 
-        public StudyPlanItemViewModel(StudyPlan model)
+        private readonly Action<StudyPlanItemViewModel, bool> _onSetActive;
+
+        // onSetActive: người dùng gạt công tắc "Đang áp dụng", StudyPlanViewModel gọi API rồi cập nhật Model
+        public StudyPlanItemViewModel(StudyPlan model, Action<StudyPlanItemViewModel, bool> onSetActive)
         {
             Model = model;
+            _onSetActive = onSetActive;
         }
 
         // Thay bằng dữ liệu mới tải về mà vẫn giữ dòng đang chọn
@@ -28,8 +32,19 @@ namespace Frontend.ViewModel.StudyPlans
             ? $"Đã kết thúc ngày {StudyDays.FormatDate(Model.EndDate, "dd/MM/yyyy")}"
             : $"Kết thúc ngày {StudyDays.FormatDate(Model.EndDate, "dd/MM/yyyy")}";
 
-        // Bật / tắt trong hộp thoại sửa lịch học
-        public bool IsActive => Model.IsActive;
+        public bool IsActive
+        {
+            get => Model.IsActive;
+            set
+            {
+                if (value != Model.IsActive) _onSetActive(this, value);
+                OnPropertyChanged();
+            }
+        }
+
+        // Đang lưu công tắc: khoá lại để không gửi hai lần
+        private bool _isSavingActive;
+        public bool IsSavingActive { get => _isSavingActive; set => SetProperty(ref _isSavingActive, value); }
 
         public string StatusText => IsActive ? "Đang áp dụng" : "Tạm dừng";
 

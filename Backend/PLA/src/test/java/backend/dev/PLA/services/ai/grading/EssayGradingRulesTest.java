@@ -1,4 +1,4 @@
-package backend.dev.PLA.services.ai;
+package backend.dev.PLA.services.ai.grading;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

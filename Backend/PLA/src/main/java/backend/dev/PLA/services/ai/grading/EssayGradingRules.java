@@ -1,7 +1,8 @@
-package backend.dev.PLA.services.ai;
+package backend.dev.PLA.services.ai.grading;
 
 import backend.dev.PLA.dto.ai.EssayFeedback;
 import backend.dev.PLA.dto.ai.EssayFeedback.Criterion;
+import backend.dev.PLA.services.ai.AiQuizRules;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;

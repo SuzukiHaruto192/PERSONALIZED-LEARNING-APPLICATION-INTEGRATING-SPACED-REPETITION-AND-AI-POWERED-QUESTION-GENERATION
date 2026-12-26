@@ -9,10 +9,10 @@ import static org.mockito.Mockito.when;
 
 import backend.dev.PLA.dto.ai.EssayFeedback;
 import backend.dev.PLA.dto.ai.EssayGradingInput;
-import backend.dev.PLA.services.ai.EssayGradingPromptService;
-import backend.dev.PLA.services.ai.EssayGradingRules;
-import backend.dev.PLA.services.ai.EssayGradingService;
-import backend.dev.PLA.services.ai.EssayGradingWorker;
+import backend.dev.PLA.services.ai.grading.EssayGradingPromptService;
+import backend.dev.PLA.services.ai.grading.EssayGradingRules;
+import backend.dev.PLA.services.ai.grading.EssayGradingService;
+import backend.dev.PLA.services.ai.grading.EssayGradingWorker;
 import com.google.genai.Client;
 import java.util.Map;
 import java.util.Optional;

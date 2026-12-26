@@ -125,6 +125,41 @@ public class ScheduleController {
         return ResponseEntity.noContent().build();
     }
 
+    @PutMapping("/{planId}/tasks/{taskId}")
+    @Operation(
+            summary = "Sửa công việc trong kế hoạch học",
+            description = "Ghi đè title, durationMinutes, daysOfWeek và savedDates; ràng buộc dữ liệu giống lúc thêm."
+                    + " savedDates là TOÀN BỘ ngày học sau khi sửa: ngày đã có thì giữ trạng thái hoàn thành, ngày"
+                    + " không gửi lên thì bị xoá, ngày mới thì chưa hoàn thành. Muốn giữ lịch sử thì phải gửi kèm cả"
+                    + " các ngày đã qua. Kế hoạch không có hoặc của người khác → STUDY_PLAN_NOT_FOUND 1153; công việc"
+                    + " không thuộc kế hoạch → STUDY_TASK_NOT_FOUND 1162; có ngày sau end_date →"
+                    + " STUDY_TASK_DATE_AFTER_PLAN_END 1159. Sai dữ liệu → 1006 với errors theo từng trường.")
+    public ResponseEntity<ApiResponse<StudyTaskResponse>> updateTask(
+            @AuthenticationPrincipal CustomUserDetail userDetail,
+            @PathVariable Long planId,
+            @PathVariable Long taskId,
+            @Valid @RequestBody StudyTaskRequest request) {
+        return ResponseEntity.ok(ApiResponse.<StudyTaskResponse>builder()
+                .message("Study task updated successfully!")
+                .data(scheduleService.updateTask(userDetail.getId(), planId, taskId, request))
+                .build());
+    }
+
+    @DeleteMapping("/{planId}/tasks/{taskId}")
+    @Operation(
+            summary = "Xoá công việc",
+            description = "Xoá hẳn công việc kèm mọi ngày học, không khôi phục được. Chỉ xoá một ngày thì dùng"
+                    + " DELETE /study-plans/{planId}/tasks/{taskId}/days/{date}. Thành công → 204, không có body. Kế"
+                    + " hoạch không có hoặc của người khác → STUDY_PLAN_NOT_FOUND 1153; công việc không thuộc kế"
+                    + " hoạch → STUDY_TASK_NOT_FOUND 1162.")
+    public ResponseEntity<Void> deleteTask(
+            @AuthenticationPrincipal CustomUserDetail userDetail,
+            @PathVariable Long planId,
+            @PathVariable Long taskId) {
+        scheduleService.deleteTask(userDetail.getId(), planId, taskId);
+        return ResponseEntity.noContent().build();
+    }
+
     @PatchMapping("/tasks/{taskId}/days/{date}/toggle")
     @Operation(
             summary = "Bật/tắt hoàn thành công việc trong một ngày",

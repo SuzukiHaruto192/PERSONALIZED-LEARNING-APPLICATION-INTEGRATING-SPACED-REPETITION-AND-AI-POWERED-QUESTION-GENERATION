@@ -17,7 +17,7 @@ import backend.dev.PLA.entities.quiz.QuizAttempt;
 import backend.dev.PLA.entities.quiz.Skill;
 import backend.dev.PLA.entities.quiz.Topic;
 import backend.dev.PLA.enums.GradingStatus;
-import backend.dev.PLA.services.ai.EssayGradingRules;
+import backend.dev.PLA.services.ai.grading.EssayGradingRules;
 import backend.dev.PLA.services.quiz.TopicProgressService;
 import java.math.BigDecimal;
 import java.util.HashMap;

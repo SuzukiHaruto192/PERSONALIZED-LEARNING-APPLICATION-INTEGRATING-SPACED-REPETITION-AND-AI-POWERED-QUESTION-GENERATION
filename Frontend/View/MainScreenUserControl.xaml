@@ -12,42 +12,184 @@
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVis"/>
         <local:InverseBoolToVisibilityConverter x:Key="InvBoolToVis"/>
-        <!-- Tiêu đề mỗi thẻ -->
+        <local:InverseBoolConverter x:Key="InvBool"/>
+        <local:ProgressToArcConverter x:Key="ToArc"/>
+        <local:GradientConverter x:Key="ToGradient"/>
+
+        <!-- Tiêu đề khối phụ -->
         <Style x:Key="SectionTitle" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="18"/>
+            <Setter Property="FontSize" Value="17"/>
             <Setter Property="FontWeight" Value="Bold"/>
             <Setter Property="Foreground" Value="{StaticResource PrimaryDark}"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
 
-
-        <!-- Nhãn nhỏ dạng viên thuốc -->
-        <Style x:Key="Chip" TargetType="Border">
-            <Setter Property="CornerRadius" Value="10"/>
-            <Setter Property="Padding" Value="10,3"/>
-            <Setter Property="Background" Value="#FFF4D6"/>
+        <!-- Một dòng trong danh sách -->
+        <Style x:Key="ListRow" TargetType="Border">
+            <Setter Property="Background" Value="White"/>
+            <Setter Property="CornerRadius" Value="12"/>
+            <Setter Property="BorderBrush" Value="{StaticResource LineColor}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="12,9"/>
+            <Setter Property="Margin" Value="0,0,0,8"/>
+        </Style>
+        <Style x:Key="GroupLabel" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="13.5"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Foreground" Value="{StaticResource PrimaryDark}"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
 
-        <!-- Thanh tiến độ bo tròn -->
-        <Style x:Key="RoundProgress" TargetType="ProgressBar">
-            <Setter Property="Height" Value="10"/>
-            <Setter Property="Minimum" Value="0"/>
-            <Setter Property="Maximum" Value="100"/>
+        <!-- Ô biểu tượng vuông ở đầu mỗi dòng -->
+        <Style x:Key="IconBox" TargetType="Border">
+            <Setter Property="Width" Value="36"/>
+            <Setter Property="Height" Value="36"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Margin" Value="0,0,14,0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="Glyph" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="Segoe MDL2 Assets"/>
+            <Setter Property="FontSize" Value="17"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="RowTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{StaticResource PrimaryDark}"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        </Style>
+        <Style x:Key="RowDetail" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="Foreground" Value="{StaticResource TextMuted}"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+            <Setter Property="Margin" Value="0,2,0,0"/>
+        </Style>
+        <Style x:Key="ErrorLine" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="Foreground" Value="#D32F2F"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Margin" Value="0,8,0,0"/>
+        </Style>
+
+        <!-- Nút vàng: chỉ dùng cho "Bắt đầu học" -->
+        <Style x:Key="StartButton" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Foreground" Value="{StaticResource PrimaryDark}"/>
             <Setter Property="Template">
                 <Setter.Value>
-                    <ControlTemplate TargetType="ProgressBar">
-                        <Grid>
-                            <Border x:Name="PART_Track" CornerRadius="5" Background="#E3EAF6"/>
-                            <Border x:Name="PART_Indicator" CornerRadius="5" HorizontalAlignment="Left">
-                                <Border.Background>
-                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                                        <GradientStop Color="#0B3A82" Offset="0"/>
-                                        <GradientStop Color="#1E88E5" Offset="1"/>
-                                    </LinearGradientBrush>
-                                </Border.Background>
-                            </Border>
-                        </Grid>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="bd" Background="{StaticResource GoldGradient}" CornerRadius="10" Padding="24,11">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bd" Property="Opacity" Value="0.88"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Nút / link trên nền xanh đậm của thẻ Mục tiêu -->
+        <Style x:Key="OnDarkButton" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="bd" Background="#1AFFFFFF" BorderBrush="#66FFFFFF" BorderThickness="1" CornerRadius="8" Padding="12,5">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="#33FFFFFF"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="bd" Property="Opacity" Value="0.5"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Nút phụ có viền và mũi tên: dẫn sang trang khác -->
+        <Style x:Key="GoButton" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="#1D5FD1"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="bd" Background="#EAF1FD" BorderBrush="#A9C4F2" BorderThickness="1" CornerRadius="9" Padding="12,6">
+                            <StackPanel Orientation="Horizontal">
+                                <ContentPresenter VerticalAlignment="Center"/>
+                                <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE76C;" FontSize="10" Margin="8,1,0,0" VerticalAlignment="Center"
+                                           Foreground="{TemplateBinding Foreground}"/>
+                            </StackPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="#D6E4FB"/>
+                                <Setter TargetName="bd" Property="BorderBrush" Value="#1D5FD1"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Nút hành động trên từng dòng: xanh dương tươi; quá hạn thì đỏ -->
+        <Style x:Key="ActionButton" TargetType="Button">
+            <Setter Property="Background" Value="{StaticResource BlueGradient}"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="MinWidth" Value="104"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="bd" Background="{TemplateBinding Background}" CornerRadius="9" Padding="14,8">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bd" Property="Opacity" Value="0.85"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Cả thẻ kết quả là một nút -->
+        <Style x:Key="ResultCardButton" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="ToolTip" Value="Xem đáp án và giải thích từng câu"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="bd" Background="White" CornerRadius="12" BorderBrush="{StaticResource LineColor}" BorderThickness="1">
+                            <ContentPresenter/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bd" Property="BorderBrush" Value="#1D5FD1"/>
+                                <Setter TargetName="bd" Property="Background" Value="{StaticResource SoftBg}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
@@ -57,7 +199,7 @@
             <Setter Property="Background" Value="#E6EEFB"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="FontSize" Value="12"/>
-            <Setter Property="Padding" Value="10,3"/>
+            <Setter Property="Padding" Value="14,7"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Foreground" Value="{StaticResource PrimaryMid}"/>
             <Setter Property="Template">
@@ -69,8 +211,7 @@
 
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="bd" Property="Background" Value="{StaticResource BackgroundColor}"/>
-                                <Setter Property="Foreground" Value="#0B3A82"/>
+                                <Setter TargetName="bd" Property="Opacity" Value="0.8"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -79,372 +220,356 @@
         </Style>
     </UserControl.Resources>
 
+    <Grid>
     <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <Grid Margin="14">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/>
-            </Grid.RowDefinitions>
+        <StackPanel Margin="14,0,14,6" MaxWidth="1400">
 
-            <Grid Grid.Row="0">
+            <!-- ===== LỜI CHÀO + SỐ LIỆU ===== -->
+            <TextBlock Text="{Binding Greeting}" FontSize="26" FontWeight="Bold" Foreground="{StaticResource PrimaryDark}"/>
+            <TextBlock Text="{Binding StatsLine}" FontSize="13.5" Foreground="{StaticResource TextMuted}" Margin="0,2,0,12"
+                       ToolTip="Ngày học: ngày có nộp bài, ôn flashcard hoặc hoàn thành việc trong lịch học. Buổi học: bài đã nộp của các đề do AI tạo."/>
+
+            <Grid>
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="5*"/>
-                    <ColumnDefinition Width="7*"/>
+                    <ColumnDefinition Width="1.65*"/>
+                    <ColumnDefinition Width="20"/>
+                    <ColumnDefinition Width="*" MinWidth="330"/>
                 </Grid.ColumnDefinitions>
 
-                <!-- THẺ MỤC TIÊU -->
-                <Border Grid.Column="0" Style="{StaticResource GeneralBorder}">
-                    <StackPanel>
-                        <!-- Tiêu đề -->
-                        <DockPanel>
-                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                                <Border Style="{StaticResource Chip}" Margin="0,0,10,0">
-                                    <TextBlock Text="{Binding Goal, FallbackValue=Listening}"
-                                           FontSize="12" FontWeight="SemiBold" Foreground="#8A6100"/>
-                                </Border>
-                                <Button Content="Đặt mục tiêu" Style="{StaticResource GeneralButton}">
-                                </Button>
-                            </StackPanel>
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="🎯" FontSize="18" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                <TextBlock Text="Mục tiêu" Style="{StaticResource SectionTitle}"/>
-                            </StackPanel>
-                        </DockPanel>
-
-                        <!-- Khối điểm mục tiêu nổi bật -->
-                        <Border CornerRadius="14" Padding="20,16" Margin="0,16,0,10">
-                            <Border.Background>
-                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                    <GradientStop Color="#061A45" Offset="0"/>
-                                    <GradientStop Color="#0B3A82" Offset="1"/>
-                                </LinearGradientBrush>
-                            </Border.Background>
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <StackPanel VerticalAlignment="Center">
-                                    <TextBlock Text="Điểm mục tiêu" FontSize="13" Foreground="#9FB4D6"/>
-                                    <TextBlock Text="{Binding TargetScore, FallbackValue=_._}"
-                                               FontSize="38" FontWeight="Bold" Foreground="White"/>
-                                </StackPanel>
-                                <TextBlock Grid.Column="1" Text="🏆" FontSize="40"
-                                           VerticalAlignment="Center" Opacity="0.9"/>
-                            </Grid>
-                        </Border>
-
-                        <!-- 3 ô thông số -->
-                        <UniformGrid Columns="3" Margin="-5,0">
-                            <Border Style="{StaticResource StatTile}">
-                                <StackPanel>
-                                    <TextBlock Text="⏳ Thời gian còn lại" Style="{StaticResource StatLabel}"/>
-                                    <TextBlock Text="{Binding DaysLeft, StringFormat={}{0} ngày, FallbackValue=__ ngày}"
-                                               Style="{StaticResource StatValue}"/>
-                                </StackPanel>
-                            </Border>
-                            <Border Style="{StaticResource StatTile}">
-                                <StackPanel>
-                                    <TextBlock Text="📅 Ngày đặt mục tiêu" Style="{StaticResource StatLabel}"/>
-                                    <TextBlock Text="{Binding GoalSetDate, StringFormat=dd/MM/yyyy, FallbackValue=_ _ /_ _ /_ _ _ _}"
-                                               Style="{StaticResource StatValue}" FontSize="16"/>
-                                </StackPanel>
-                            </Border>
-                            <Border Style="{StaticResource StatTile}">
-                                <StackPanel>
-                                    <TextBlock Text="⭐ Điểm hiện tại" Style="{StaticResource StatLabel}"/>
-                                    <TextBlock Text="{Binding CurrentScore, FallbackValue=+ __.__}"
-                                               Style="{StaticResource StatValue}"/>
-                                </StackPanel>
-                            </Border>
-                        </UniformGrid>
-
-                        <!-- Tiến độ -->
-                        <DockPanel Margin="0,16,0,6">
-                            <TextBlock DockPanel.Dock="Right"
-                                       Text="{Binding GoalProgress, StringFormat={}{0}%, FallbackValue=60%}"
-                                       FontWeight="Bold" Foreground="{StaticResource PrimaryMid}"/>
-                            <TextBlock Text="Tiến độ" FontSize="13" Foreground="{StaticResource TextMuted}"/>
-                        </DockPanel>
-                        <ProgressBar Style="{StaticResource RoundProgress}"
-                                     Value="{Binding GoalProgress, FallbackValue=60}"/>
-                    </StackPanel>
-                </Border>
-
-                <!--  THẺ LỊCH ÔN TẬP 7 NGÀY TỚI (GET /progress/schedule)  -->
-                <Border Grid.Column="1" Style="{StaticResource GeneralBorder}">
+                <!-- ===== HÔM NAY: khối chính của trang ===== -->
+                <Border Grid.Column="0" Style="{StaticResource GeneralBorder}" Margin="0" Padding="26,22">
                     <StackPanel>
                         <DockPanel Margin="0,0,0,14">
-                            <Button DockPanel.Dock="Right" Style="{StaticResource GeneralButton}" Content="Lập lịch học"/>
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="🗓" FontSize="18" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                <StackPanel VerticalAlignment="Center">
-                                    <TextBlock Text="Lịch ôn tập 7 ngày tới" Style="{StaticResource SectionTitle}"/>
-                                    <TextBlock Text="{Binding ScheduleSummary}" FontSize="12.5" Margin="0,2,0,0"
-                                               Foreground="{StaticResource TextMuted}"/>
-                                </StackPanel>
+                            <Button DockPanel.Dock="Right" Style="{StaticResource StartButton}" Content="{Binding StartText}"
+                                    Command="{Binding StartCommand}" VerticalAlignment="Center"/>
+                            <StackPanel>
+                                <TextBlock Text="Hôm nay" FontSize="24" FontWeight="Bold" Foreground="{StaticResource PrimaryDark}"/>
+                                <TextBlock Text="{Binding TodaySummary}" FontSize="13.5" Foreground="{StaticResource TextMuted}" Margin="0,1,0,0"/>
                             </StackPanel>
                         </DockPanel>
 
-                        <ItemsControl ItemsSource="{Binding ReviewSchedule}">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <UniformGrid Columns="4"/>
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-
+                        <!-- Chủ đề quá hạn / đến hạn hôm nay -->
+                        <TextBlock Style="{StaticResource GroupLabel}" Text="Cần ôn" Margin="0,2,0,10"
+                                   Visibility="{Binding HasReviewWork, Converter={StaticResource BoolToVis}}"/>
+                        <ItemsControl ItemsSource="{Binding DueReviews}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Border x:Name="card" Margin="6" Padding="14" CornerRadius="14"
-                                            Background="{StaticResource SoftBg}"
-                                            BorderBrush="#E3EAF6" BorderThickness="1">
+                                    <Border x:Name="row" Style="{StaticResource ListRow}">
                                         <DockPanel>
-                                            <!-- Ngày ôn -->
-                                            <Border x:Name="whenChip" DockPanel.Dock="Top" Style="{StaticResource Chip}" HorizontalAlignment="Left">
-                                                <TextBlock x:Name="whenText" Text="{Binding WhenText}"
-                                                           FontSize="12" FontWeight="SemiBold" Foreground="#8A6100"/>
+                                            <Border x:Name="icon" Style="{StaticResource IconBox}" Background="{Binding SkillGradient, Converter={StaticResource ToGradient}}">
+                                                <TextBlock Style="{StaticResource Glyph}" Text="{Binding SkillGlyph}" Foreground="White"/>
                                             </Border>
-
-                                            <!-- Luyện ngay: mở Học với AI với chủ đề này -->
-                                            <Button x:Name="practiceButton" DockPanel.Dock="Bottom" Style="{StaticResource StatusButton}" Margin="5,14,5,0"
-                                                    Command="{Binding DataContext.PracticeTopicCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                                    CommandParameter="{Binding}">
-                                                <TextBlock x:Name="practiceText" Text="Luyện trước"/>
-                                            </Button>
-
-                                            <StackPanel Margin="0,10,0,0">
-                                                <TextBlock Text="{Binding TopicName}" ToolTip="{Binding TopicName}"
-                                                           FontSize="17" FontWeight="Bold" TextWrapping="Wrap" MaxHeight="46"
-                                                           TextTrimming="CharacterEllipsis"
-                                                           Foreground="{StaticResource PrimaryDark}"/>
-                                                <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
-                                                    <TextBlock Text="{Binding SkillName}" FontSize="12" Foreground="{StaticResource TextMuted}"/>
-                                                    <TextBlock Text="{Binding Level, StringFormat=' · {0}'}" FontSize="12"
-                                                               Foreground="{StaticResource TextMuted}"
-                                                               Visibility="{Binding HasLevel, Converter={StaticResource BoolToVis}}"/>
+                                            <Button x:Name="practice" DockPanel.Dock="Right" Style="{StaticResource ActionButton}" Content="Luyện ngay" Margin="12,0,0,0"
+                                                    Command="{Binding DataContext.PracticeTopicCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock x:Name="title" Style="{StaticResource RowTitle}" Text="{Binding TopicName, StringFormat='Ôn {0}'}" ToolTip="{Binding TopicName}"/>
+                                                <StackPanel Orientation="Horizontal" Margin="0,3,0,0">
+                                                    <Border x:Name="whenBadge" Background="#E6EEFB" CornerRadius="6" Padding="7,1" Margin="0,0,8,0">
+                                                        <TextBlock x:Name="when" Text="{Binding WhenText}" FontSize="12" FontWeight="Bold" Foreground="#1D5FD1"/>
+                                                    </Border>
+                                                    <TextBlock x:Name="detail" Style="{StaticResource RowDetail}" Text="{Binding DetailText}" Margin="0" VerticalAlignment="Center"/>
                                                 </StackPanel>
                                             </StackPanel>
                                         </DockPanel>
                                     </Border>
-
                                     <DataTemplate.Triggers>
-                                        <!-- Đến hạn hôm nay: làm nổi bật -->
-                                        <DataTrigger Binding="{Binding IsDueToday}" Value="True">
-                                            <Setter TargetName="card" Property="BorderBrush" Value="{StaticResource PrimaryMid}"/>
-                                            <Setter TargetName="whenChip" Property="Background" Value="#E3F6EA"/>
-                                            <Setter TargetName="whenText" Property="Foreground" Value="#1E7B45"/>
-                                            <Setter TargetName="practiceText" Property="Text" Value="Luyện ngay"/>
+                                        <!-- Quá hạn: cả dòng nền đỏ chữ trắng, nút đảo màu để không chìm vào nền -->
+                                        <DataTrigger Binding="{Binding IsOverdue}" Value="True">
+                                            <Setter TargetName="row" Property="Background" Value="{StaticResource RedGradient}"/>
+                                            <Setter TargetName="row" Property="BorderBrush" Value="#8E1616"/>
+                                            <Setter TargetName="icon" Property="Background" Value="#33FFFFFF"/>
+                                            <Setter TargetName="title" Property="Foreground" Value="White"/>
+                                            <Setter TargetName="detail" Property="Foreground" Value="White"/>
+                                            <Setter TargetName="whenBadge" Property="Background" Value="White"/>
+                                            <Setter TargetName="when" Property="Foreground" Value="#B71C1C"/>
+                                            <Setter TargetName="practice" Property="Background" Value="White"/>
+                                            <Setter TargetName="practice" Property="Foreground" Value="#B71C1C"/>
                                         </DataTrigger>
                                     </DataTemplate.Triggers>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
+                        <Button Style="{StaticResource GoButton}" Content="{Binding MoreDueText}" Command="{Binding OpenStudyPlanCommand}"
+                                HorizontalAlignment="Left" Margin="0,0,0,10" Visibility="{Binding HasMoreDue, Converter={StaticResource BoolToVis}}"/>
 
-                        <TextBlock Text="{Binding ScheduleMoreText}" Margin="8,6,0,0" FontSize="12.5"
-                                   Foreground="{StaticResource TextMuted}"/>
-
-                        <!-- Lỗi tải lịch ôn -->
-                        <TextBlock Text="{Binding ScheduleError}" Margin="6,10,6,0" FontSize="13" TextWrapping="Wrap"
-                                   Foreground="#D32F2F" HorizontalAlignment="Center"
-                                   Visibility="{Binding HasScheduleError, Converter={StaticResource BoolToVis}}"/>
-
-                        <!-- Không có chủ đề nào cần ôn trong 7 ngày tới -->
-                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,20,0,0"
-                                    Visibility="{Binding IsScheduleEmpty, Converter={StaticResource BoolToVis}}">
-                            <Border Width="64" Height="64" CornerRadius="20" Background="{StaticResource SoftBg}"  HorizontalAlignment="Center">
-                                <TextBlock Text="☕" FontSize="30" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                            </Border>
-                            <TextBlock Text="7 ngày tới chưa có chủ đề cần ôn" Margin="0,14,0,0"
-                                       FontSize="18" FontWeight="SemiBold" Foreground="{StaticResource PrimaryMid}"
-                                       HorizontalAlignment="Center"/>
-                            <TextBlock Text="Làm thêm đề với AI để hệ thống lên lịch ôn cho bạn nhé!" Margin="0,4,0,0"
-                                       FontSize="14" Foreground="{StaticResource TextMuted}" HorizontalAlignment="Center"/>
-                        </StackPanel>
-
-                        <Button HorizontalAlignment="Right" Style="{StaticResource LinkButton}" Margin="0,25,30,0">
-                            <TextBlock Text="Xem tất cả lịch học" TextDecorations="Underline"/>
-                        </Button>
-                    </StackPanel>
-                </Border>
-            </Grid>
-
-            <!-- ===== HÀNG 2: THỐNG KÊ NHANH ===== -->
-            <Grid Grid.Row="1" Margin="0,20,0,0">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="2*"/>
-                </Grid.ColumnDefinitions>
-
-                <Border Grid.Column="0" Style="{StaticResource GeneralBorder}">
-                    <StackPanel Orientation="Horizontal">
-                        <Border Width="46" Height="46" CornerRadius="14" Background="#FFF4D6">
-                            <TextBlock Text="🔥" FontSize="22" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <!-- Flashcard -->
+                        <Border Style="{StaticResource ListRow}" Visibility="{Binding HasFlashcardStudy, Converter={StaticResource BoolToVis}}">
+                            <DockPanel>
+                                <Border Style="{StaticResource IconBox}" Background="{StaticResource BlueGradient}">
+                                    <TextBlock Style="{StaticResource Glyph}" Text="&#xE8F1;" Foreground="White"/>
+                                </Border>
+                                <Button DockPanel.Dock="Right" Style="{StaticResource ActionButton}" Content="Ôn thẻ" Margin="12,0,0,0"
+                                        Command="{Binding ReviewFlashcardsCommand}"/>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Style="{StaticResource RowTitle}" Text="{Binding FlashcardTitle}"/>
+                                    <TextBlock Style="{StaticResource RowDetail}" Text="{Binding FlashcardSummary}"/>
+                                </StackPanel>
+                            </DockPanel>
                         </Border>
-                        <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
-                            <TextBlock Text="Số ngày đã học" Style="{StaticResource StatLabel}" FontSize="12"/>
-                            <TextBlock Text="{Binding DaysLearned, StringFormat={}{0} ngày, FallbackValue=1 ngày}"
-                                       Style="{StaticResource StatValue}" FontSize="20"/>
-                        </StackPanel>
-                    </StackPanel>
-                </Border>
 
-                <Border Grid.Column="1" Style="{StaticResource GeneralBorder}">
-                    <StackPanel Orientation="Horizontal">
-                        <Border Width="46" Height="46" CornerRadius="14" Background="#E6EEFB">
-                            <TextBlock Text="📖" FontSize="22" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
-                        <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
-                            <TextBlock Text="Thẻ từ vựng đã lưu" Style="{StaticResource StatLabel}" FontSize="12"/>
-                            <TextBlock Text="{Binding TotalCards}" Style="{StaticResource StatValue}" FontSize="20"/>
-                            <TextBlock Text="{Binding DeckCount, StringFormat='trong {0} bộ thẻ'}" FontSize="11.5"
+                        <!-- Không có gì để làm -->
+                        <Border Background="{StaticResource SoftBg}" CornerRadius="12" Padding="18,14" Margin="0,2,0,6"
+                                Visibility="{Binding IsTodayEmpty, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="Không có gì cần ôn. Tạo một đề với AI để luyện tập nhé!" FontSize="13.5" TextWrapping="Wrap"
                                        Foreground="{StaticResource TextMuted}"/>
-                        </StackPanel>
-                    </StackPanel>
-                </Border>
-
-                <Border Grid.Column="2" Style="{StaticResource GeneralBorder}">
-                    <StackPanel Orientation="Horizontal">
-                        <Border Width="46" Height="46" CornerRadius="14" Background="#F0E9FB">
-                            <TextBlock Text="🤖" FontSize="22" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
-                        <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
-                            <TextBlock Text="Buổi học với AI" Style="{StaticResource StatLabel}" FontSize="12"/>
-                            <TextBlock Text="{Binding AISessions, FallbackValue=0}"
-                                       Style="{StaticResource StatValue}" FontSize="20"/>
-                        </StackPanel>
-                    </StackPanel>
-                </Border>
 
-                <!-- Flashcard cần học hôm nay: bấm "Ôn ngay" để vào phiên học của mọi bộ -->
-                <Border Grid.Column="3" Style="{StaticResource GeneralBorder}">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
-                        <Border Width="46" Height="46" CornerRadius="14" Background="#E3F6EA" VerticalAlignment="Center">
-                            <TextBlock Text="🃏" FontSize="22" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
-                        <StackPanel Grid.Column="1" Margin="14,0,12,0" VerticalAlignment="Center">
-                            <TextBlock Text="Flashcard cần học hôm nay" Style="{StaticResource StatLabel}" FontSize="12"/>
-                            <TextBlock Style="{StaticResource StatValue}" FontSize="20">
-                                <Run Text="{Binding FlashcardStudyToday, Mode=OneWay}"/><Run Text=" thẻ"/>
-                            </TextBlock>
-                            <TextBlock Text="{Binding FlashcardSummary}" FontSize="11.5" TextWrapping="Wrap"
+                        <DockPanel Margin="0,14,0,10">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource GoButton}" Content="Lập lịch học" Command="{Binding OpenStudyPlanCommand}"/>
+                            <TextBlock Style="{StaticResource GroupLabel}" Text="Việc trong lịch học"/>
+                        </DockPanel>
+                        <Border Background="{StaticResource SoftBg}" CornerRadius="12" Padding="18,14"
+                                Visibility="{Binding HasNoTasks, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="Hôm nay chưa có việc nào trong lịch học. Lập lịch để có việc cho từng ngày." FontSize="13.5" TextWrapping="Wrap"
                                        Foreground="{StaticResource TextMuted}"/>
-                        </StackPanel>
-                        <Button Grid.Column="2" Style="{StaticResource GeneralButton}" Padding="16,8" VerticalAlignment="Center"
-                                Content="▶  Ôn ngay" Command="{Binding ReviewFlashcardsCommand}"
-                                Visibility="{Binding HasFlashcardStudy, Converter={StaticResource BoolToVis}}"/>
-                        <Button Grid.Column="2" Style="{StaticResource LinkButton}" VerticalAlignment="Center" FontSize="14"
-                                Command="{Binding OpenFlashcardsCommand}"
-                                Visibility="{Binding HasFlashcardStudy, Converter={StaticResource InvBoolToVis}}">
-                            <TextBlock Text="Mở bộ thẻ" TextDecorations="Underline"/>
-                        </Button>
-                    </Grid>
-                </Border>
-            </Grid>
+                        </Border>
 
-            <!-- ===== HÀNG 3: KẾT QUẢ LUYỆN THI MỚI NHẤT ===== -->
-            <StackPanel Grid.Row="2">
-                <TextBlock Style="{StaticResource SectionTitle}" Margin="12,20,0,4" FontSize="20"
-                           Text="Kết quả luyện thi mới nhất"/>
-
-                <ItemsControl ItemsSource="{Binding NewestResults}">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <UniformGrid Columns="3"/>
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <Border Style="{StaticResource GeneralBorder}" Padding="18,16">
-                                <DockPanel>
-                                    <!-- Kỹ năng + ngày nộp -->
-                                    <DockPanel DockPanel.Dock="Top">
-                                        <Border CornerRadius="10" Padding="10,3" Background="{Binding TypeBackground}">
-                                            <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="{Binding TypeForeground}">
-                                                <Run Text="{Binding TypeIcon, Mode=OneWay}"/><Run Text=" "/><Run Text="{Binding Type, Mode=OneWay}"/>
-                                            </TextBlock>
-                                        </Border>
-                                        <TextBlock Text="{Binding CompletedAtFull}" FontSize="12" HorizontalAlignment="Right"
-                                                   VerticalAlignment="Center" Foreground="{StaticResource TextMuted}"/>
-                                    </DockPanel>
-
-                                    <!-- Điểm, số câu đúng, thời gian, xem chi tiết -->
-                                    <Grid DockPanel.Dock="Bottom" Margin="0,12,0,0">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock VerticalAlignment="Bottom">
-                                            <Run Text="{Binding ScoreText, Mode=OneWay}" FontWeight="Bold"
-                                                 Foreground="{Binding ScoreForeground}">
-                                                <Run.Style>
-                                                    <Style TargetType="Run">
-                                                        <Setter Property="FontSize" Value="28"/>
+                        <!-- Việc trong các lịch học đang áp dụng -->
+                        <ItemsControl ItemsSource="{Binding TodayTasks}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <CheckBox IsChecked="{Binding IsDone}" Cursor="Hand" IsEnabled="{Binding IsSaving, Converter={StaticResource InvBool}}"
+                                              ToolTip="Đánh dấu đã hoàn thành" AutomationProperties.Name="{Binding Title}" Margin="0,0,0,8">
+                                        <CheckBox.Template>
+                                            <ControlTemplate TargetType="CheckBox">
+                                                <Border Style="{StaticResource ListRow}" Margin="0">
+                                                <DockPanel Background="Transparent">
+                                                    <Border Width="36" Height="36" Margin="0,0,14,0">
+                                                        <Border x:Name="box" Width="22" Height="22" CornerRadius="6" Background="White"
+                                                                BorderBrush="#8FA3C4" BorderThickness="1.5">
+                                                            <TextBlock x:Name="mark" Style="{StaticResource Glyph}" Text="&#xE73E;" FontSize="13"
+                                                                       Foreground="White" Visibility="Collapsed"/>
+                                                        </Border>
+                                                    </Border>
+                                                    <ContentPresenter VerticalAlignment="Center"/>
+                                                </DockPanel>
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="box" Property="BorderBrush" Value="#2E8B57"/>
+                                                    </Trigger>
+                                                    <Trigger Property="IsKeyboardFocused" Value="True">
+                                                        <Setter TargetName="box" Property="BorderBrush" Value="{StaticResource PrimaryMid}"/>
+                                                    </Trigger>
+                                                    <Trigger Property="IsChecked" Value="True">
+                                                        <Setter TargetName="box" Property="Background" Value="#2E8B57"/>
+                                                        <Setter TargetName="box" Property="BorderBrush" Value="#2E8B57"/>
+                                                        <Setter TargetName="mark" Property="Visibility" Value="Visible"/>
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </CheckBox.Template>
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Title}" ToolTip="{Binding Title}">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock" BasedOn="{StaticResource RowTitle}">
                                                         <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding HasScore}" Value="False">
-                                                                <Setter Property="FontSize" Value="18"/>
+                                                            <DataTrigger Binding="{Binding IsDone}" Value="True">
+                                                                <Setter Property="TextDecorations" Value="Strikethrough"/>
+                                                                <Setter Property="Foreground" Value="{StaticResource TextMuted}"/>
                                                             </DataTrigger>
                                                         </Style.Triggers>
                                                     </Style>
-                                                </Run.Style>
-                                            </Run><Run Text="{Binding ScoreUnit, Mode=OneWay}" FontSize="13"
-                                                 Foreground="{StaticResource TextMuted}"/>
-                                        </TextBlock>
-                                        <StackPanel Grid.Column="1" Margin="14,0,8,4" VerticalAlignment="Bottom">
-                                            <TextBlock Text="{Binding CorrectText, StringFormat='✓ {0}'}" FontSize="12.5"
-                                                       Visibility="{Binding HasCorrectText, Converter={StaticResource BoolToVis}}"
-                                                       Foreground="{StaticResource PrimaryMid}" TextTrimming="CharacterEllipsis"/>
-                                            <TextBlock Text="{Binding DurationSeconds, StringFormat='⏱ {0}'}" FontSize="12.5"
-                                                       Foreground="{StaticResource TextMuted}"/>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                            <TextBlock Style="{StaticResource RowDetail}" Text="{Binding DetailText}"/>
                                         </StackPanel>
-                                        <Button Grid.Column="2" Style="{StaticResource LinkButton}" VerticalAlignment="Bottom"
-                                                Margin="0,0,0,4" Command="{Binding OpenDetailCommand}">
-                                            <TextBlock Text="Xem chi tiết" TextDecorations="Underline" FontSize="13.5"/>
-                                        </Button>
-                                    </Grid>
+                                    </CheckBox>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
 
-                                    <!-- Tên đề và chủ đề: xuống dòng tối đa 2 dòng, rê chuột để xem đầy đủ -->
-                                    <StackPanel Margin="0,12,0,0">
-                                        <TextBlock Text="{Binding QuizTitle}" FontSize="15.5" FontWeight="Bold"
-                                                   TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="44"
-                                                   ToolTip="{Binding QuizTitle}" Foreground="{StaticResource PrimaryDark}"
-                                                   Visibility="{Binding HasQuizTitle, Converter={StaticResource BoolToVis}}"/>
-                                        <TextBlock FontSize="13" Margin="0,4,0,0" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
-                                                   MaxHeight="38" ToolTip="{Binding TopicText}" Foreground="{StaticResource TextMuted}">
-                                            <Run Text="Chủ đề: "/><Run Text="{Binding TopicText, Mode=OneWay}" FontWeight="SemiBold"
-                                                 Foreground="{StaticResource PrimaryMid}"/>
-                                        </TextBlock>
+                        <TextBlock Style="{StaticResource ErrorLine}" Text="{Binding TodayError}"
+                                   Visibility="{Binding HasTodayError, Converter={StaticResource BoolToVis}}"/>
+                        <TextBlock Style="{StaticResource ErrorLine}" Text="{Binding ScheduleError}"
+                                   Visibility="{Binding HasScheduleError, Converter={StaticResource BoolToVis}}"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- ===== CỘT PHẢI ===== -->
+                <StackPanel Grid.Column="2">
+                    <!-- MỤC TIÊU -->
+                    <Border Background="{StaticResource NavyGradient}" CornerRadius="16" Padding="22,16">
+                        <StackPanel>
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Style="{StaticResource OnDarkButton}" Content="{Binding SetGoalText}" Command="{Binding SetGoalCommand}"/>
+                                <TextBlock Text="Mục tiêu" FontSize="17" FontWeight="Bold" Foreground="White" VerticalAlignment="Center"/>
+                            </DockPanel>
+
+                            <TextBlock Text="{Binding GoalMessage}" FontSize="13.5" Foreground="#C9D8F2" TextWrapping="Wrap" Margin="0,14,0,4"
+                                       Visibility="{Binding HasNoGoal, Converter={StaticResource BoolToVis}}"/>
+
+                            <StackPanel Visibility="{Binding HasGoal, Converter={StaticResource BoolToVis}}">
+                                <DockPanel Margin="0,12,0,12">
+                                    <!-- Vòng tiến độ -->
+                                    <Grid Width="96" Height="96" Margin="0,0,18,0">
+                                        <Ellipse Stroke="#40FFFFFF" StrokeThickness="11"/>
+                                        <Path Stroke="{StaticResource GoldGradient}" StrokeThickness="11" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                              Data="{Binding GoalRatio, Converter={StaticResource ToArc}, ConverterParameter='96,11'}"/>
+                                        <TextBlock Text="{Binding GoalProgressText}" FontSize="21" FontWeight="Bold" Foreground="White"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Grid>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding CurrentScoreText}" FontSize="36" FontWeight="Bold" Foreground="White"
+                                                   ToolTip="Điểm hiện tại: trung bình 10 bài nộp gần nhất, thang 10"/>
+                                        <TextBlock Text="{Binding TargetScoreLine}" FontSize="14" Foreground="#C9D8F2" Margin="0,-2,0,0"/>
+                                        <TextBlock Text="{Binding GoalMessage}" FontSize="12.5" Foreground="White" TextWrapping="Wrap" Margin="0,6,0,0"/>
                                     </StackPanel>
                                 </DockPanel>
-                            </Border>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
 
-                <!-- Chưa có bài làm nào -->
-                <TextBlock Text="Bạn chưa nộp bài nào. Vào “Học với AI” để làm đề đầu tiên nhé!" Margin="14,6,0,0"
-                           FontSize="14" Foreground="{StaticResource TextMuted}">
-                    <TextBlock.Style>
-                        <Style TargetType="TextBlock">
-                            <Setter Property="Visibility" Value="Collapsed"/>
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding NewestResults.Count}" Value="0">
-                                    <Setter Property="Visibility" Value="Visible"/>
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </TextBlock.Style>
-                </TextBlock>
-            </StackPanel>
-        </Grid>
+                                <!-- Thời gian còn lại -->
+                                <Border Background="#66031533" CornerRadius="10" Padding="14,9" ToolTip="{Binding GoalSetDateToolTip}">
+                                    <DockPanel>
+                                        <TextBlock Style="{StaticResource Glyph}" Text="&#xE823;" Foreground="{StaticResource AccentGold}" Margin="0,0,10,0"/>
+                                        <Grid DockPanel.Dock="Right">
+                                            <TextBlock Text="{Binding DeadlineText}" FontSize="13" Foreground="#C9D8F2" VerticalAlignment="Center"/>
+                                            <Button Style="{StaticResource OnDarkButton}" Content="Đặt hạn" Command="{Binding SetGoalCommand}"
+                                                    Visibility="{Binding HasGoalWithoutDeadline, Converter={StaticResource BoolToVis}}"/>
+                                        </Grid>
+                                        <TextBlock Text="{Binding DaysLeftText}" FontSize="15" VerticalAlignment="Center">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="FontWeight" Value="Bold"/>
+                                                    <Setter Property="Foreground" Value="White"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsGoalOverdue}" Value="True">
+                                                            <Setter Property="Foreground" Value="#F7C1C1"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </DockPanel>
+                                </Border>
+                            </StackPanel>
+
+                            <TextBlock Text="{Binding GoalError}" FontSize="12.5" TextWrapping="Wrap" Margin="0,10,0,0" Foreground="#F7C1C1"
+                                       Visibility="{Binding HasGoalError, Converter={StaticResource BoolToVis}}"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- SẮP ĐẾN HẠN ÔN -->
+                    <Border Style="{StaticResource GeneralBorder}" Padding="22,14" Margin="0,12,0,0">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,12">
+                                <Button DockPanel.Dock="Right" Style="{StaticResource GoButton}" Content="Xem lịch theo tuần" Command="{Binding OpenStudyPlanCommand}"/>
+                                <TextBlock Text="Sắp đến hạn ôn" Style="{StaticResource SectionTitle}"/>
+                            </DockPanel>
+                            <ItemsControl ItemsSource="{Binding UpcomingReviews}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <DockPanel Margin="0,0,0,10">
+                                            <Border Width="48" CornerRadius="10" Padding="0,5" Background="{Binding SkillGradient, Converter={StaticResource ToGradient}}" Margin="0,0,14,0">
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding DayName}" FontSize="11.5" Foreground="White" HorizontalAlignment="Center"/>
+                                                    <TextBlock Text="{Binding DayNumber}" FontSize="19" FontWeight="Bold" Foreground="White"
+                                                               HorizontalAlignment="Center" Margin="0,-3,0,0"/>
+                                                </StackPanel>
+                                            </Border>
+                                            <Button DockPanel.Dock="Right" Style="{StaticResource GoButton}" Content="Luyện trước" Margin="10,0,0,0"
+                                                    Command="{Binding DataContext.PracticeTopicCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"/>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Style="{StaticResource RowTitle}" FontSize="14" Text="{Binding TopicName}" ToolTip="{Binding TopicName}"/>
+                                                <TextBlock Style="{StaticResource RowDetail}" Text="{Binding UpcomingText}"/>
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Text="{Binding UpcomingEmptyText}" FontSize="13" TextWrapping="Wrap" Foreground="{StaticResource TextMuted}"
+                                       Visibility="{Binding IsUpcomingEmpty, Converter={StaticResource BoolToVis}}"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- KẾT QUẢ GẦN ĐÂY: cả dòng là một nút -->
+                    <Border Style="{StaticResource GeneralBorder}" Padding="22,14,22,6" Margin="0,12,0,0">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,12">
+                                <Button DockPanel.Dock="Right" Style="{StaticResource GoButton}" Content="Xem tất cả" Command="{Binding OpenHistoryCommand}"/>
+                                <TextBlock Text="Kết quả gần đây" Style="{StaticResource SectionTitle}"/>
+                            </DockPanel>
+                            <ItemsControl ItemsSource="{Binding NewestResults}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Button Style="{StaticResource ResultCardButton}" Margin="0,0,0,8" Command="{Binding OpenDetailCommand}">
+                                            <DockPanel>
+                                                <Border Width="72" CornerRadius="11,0,0,11" Background="{Binding ScoreGradient, Converter={StaticResource ToGradient}}">
+                                                    <TextBlock Text="{Binding ScoreText}" FontWeight="Bold" Foreground="White" TextWrapping="Wrap"
+                                                               TextAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Setter Property="FontSize" Value="24"/>
+                                                                <Style.Triggers>
+                                                                    <!-- Bài viết chưa có band: hiện "Chờ chấm", "Chấm lỗi", "Bỏ trống" -->
+                                                                    <DataTrigger Binding="{Binding HasScore}" Value="False">
+                                                                        <Setter Property="FontSize" Value="13"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+                                                </Border>
+                                                <TextBlock DockPanel.Dock="Right" Style="{StaticResource Glyph}" Text="&#xE76C;" FontSize="13" Foreground="#1D5FD1"
+                                                           Margin="8,0,16,0"/>
+                                                <StackPanel Margin="14,8,0,8" VerticalAlignment="Center">
+                                                    <TextBlock Style="{StaticResource RowTitle}" Text="{Binding DisplayTitle}" ToolTip="{Binding DisplayTitle}"/>
+                                                    <StackPanel Orientation="Horizontal" Margin="0,5,0,0">
+                                                        <Border CornerRadius="6" Padding="8,1" Background="{Binding TypeBackground}" Margin="0,0,8,0">
+                                                            <TextBlock Text="{Binding Type}" FontSize="12" FontWeight="Bold" Foreground="{Binding TypeForeground}"/>
+                                                        </Border>
+                                                        <TextBlock Style="{StaticResource RowDetail}" Text="{Binding WhenAndCorrectText}" Margin="0" VerticalAlignment="Center"/>
+                                                    </StackPanel>
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Text="Bạn chưa nộp bài nào. Vào “Học với AI” để làm đề đầu tiên nhé!" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,6"
+                                       Foreground="{StaticResource TextMuted}" Visibility="{Binding HasNoResults, Converter={StaticResource BoolToVis}}"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Grid>
+        </StackPanel>
     </ScrollViewer>
+
+    <!-- ===== HỘP THOẠI ĐẶT MỤC TIÊU ===== -->
+    <Grid Background="#73082B63" Visibility="{Binding IsGoalDialogOpen, Converter={StaticResource BoolToVis}}">
+        <Border Style="{StaticResource GeneralBorder}" Padding="28,24" Width="440" HorizontalAlignment="Center" VerticalAlignment="Center"
+                DataContext="{Binding GoalDialog}">
+            <StackPanel>
+                <TextBlock Text="{Binding DialogTitle}" FontSize="22" FontWeight="Bold" Foreground="{StaticResource PrimaryDark}"/>
+                <TextBlock Text="{Binding CurrentScoreHint}" FontSize="12.5" TextWrapping="Wrap" Margin="0,4,0,16"
+                           Foreground="{StaticResource TextMuted}"/>
+
+                <TextBlock Text="Điểm mục tiêu (thang 10)" FontSize="12.5" FontWeight="Medium" Foreground="{StaticResource PrimaryDark}"/>
+                <TextBox Text="{Binding ScoreText, UpdateSourceTrigger=PropertyChanged}" MaxLength="5" Width="140" Height="36" FontSize="15"
+                         HorizontalAlignment="Left" VerticalContentAlignment="Center" Padding="8,0" Margin="0,5,0,0"
+                         AutomationProperties.Name="Điểm mục tiêu"/>
+                <TextBlock Text="{Binding ScoreError}" FontSize="11.5" TextWrapping="Wrap" Margin="2,4,0,0" Foreground="#D32F2F"/>
+
+                <TextBlock Text="Hạn đạt mục tiêu (không bắt buộc)" FontSize="12.5" FontWeight="Medium" Margin="0,8,0,0"
+                           Foreground="{StaticResource PrimaryDark}"/>
+                <StackPanel Orientation="Horizontal" Margin="0,5,0,0">
+                    <DatePicker SelectedDate="{Binding TargetDate}" DisplayDateStart="{Binding MinDate, Mode=OneWay}" Language="vi-VN"
+                                FirstDayOfWeek="Monday" Width="180" Height="36" FontSize="14" VerticalContentAlignment="Center"/>
+                    <Button Style="{StaticResource LinkButton}" Command="{Binding ClearDateCommand}" Margin="12,0,0,0" VerticalAlignment="Center"
+                            Cursor="Hand" Visibility="{Binding HasDate, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Text="Bỏ hạn" FontSize="13" TextDecorations="Underline"/>
+                    </Button>
+                </StackPanel>
+                <TextBlock Text="{Binding DateError}" FontSize="11.5" TextWrapping="Wrap" Margin="2,4,0,0" Foreground="#D32F2F"/>
+                <TextBlock Text="{Binding SaveError}" FontSize="12.5" TextWrapping="Wrap" Margin="2,4,0,0" Foreground="#D32F2F"/>
+
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
+                    <Button Content="Hủy" Style="{StaticResource StatusButton}" FontSize="14" Command="{Binding CancelCommand}" MinWidth="80"
+                            Height="36" Margin="0,0,10,0"/>
+                    <Button Content="{Binding SaveText}" Style="{StaticResource GeneralButton}" Command="{Binding SaveCommand}" MinWidth="120"
+                            Height="36"/>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+    </Grid>
+    </Grid>
 </UserControl>

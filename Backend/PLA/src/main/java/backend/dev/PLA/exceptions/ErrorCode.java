@@ -188,7 +188,7 @@ public enum ErrorCode {
             1135, "Bạn đang có một lượt làm bài dở dang cho quiz này, vui lòng thử lại", HttpStatus.CONFLICT),
     ATTEMPT_DAYS_INVALID(1139, "days phải từ 1 đến 90", HttpStatus.BAD_REQUEST),
     ATTEMPT_NOT_SUBMITTED(1140, "Lượt làm bài này chưa được nộp", HttpStatus.CONFLICT),
-    ATTEMPT_NOTHING_TO_GRADE(1162, "Lượt làm bài này không có bài viết nào cần chấm lại", HttpStatus.CONFLICT),
+    ATTEMPT_NOTHING_TO_GRADE(1165, "Lượt làm bài này không có bài viết nào cần chấm lại", HttpStatus.CONFLICT),
 
     // AI exception
     AI_GENERATION_FAILED(
@@ -230,6 +230,11 @@ public enum ErrorCode {
     STUDY_TASK_DAY_NOT_FOUND(1160, "Không tìm thấy ngày học của công việc", HttpStatus.NOT_FOUND),
     STUDY_PLAN_END_DATE_BEFORE_TASKS(
             1161, "Kế hoạch còn công việc sau ngày kết thúc mới, hãy xoá các ngày đó trước", HttpStatus.CONFLICT),
+    STUDY_TASK_NOT_FOUND(1162, "Không tìm thấy công việc trong kế hoạch", HttpStatus.NOT_FOUND),
+
+    // Mục tiêu
+    TARGET_SCORE_BLANK(1163, "Điểm mục tiêu không được để trống", HttpStatus.BAD_REQUEST),
+    TARGET_DATE_IN_PAST(1164, "Hạn đạt mục tiêu không được trước hôm nay", HttpStatus.BAD_REQUEST),
     ;
 
     private final int code;

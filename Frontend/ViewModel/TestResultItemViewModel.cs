@@ -28,17 +28,32 @@ namespace Frontend.ViewModel
             : TimeSpan.FromSeconds(_model.DurationSeconds).ToString(@"hh\:mm\:ss");
         public double Score => _model.Score;
         public bool HasScore => _model.HasScore;
-        public string ScoreUnit => !HasScore ? "" : _model.IsBand ? " band" : " /10";
         public string ScoreText => !HasScore ? _model.NoScoreText : _model.Score.ToString("0.0", CultureInfo.InvariantCulture);
         public string CorrectText => _model.CorrectText;
-        public bool HasCorrectText => CorrectText != "";
 
         // Nhãn kỹ năng và màu tương ứng
-        public string TypeIcon => _model.Type switch { TestType.Listening => "🎧", TestType.Reading => "📖", TestType.Writing => "📝", _ => "✍" };
-        public string TypeBackground => _model.Type switch { TestType.Listening => "#E6EEFB", TestType.Reading => "#E3F6EA", TestType.Writing => "#FFF4DC", _ => "#F0E9FB" };
-        public string TypeForeground => _model.Type switch { TestType.Listening => "#0B3A82", TestType.Reading => "#1E7B45", TestType.Writing => "#8A5A00", _ => "#5B3A9E" };
-        // Màu điểm: từ 8 xanh lá, từ 5 xanh dương, dưới 5 đỏ (band: 7 và 5)
-        public string ScoreForeground => !HasScore ? "#8A5A00" : _model.Score >= (_model.IsBand ? 7 : 8) ? "#1E7B45" : _model.Score >= 5 ? "#0B3A82" : "#B3261E";
+        public string TypeBackground => SkillColors.Background(_model.Type.ToString());
+        public string TypeForeground => SkillColors.Foreground(_model.Type.ToString());
+        // Màu chuyển của ô điểm (chữ trắng): từ 8 (band: từ 7) xanh lá, từ 5 cam, dưới 5 đỏ; chưa có điểm thì xám
+        public string ScoreGradient => !HasScore ? "#7486A3,#46556E"
+            : _model.Score >= (_model.IsBand ? 7 : 8) ? "#2C9A5F,#145A34"
+            : _model.Score >= 5 ? "#D9730A,#974206"
+            : "#DB3030,#8E1616";
+        // "Hôm nay · 8/10 câu", đề Writing đã chấm: "Hôm nay · band IELTS"
+        public string WhenAndCorrectText
+        {
+            get
+            {
+                DateTime day = _model.CompletedAt.ToLocalTime().Date;
+                string when = day == DateTime.Today ? "Hôm nay"
+                    : day == DateTime.Today.AddDays(-1) ? "Hôm qua"
+                    : day.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
+                string detail = HasScore && _model.IsBand ? "band IELTS" : CorrectText;
+                return detail == "" ? when : $"{when} · {detail}";
+            }
+        }
+        // Đề không đặt tên thì hiện chủ đề
+        public string DisplayTitle => HasQuizTitle ? QuizTitle : TopicText;
         #endregion
 
         public ICommand OpenDetailCommand { get; }

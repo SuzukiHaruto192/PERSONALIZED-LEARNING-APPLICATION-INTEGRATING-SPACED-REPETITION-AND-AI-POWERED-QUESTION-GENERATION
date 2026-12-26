@@ -5,6 +5,7 @@ import backend.dev.PLA.entities.quiz.QuizAttempt;
 import backend.dev.PLA.enums.Role;
 import jakarta.persistence.*;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 import lombok.*;
 
@@ -34,11 +35,21 @@ public class User {
     @Column(name = "phone_number", length = 15, unique = true)
     private String phoneNumber;
 
-    @Column(name = "current_score", precision = 4, scale = 2)
+    // Trung bình các bài nộp gần nhất (thang 10), NULL = chưa làm bài nào. Chỉ StudyStatsService cập nhật bằng câu
+    // UPDATE riêng; updatable = false để lưu hồ sơ không ghi đè điểm vừa tính bằng giá trị cũ
+    @Column(name = "current_score", precision = 4, scale = 2, updatable = false)
     private BigDecimal currentScore;
 
     @Column(name = "target_score", precision = 4, scale = 2)
     private BigDecimal targetScore;
+
+    // Hạn đạt mục tiêu, NULL = không đặt hạn
+    @Column(name = "target_date")
+    private LocalDate targetDate;
+
+    // Ngày đặt / sửa mục tiêu gần nhất
+    @Column(name = "target_set_at")
+    private LocalDate targetSetAt;
 
     @Column(name = "avatar_url", length = 255)
     private String avatarUrl;

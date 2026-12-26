@@ -1,4 +1,4 @@
-package backend.dev.PLA.services.ai;
+package backend.dev.PLA.services.ai.generation;
 
 import backend.dev.PLA.repositories.quiz.QuizRepository;
 import java.time.Clock;

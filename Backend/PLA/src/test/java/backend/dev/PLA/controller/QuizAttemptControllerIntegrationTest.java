@@ -21,7 +21,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import backend.dev.PLA.entities.user.User;
 import backend.dev.PLA.exceptions.ErrorCode;
 import backend.dev.PLA.security.CustomUserDetail;
-import backend.dev.PLA.services.ai.EssayGradingWorker;
+import backend.dev.PLA.services.ai.grading.EssayGradingWorker;
 import backend.dev.PLA.services.quiz.AbandonedAttemptCleanupJob;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
@@ -548,6 +548,32 @@ class QuizAttemptControllerIntegrationTest {
             assertEquals(1, count("quiz_attempts"));
             assertEquals(2, count("attempt_objective_answers"));
             assertEquals(userA, jdbc.queryForObject("SELECT user_id FROM quiz_attempts", Long.class));
+        }
+
+        @Test
+        void updatesCurrentScore_studyDays_andAiSessions() throws Exception {
+            // Bài cũ 0 điểm nằm ngoài 10 bài gần nhất nên không được tính
+            jdbc.update(
+                    "INSERT INTO quiz_attempts (quiz_id, user_id, submitted_at, correct_count, total_questions)"
+                            + " VALUES (?, ?, now() - interval '3 days', 0, 3)",
+                    quizId,
+                    userA);
+            for (int i = 0; i < 9; i++) {
+                submit(quizId, body(answer(q1, o2, null), answer(q2, null, "goes"), answer(q3, o3Correct, null)));
+            }
+            submit(quizId, body(answer(q1, o1, null)));
+
+            // 9 bài 10 điểm + 1 bài 0 điểm
+            mockMvc.perform(get("/api/v1/users/me").with(as(userA)))
+                    .andExpect(jsonPath("$.data.currentScore").value(9.0));
+            // Các bài nộp qua API cùng ngày hôm nay: 1 ngày học; bài chèn thẳng vào DB vẫn là một buổi đã nộp
+            mockMvc.perform(get("/api/v1/users/me/stats").with(as(userA)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.studyDays").value(1))
+                    .andExpect(jsonPath("$.data.aiSessions").value(11));
+            mockMvc.perform(get("/api/v1/users/me/stats").with(as(userB)))
+                    .andExpect(jsonPath("$.data.studyDays").value(0))
+                    .andExpect(jsonPath("$.data.aiSessions").value(0));
         }
 
         @Test

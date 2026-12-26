@@ -12,7 +12,7 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
-/** Kiểm tra dữ liệu topic tình huống do migration V13 (READING, LISTENING) và V17 (WRITING) seed (DB mới, chỉ có dữ liệu Flyway). */
+/** Kiểm tra dữ liệu topic tình huống do migration V13 (READING, LISTENING) và V18 (WRITING) seed (DB mới, chỉ có dữ liệu Flyway). */
 @SpringBootTest
 @Testcontainers
 class SituationTopicSeedIntegrationTest {

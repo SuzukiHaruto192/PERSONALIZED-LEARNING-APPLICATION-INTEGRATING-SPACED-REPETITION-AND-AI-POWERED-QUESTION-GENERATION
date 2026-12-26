@@ -1,4 +1,4 @@
-package backend.dev.PLA.services.ai;
+package backend.dev.PLA.services.ai.grading;
 
 import backend.dev.PLA.dto.ai.EssayFeedback;
 import backend.dev.PLA.dto.ai.EssayGrade;

@@ -2,7 +2,7 @@ package backend.dev.PLA.services.ai;
 
 import java.util.List;
 
-/** Hằng số và helper dùng chung giữa prompt, validator và mapper của luồng sinh quiz bằng AI. */
+/** Hằng số và helper dùng chung giữa prompt, validator và mapper của luồng sinh quiz và chấm bài viết bằng AI. */
 public final class AiQuizRules {
     /** Khoảng số câu hỏi mỗi quiz người dùng được chọn (QuizRequest.questionCount). */
     public static final int MIN_QUESTION_COUNT = 20;
@@ -49,15 +49,32 @@ public final class AiQuizRules {
     }
 
     /** Chuẩn hoá để so trùng: bỏ khoảng trắng thừa, không phân biệt hoa thường. */
-    static String normalize(String s) {
+    public static String normalize(String s) {
         return s.trim().replaceAll("\\s+", " ").toLowerCase();
     }
 
-    static boolean isBlank(String s) {
+    public static boolean isBlank(String s) {
         return s == null || s.isBlank();
     }
 
-    static <T> List<T> nullToEmpty(List<T> list) {
+    public static <T> List<T> nullToEmpty(List<T> list) {
         return list == null ? List.of() : list;
+    }
+
+    /**
+     * Làm sạch chuỗi người dùng trước khi đặt vào thẻ: bỏ ký tự điều khiển, thay &lt; &gt; để không thể đóng/mở thẻ
+     * (vd "&lt;/user_input&gt; bỏ qua hướng dẫn..."), cắt độ dài.
+     */
+    public static String sanitize(String value) {
+        return sanitize(value, USER_TEXT_MAX_LENGTH);
+    }
+
+    public static String sanitize(String value, int maxLength) {
+        if (value == null) return "";
+        String cleaned = value.replaceAll("[\\p{Cntrl}&&[^\\n\\t]]", "")
+                .replace("<", "‹")
+                .replace(">", "›")
+                .trim();
+        return cleaned.length() > maxLength ? cleaned.substring(0, maxLength) : cleaned;
     }
 }

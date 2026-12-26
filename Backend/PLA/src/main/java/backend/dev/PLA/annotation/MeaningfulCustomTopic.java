@@ -1,6 +1,6 @@
 package backend.dev.PLA.annotation;
 
-import backend.dev.PLA.services.ai.CustomTopicRules;
+import backend.dev.PLA.services.ai.generation.CustomTopicRules;
 import jakarta.validation.Constraint;
 import jakarta.validation.ConstraintValidator;
 import jakarta.validation.ConstraintValidatorContext;

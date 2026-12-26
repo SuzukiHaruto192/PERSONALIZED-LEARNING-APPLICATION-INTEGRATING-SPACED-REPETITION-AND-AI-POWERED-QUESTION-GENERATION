@@ -8,8 +8,8 @@ import static org.mockito.Mockito.*;
 
 import backend.dev.PLA.exceptions.AppException;
 import backend.dev.PLA.exceptions.ErrorCode;
-import backend.dev.PLA.services.ai.CustomTopicModerationService;
-import backend.dev.PLA.services.ai.TopicModerationClient;
+import backend.dev.PLA.services.ai.generation.CustomTopicModerationService;
+import backend.dev.PLA.services.ai.generation.TopicModerationClient;
 import com.google.genai.errors.ClientException;
 import com.google.genai.errors.ServerException;
 import org.junit.jupiter.api.BeforeEach;

@@ -1,4 +1,4 @@
--- V17: thêm phần lưu bài làm chấm theo band (Writing, sau này Speaking).
+-- V18: thêm phần lưu bài làm chấm theo band (Writing, sau này Speaking).
 -- 1. questions.type: thêm ESSAY (câu tự luận, không có đáp án cố định).
 -- 2. attempt_answers đổi tên thành attempt_objective_answers: câu có đáp án cố định, code tự so.
 -- 3. attempt_subjective_answers: câu không có đáp án cố định, chấm theo band kèm nhận xét.

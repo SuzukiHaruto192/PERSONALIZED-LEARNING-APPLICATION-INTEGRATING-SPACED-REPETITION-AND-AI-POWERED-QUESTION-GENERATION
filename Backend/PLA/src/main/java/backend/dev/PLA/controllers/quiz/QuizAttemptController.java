@@ -396,7 +396,7 @@ public class QuizAttemptController {
                         description = "ATTEMPT_NOT_FOUND (code 1133): không có lượt này hoặc lượt của user khác"),
                 @io.swagger.v3.oas.annotations.responses.ApiResponse(
                         responseCode = "409",
-                        description = "ATTEMPT_NOTHING_TO_GRADE (code 1162): không có bài viết nào đang FAILED")
+                        description = "ATTEMPT_NOTHING_TO_GRADE (code 1165): không có bài viết nào đang FAILED")
             })
     public ResponseEntity<ApiResponse<AttemptResponse>> regradeAttempt(
             @AuthenticationPrincipal CustomUserDetail userDetail, @PathVariable Long attemptId) {

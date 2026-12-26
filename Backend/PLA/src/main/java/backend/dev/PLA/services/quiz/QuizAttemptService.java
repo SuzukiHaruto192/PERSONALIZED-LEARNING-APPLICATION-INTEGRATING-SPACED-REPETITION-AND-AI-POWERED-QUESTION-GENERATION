@@ -18,6 +18,7 @@ import backend.dev.PLA.repositories.quiz.QuestionRepository;
 import backend.dev.PLA.repositories.quiz.QuizAttemptRepository;
 import backend.dev.PLA.repositories.quiz.QuizRepository;
 import backend.dev.PLA.repositories.user.UserRepository;
+import backend.dev.PLA.services.user.StudyStatsService;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -63,6 +64,7 @@ public class QuizAttemptService {
     QuizService quizService;
     PassageService passageService;
     TopicProgressService topicProgressService;
+    StudyStatsService studyStatsService;
     Clock clock;
     JsonMapper jsonMapper;
     ApplicationEventPublisher eventPublisher;
@@ -387,6 +389,8 @@ public class QuizAttemptService {
         if (objectiveCount > 0) {
             topicProgressService.recordAttempt(userId, quiz, correctCount, objectiveCount, attempt.getSubmittedAt());
         }
+        // Điểm hiện tại của user và ngày học
+        studyStatsService.onAttemptSubmitted(userId, attempt.getSubmittedAt());
 
         // Cùng dạng với GET /attempts/{attemptId}: passages[] (kèm transcript) bọc questions[] = { question, answer }
         List<PassageResponse> passages = passageService.getPassageResponses(quizId, true);

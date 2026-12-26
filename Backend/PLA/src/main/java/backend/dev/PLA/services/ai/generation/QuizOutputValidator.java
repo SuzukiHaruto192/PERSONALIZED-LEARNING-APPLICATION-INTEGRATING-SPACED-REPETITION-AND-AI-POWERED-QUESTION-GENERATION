@@ -1,4 +1,4 @@
-package backend.dev.PLA.services.ai;
+package backend.dev.PLA.services.ai.generation;
 
 import static backend.dev.PLA.services.ai.AiQuizRules.*;
 

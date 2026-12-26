@@ -64,7 +64,6 @@
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="border" Property="Background" Value="#26FFFFFF"/>
-                                <Setter Property="FontSize" Value="15"/>
                                 <Setter Property="Foreground" Value="White"/>
                             </Trigger>
 
@@ -87,14 +86,18 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="bd" Background="#1AFFFFFF" CornerRadius="22"
-                                Padding="6,6,16,6" BorderBrush="#33FFFFFF" BorderThickness="1">
+                        <Border x:Name="bd" Background="#1AFFFFFF" CornerRadius="24"
+                                Padding="4" BorderBrush="#33FFFFFF" BorderThickness="2">
                             <ContentPresenter VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="bd" Property="Background" Value="#33FFFFFF"/>
                             </Trigger>
+                            <!-- Đang ở trang Tài khoản -->
+                            <DataTrigger Binding="{Binding IsAccountActive}" Value="True">
+                                <Setter TargetName="bd" Property="BorderBrush" Value="White"/>
+                            </DataTrigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
@@ -167,59 +170,29 @@
                 <!-- Các tab chức năng -->
                 <StackPanel Grid.Column="1" Orientation="Horizontal"
                             HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,16,0">
-                    <RadioButton Style="{StaticResource NavButton}" Command="{Binding ShowLearnWithAICommand}"
-                                 IsChecked="{Binding IsLearnWithAIActive, Mode=OneWay}">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="🤖" Margin="0,0,8,0"/>
-                            <TextBlock Text="Học với AI"/>
-                        </StackPanel>
-                    </RadioButton>
-
-                    <RadioButton Style="{StaticResource NavButton}" Command="{Binding ShowMyQuizzesCommand}"
-                                 IsChecked="{Binding IsMyQuizzesActive, Mode=OneWay}">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="📝" Margin="0,0,8,0"/>
-                            <TextBlock Text="Quiz của tôi"/>
-                        </StackPanel>
-                    </RadioButton>
-
-                    <RadioButton Style="{StaticResource NavButton}" Command="{Binding ShowStatisticsCommand}"
-                                 IsChecked="{Binding IsStatisticsActive, Mode=OneWay}">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE9F9;" Margin="0,2,8,0" FontSize="16"/>
-                            <TextBlock Text="Thống kê kết quả"/>
-                        </StackPanel>
-                    </RadioButton>
-                    
-                    <RadioButton Style="{StaticResource NavButton}" Command="{Binding ShowLearnWithFlashcardCommand}"
-                                 IsChecked="{Binding IsLearnWithFlashcardActive, Mode=OneWay}">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="🗂" Margin="0,0,8,0"/>
-                            <TextBlock Text="Học với Flashcard"/>
-                        </StackPanel>
-                    </RadioButton>
-
-                    <RadioButton Style="{StaticResource NavButton}" Command="{Binding ShowStudyPlanCommand}"
-                                 IsChecked="{Binding IsStudyPlanActive, Mode=OneWay}">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xEC92;" Margin="0,2,8,0" FontSize="16"/>
-                            <TextBlock Text="Lịch học của tôi"/>
-                        </StackPanel>
-                    </RadioButton>
+                    <RadioButton Style="{StaticResource NavButton}" Content="Trang chủ" Command="{Binding ShowMainScreenCommand}"
+                                 IsChecked="{Binding IsMainScreenActive, Mode=OneWay}"/>
+                    <RadioButton Style="{StaticResource NavButton}" Content="Học với AI" Command="{Binding ShowLearnWithAICommand}"
+                                 IsChecked="{Binding IsLearnWithAIActive, Mode=OneWay}"/>
+                    <RadioButton Style="{StaticResource NavButton}" Content="Flashcard" Command="{Binding ShowLearnWithFlashcardCommand}"
+                                 IsChecked="{Binding IsLearnWithFlashcardActive, Mode=OneWay}"/>
+                    <RadioButton Style="{StaticResource NavButton}" Content="Quiz của tôi" Command="{Binding ShowMyQuizzesCommand}"
+                                 IsChecked="{Binding IsMyQuizzesActive, Mode=OneWay}"/>
+                    <RadioButton Style="{StaticResource NavButton}" Content="Lịch học" Command="{Binding ShowStudyPlanCommand}"
+                                 IsChecked="{Binding IsStudyPlanActive, Mode=OneWay}"/>
+                    <RadioButton Style="{StaticResource NavButton}" Content="Kết quả" Command="{Binding ShowStatisticsCommand}"
+                                 IsChecked="{Binding IsStatisticsActive, Mode=OneWay}"/>
                 </StackPanel>
 
                 <!-- Nút tài khoản -->
-                <Button Grid.Column="2" Style="{StaticResource AccountButton}"
+                <Button Grid.Column="2" Style="{StaticResource AccountButton}" ToolTip="Thông tin tài khoản"
+                        AutomationProperties.Name="Thông tin tài khoản"
                         VerticalAlignment="Center" Command="{Binding ShowAccountCommand}">
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                        <Border Width="32" Height="32" CornerRadius="16"
-                                Background="{StaticResource AccentGold}">
-                            <TextBlock Text="{Binding UserInitial, FallbackValue=T}"
-                                       FontWeight="Bold" Foreground="{StaticResource PrimaryDark}"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
-                        <TextBlock Text="Thông tin tài khoản" Margin="10,0,0,0" VerticalAlignment="Center"/>
-                    </StackPanel>
+                    <Border Width="34" Height="34" CornerRadius="17" Background="{StaticResource AccentGold}">
+                        <TextBlock Text="{Binding UserInitial, FallbackValue=T}" FontSize="15"
+                                   FontWeight="Bold" Foreground="{StaticResource PrimaryDark}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
                 </Button>
             </Grid>
         </Border>

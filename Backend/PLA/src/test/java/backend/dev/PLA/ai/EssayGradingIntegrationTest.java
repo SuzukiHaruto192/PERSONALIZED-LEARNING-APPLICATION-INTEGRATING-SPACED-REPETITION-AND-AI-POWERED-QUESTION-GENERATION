@@ -17,7 +17,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import backend.dev.PLA.entities.user.User;
 import backend.dev.PLA.security.CustomUserDetail;
-import backend.dev.PLA.services.ai.StaleEssayGradingCleanupJob;
+import backend.dev.PLA.services.ai.grading.StaleEssayGradingCleanupJob;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
@@ -134,7 +134,7 @@ class EssayGradingIntegrationTest {
         // Đã có band thì không chấm lại
         regrade(attempt, userA)
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value(1162));
+                .andExpect(jsonPath("$.code").value(1165));
         verify(requestSpec, times(1)).messages(anyList());
     }
 

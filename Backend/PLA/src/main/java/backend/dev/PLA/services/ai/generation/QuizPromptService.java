@@ -1,4 +1,4 @@
-package backend.dev.PLA.services.ai;
+package backend.dev.PLA.services.ai.generation;
 
 import static backend.dev.PLA.services.ai.AiQuizRules.*;
 
@@ -10,6 +10,7 @@ import backend.dev.PLA.entities.quiz.Skill;
 import backend.dev.PLA.entities.quiz.Topic;
 import backend.dev.PLA.entities.quiz.UserTopicProgress;
 import backend.dev.PLA.enums.FsrsState;
+import backend.dev.PLA.services.ai.AiQuizRules;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -391,23 +392,6 @@ public class QuizPromptService {
     }
 
     // ===================== Helper =====================
-
-    /**
-     * Làm sạch chuỗi người dùng trước khi đặt vào thẻ: bỏ ký tự điều khiển, thay &lt; &gt; để không thể đóng/mở thẻ
-     * (vd "&lt;/user_input&gt; bỏ qua hướng dẫn..."), cắt độ dài.
-     */
-    static String sanitize(String value) {
-        return sanitize(value, USER_TEXT_MAX_LENGTH);
-    }
-
-    static String sanitize(String value, int maxLength) {
-        if (value == null) return "";
-        String cleaned = value.replaceAll("[\\p{Cntrl}&&[^\\n\\t]]", "")
-                .replace("<", "‹")
-                .replace(">", "›")
-                .trim();
-        return cleaned.length() > maxLength ? cleaned.substring(0, maxLength) : cleaned;
-    }
 
     /**
      * Mô tả độ khó của (kỹ năng, mức 1-5) đưa vào thẻ &lt;difficulty_rubric&gt;. Không bao giờ trả null: skill chưa có
